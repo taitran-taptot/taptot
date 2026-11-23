@@ -157,13 +157,6 @@ _BW_LEG_EXTRA = [
     ("Standing Calf Raise", "Nhón bắp chân đứng"),
     ("Single Leg Glute Bridge", "Cầu mông một chân"),
 ]
-_RING_ABS = [
-    [("Ring Hanging Leg Raise", "Nâng chân treo vòng")],
-    [
-        ("Front Plank on Elbows", "Plank chống khuỷu"),
-        ("Hand Plank", "Plank chống tay"),
-    ],
-]
 _ABS = [
     ("Dead Bug", "Bọ chết"),
     ("Hand Plank", "Plank chống tay"),
@@ -201,6 +194,11 @@ _BAND_GLUTE = [
 _CARDIO_INTERVAL = [
     ("Jumping Jack", "Nhảy dang chân"),
     ("Running Intervals", "Chạy ngắt quãng"),
+    ("Mountain Climber", "Leo núi tại chỗ"),
+]
+_FOCUS_ABS_PAIR = [
+    ("Bodyweight Russian Twist", "Xoay người"),
+    ("Dead Bug", "Nằm ngửa giơ tay chân"),
 ]
 _CARDIO_RUN = [("Trail Run", "Chạy bền")]
 
@@ -867,6 +865,7 @@ def apply_kit_mains(
             day_number=int(day_number or month or 1),
             meta_by_id=meta_by_id,
             extra=not (challenge_kit and finisher == "abs"),
+            focus_keys=focus_keys,
         )
     compound_reps, accessory_reps = _db_rep_bands(role, fitness_baseline)
     sets_cap = _sets_max_for_level(experience_level)
@@ -1005,11 +1004,6 @@ def rotate_db_accessories_across_days(
         role_seen[role] = role_seen.get(role, 0) + 1
 
 
-def _is_timed_main_reps(reps: Any) -> bool:
-    blob = str(reps or "").lower()
-    return any(tok in blob for tok in ("phút", "phut", "giây", "giay", "min", "sec"))
-
-
 def _db_rep_bands(
     role: str, baseline: dict[str, Any] | None
 ) -> tuple[str, str]:
@@ -1032,27 +1026,9 @@ def _abs_pool(month: int) -> list[tuple[str, str]]:
     return _ABS_SITUP if int(month) % 2 else _ABS_PLANK
 
 
-def _rings_abs_pool(month: int) -> list[tuple[str, str]]:
-    return _pick_month(_RING_ABS, month)
-
-
 def _cardio_pool(month: int) -> list[tuple[str, str]]:
     options = [*_CARDIO_INTERVAL, *_CARDIO_RUN]
     return _cycle(options, month)
-
-
-def _append_named(
-    db: Session,
-    pairs: list[tuple[str, Exercise]],
-    candidates: list[tuple[str, str]],
-    kind: str,
-    meta_by_id: dict[int, Any] | None,
-) -> None:
-    row = _lookup_named(db, candidates, {int(item.id) for _k, item in pairs})
-    if row is None:
-        return
-    pairs.append((kind, row))
-    _remember(db, row, meta_by_id)
 
 
 def _is_extra_abs_name(row: Exercise) -> bool:
@@ -1072,6 +1048,44 @@ def _is_extra_abs_name(row: Exercise) -> bool:
     )
 
 
+def _abs_is_focus(focus_keys: list[str] | None) -> bool:
+    """True when the user picked bụng, including the eo alias."""
+    return "bung" in set(normalize_focus_areas(focus_keys))
+
+
+def _is_named_focus_abs(row: Exercise) -> bool:
+    blob = f"{getattr(row, 'name_en', '') or ''} {getattr(row, 'name_vi', '') or ''}".lower()
+    return any(
+        token in blob
+        for token in (
+            "russian twist",
+            "xoay người",
+            "xoay nguoi",
+            "dead bug",
+            "nằm ngửa",
+            "nam ngua",
+        )
+    )
+
+
+def _append_abs_extra(
+    db: Session,
+    pairs: list[tuple[str, Exercise]],
+    occupied: set[int],
+    taken: set[int],
+    candidates: list[tuple[str, str]],
+    meta_by_id: dict[int, Any] | None,
+) -> bool:
+    row = _lookup_named(db, candidates, taken)
+    if row is None:
+        return False
+    pairs.append(("abs_extra", row))
+    occupied.add(int(row.id))
+    taken.add(int(row.id))
+    _remember(db, row, meta_by_id)
+    return True
+
+
 def _inject_abs_pairs(
     db: Session,
     pairs: list[tuple[str, Exercise]],
@@ -1080,6 +1094,7 @@ def _inject_abs_pairs(
     day_number: int,
     meta_by_id: dict[int, Any] | None,
     extra: bool = True,
+    focus_keys: list[str] | None = None,
 ) -> None:
     taken = set(occupied) | {int(item.id) for _k, item in pairs}
     has_plank = any(_is_plank_name(row) for _k, row in pairs)
@@ -1103,7 +1118,26 @@ def _inject_abs_pairs(
             occupied.add(int(plank.id))
             taken.add(int(plank.id))
             _remember(db, plank, meta_by_id)
-    if has_extra or not extra:
+    if not extra:
+        return
+    if _abs_is_focus(focus_keys):
+        kept: list[tuple[str, Exercise]] = []
+        for kind, row in pairs:
+            drop = (
+                not _is_plank_name(row)
+                and not _is_named_focus_abs(row)
+                and (kind in {"abs", "abs_extra"} or _is_extra_abs_name(row))
+            )
+            if drop:
+                occupied.discard(int(row.id))
+                continue
+            kept.append((kind, row))
+        pairs[:] = kept
+        taken = set(occupied) | {int(item.id) for _k, item in pairs}
+        for candidates in _FOCUS_ABS_PAIR:
+            _append_abs_extra(db, pairs, occupied, taken, [candidates], meta_by_id)
+        return
+    if has_extra:
         return
     extra_row = _lookup_named(db, _cycle(_ABS_EXTRA, int(day_number or 1)), taken)
     if extra_row is None:

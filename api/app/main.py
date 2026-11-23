@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.v1.assistant import router as assistant_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.ai import router as ai_router
 from app.api.v1.domain import build_domain_routers
@@ -116,6 +117,7 @@ def create_app() -> FastAPI:
     api_router = APIRouter(prefix=settings.api_v1_prefix)
     api_router.include_router(auth_router)
     api_router.include_router(ai_router)
+    api_router.include_router(assistant_router)
     api_router.include_router(build_domain_routers())
     api_router.include_router(build_resource_routers())
     app.include_router(api_router)

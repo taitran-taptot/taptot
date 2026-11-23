@@ -1,0 +1,18 @@
+flowchart TD
+  start(["SePay gọi POST /shop/payments/sepay"]) --> key{"Header Apikey<br/>đúng?"}
+  key -- Không --> r401["401 Unauthorized"]
+  key -- Có --> dir{"transferType = in?"}
+  dir -- Không --> ign["200 matched=false<br/>(bỏ qua tiền ra)"]
+  dir -- Có --> dup{"sepay_transaction_id<br/>đã xử lý?"}
+  dup -- Có --> ok0["200 success<br/>(gửi lại, không tác động)"]
+  dup -- Chưa --> find{"Tìm mã đơn trong code<br/>hoặc nội dung TAPTOT-XXXXX"}
+  find -- Không thấy --> nf["200 matched=false<br/>reason: không tìm thấy đơn"]
+  find -- Thấy --> kind{"Đơn chuyển khoản<br/>và chưa đóng?"}
+  kind -- Không --> nk["200 matched=false<br/>reason: sai phương thức / đã đóng"]
+  kind -- Có --> amt{"Số tiền = total_vnd?"}
+  amt -- Không --> na["200 matched=false<br/>reason: sai số tiền"]
+  amt -- Có --> paid["payment_status = paid<br/>lưu sepay_transaction_id"]
+  paid --> ok["200 success, matched=true"]
+  ok --> poll["Trang thanh toán của khách<br/>nhận paid ở lần hỏi kế tiếp"]
+  na --> manual["Admin đối soát thủ công"]
+  nf --> manual

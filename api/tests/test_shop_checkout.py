@@ -784,6 +784,30 @@ def test_list_admin_orders_filters_payment_method():
         service.list_admin_orders(PaginationParams(), payment_method="cash")
 
 
+def test_export_admin_orders_xlsx_uses_payment_filter():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    db = _session()
+    product = _product(db, stock=5)
+    service = ShopService(db)
+    service.checkout(USER_ID, items=[{"product_id": product.id, "quantity": 1}], **_ship())
+    bank = service.checkout(
+        USER_ID,
+        items=[{"product_id": product.id, "quantity": 2}],
+        **_ship(payment_method="bank_transfer", phone="0901234568", recipient_name="Ngân"),
+    )
+    blob = service.export_admin_orders_xlsx(payment_method="bank_transfer")
+    sheet = load_workbook(BytesIO(blob)).active
+    rows = list(sheet.iter_rows(values_only=True))
+    assert rows[0][0] == "Mã đơn"
+    assert rows[1][0] == bank["public_code"]
+    assert rows[1][3] == "Ngân"
+    assert rows[1][6] == f"{product.name_vi} × 2"
+    assert len(rows) == 2
+
+
 def test_list_admin_orders_filters_product():
     db = _session()
     band = _product(db, stock=5, name="Dây", price=100000)

@@ -39,7 +39,6 @@ def repair_knowledge(db: Session) -> int:
                 slug=slug,
                 title_vi=title,
                 content_md=content,
-                level="beginner",
                 is_published=True,
             )
         )

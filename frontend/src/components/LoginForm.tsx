@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authApi } from "@/lib/authApi";
@@ -36,7 +35,7 @@ export default function LoginForm() {
       <div>
         <h1 className="type-display">Đăng nhập</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Dành cho huấn luyện viên, cộng tác viên và quản trị {brandRichText("TAPTOT")}.
+          Dành cho huấn luyện viên, cộng tác viên, nhân viên và quản trị {brandRichText("TAPTOT")}.
         </p>
       </div>
       {err && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600">{err}</p>}
@@ -51,9 +50,6 @@ export default function LoginForm() {
       <button type="submit" disabled={loading} className="w-full rounded-xl bg-brand-500 py-3 font-bold text-white hover:bg-brand-600 disabled:opacity-50">
         {loading ? "Đang đăng nhập…" : "Đăng nhập"}
       </button>
-      <p className="text-center text-sm text-slate-500">
-        <Link href="/quen-mat-khau" className="font-semibold text-brand-600 hover:underline">Quên mật khẩu?</Link>
-      </p>
     </form>
   );
 }

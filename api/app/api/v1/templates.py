@@ -1,4 +1,4 @@
-"""Meal templates + plan templates owned by the signed-in user."""
+"""Plan templates owned by the signed-in user."""
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -7,17 +7,13 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import CurrentUser, require_staff
 from app.schemas.plans import (
-    CreateMealTemplateRequest,
-    MealTemplateOut,
-    MealTemplateSummaryOut,
     PlanClientProfile,
     PlanDetailOut,
     PlanSummaryOut,
 )
-from app.services.meal_template_service import MealTemplateService
 from app.services.plan_service import PlanService
 
-router = APIRouter(tags=["Meal Templates"])
+router = APIRouter(tags=["Plan Templates"])
 
 
 class SaveAsTemplateRequest(BaseModel):
@@ -28,32 +24,6 @@ class CopyPlanTemplateRequest(BaseModel):
     title_vi: str = Field(min_length=1, max_length=255)
     share_slug: str | None = Field(default=None, max_length=64)
     client: PlanClientProfile | None = None
-
-
-@router.get("/meal-templates", response_model=list[MealTemplateSummaryOut])
-def list_meal_templates(
-    user: CurrentUser = Depends(require_staff),
-    db: Session = Depends(get_db),
-) -> list[dict]:
-    return MealTemplateService(db).list_templates(user.id)
-
-
-@router.post("/meal-templates", response_model=MealTemplateOut, status_code=201)
-def create_meal_template(
-    payload: CreateMealTemplateRequest,
-    user: CurrentUser = Depends(require_staff),
-    db: Session = Depends(get_db),
-) -> dict:
-    return MealTemplateService(db).create_template(user.id, payload)
-
-
-@router.get("/meal-templates/{template_id}", response_model=MealTemplateOut)
-def get_meal_template(
-    template_id: int,
-    user: CurrentUser = Depends(require_staff),
-    db: Session = Depends(get_db),
-) -> dict:
-    return MealTemplateService(db).get_template(user.id, template_id)
 
 
 @router.get("/my-plans/templates", response_model=list[PlanSummaryOut])

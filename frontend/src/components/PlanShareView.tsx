@@ -37,7 +37,6 @@ import PlanMealsPanel from "./plan-view/PlanMealsPanel";
 import PlanOverviewPanel from "./plan-view/PlanOverviewPanel";
 import PlanExerciseDetailSheet from "./plan-view/PlanExerciseDetailSheet";
 import BrandWordmark from "@/components/BrandWordmark";
-import { FAMILIARIZATION_HERO_RECAP_VI } from "@/lib/familiarizationOverviewCopy";
 import { isFamiliarizationPlan } from "@/lib/isFamiliarizationPlan";
 import { formatPlanHeroRecapDisplay, recapWithChallenge100DaysGoal } from "@/lib/nutrition";
 
@@ -58,6 +57,14 @@ function splitPlanDescription(description: string | null | undefined): {
     .filter(Boolean)
     .slice(0, 5);
   return { summary, advice };
+}
+
+function isRecoveryRestDay(day: {
+  title_vi?: string | null;
+  split_role?: string | null;
+}): boolean {
+  if ((day.split_role || "").trim().toLowerCase() === "recovery") return true;
+  return /nghỉ phục hồi|ngày nghỉ/i.test(day.title_vi || "");
 }
 
 function looksLikeEngineDump(text: string): boolean {
@@ -260,9 +267,7 @@ export default function PlanShareView({ token: tokenProp }: { token?: string }) 
     homeFoundation && activeGroup
       ? foundationWeekCoachBlurb(activeGroup.week)
       : null;
-  const heroRecap = isFamiliarization
-    ? FAMILIARIZATION_HERO_RECAP_VI
-    : formatPlanHeroRecapDisplay(inputRecap);
+  const heroRecap = isFamiliarization ? null : formatPlanHeroRecapDisplay(inputRecap);
   const planTabs = isFamiliarization
     ? PLAN_VIEW_TABS.filter((tab) => tab.id !== "meals")
     : PLAN_VIEW_TABS;
@@ -332,6 +337,7 @@ export default function PlanShareView({ token: tokenProp }: { token?: string }) 
         onTabChange={setActiveTab}
         tabs={planTabs}
         naturalHeight
+        fullHeightHero={isFamiliarization}
         nav={
           showSessionNav ? (
             <PlanWeekSessionNav
@@ -403,7 +409,11 @@ export default function PlanShareView({ token: tokenProp }: { token?: string }) 
                     : localizePlanDayTitle(activeDay.title_vi)) || `Ngày ${activeDay.day_number}`}
                 </h2>
                 {activeDay.exercises.length === 0 ? (
-                  <p className="mt-3 text-sm text-slate-500">Ngày này chưa có bài tập.</p>
+                  <p className="mt-3 text-sm text-slate-500">
+                    {isRecoveryRestDay(activeDay)
+                      ? "Nghỉ ngơi hoặc đi bộ thư giãn 10-20p"
+                      : "Ngày này chưa có bài tập."}
+                  </p>
                 ) : (
                   <div className="mt-4">
                     {PLAN_SECTION_ORDER.map((sec) => {

@@ -32,7 +32,6 @@ def food_to_dict(row: Food) -> dict[str, Any]:
         "id": row.id,
         "slug": row.slug,
         "name_vi": row.name_vi,
-        "name_en": row.name_en,
         "category_id": row.category_id,
         "serving_size": row.serving_size,
         "serving_grams": row.serving_grams,
@@ -40,14 +39,10 @@ def food_to_dict(row: Food) -> dict[str, Any]:
         "protein_g": row.protein_g,
         "carbs_g": row.carbs_g,
         "fat_g": row.fat_g,
-        "sugar_g": row.sugar_g,
-        "sodium_mg": row.sodium_mg,
         "kcal_100g": row.kcal_100g,
         "protein_100g": row.protein_100g,
         "carbs_100g": row.carbs_100g,
         "fat_100g": row.fat_100g,
-        "sugar_100g": row.sugar_100g,
-        "sodium_100mg": row.sodium_100mg,
         "image_url": row.image_url,
         "is_common": bool(row.is_common),
         "prep_state": row.prep_state,
@@ -55,7 +50,6 @@ def food_to_dict(row: Food) -> dict[str, Any]:
         "food_kind": row.food_kind,
         "created_by": str(row.created_by) if row.created_by else None,
         "region_slug": getattr(row, "region_slug", None),
-        "description_vi": getattr(row, "description_vi", None),
     }
 
 
@@ -100,8 +94,6 @@ class AdminFoodService:
         protein_100g: float,
         carbs_100g: float,
         fat_100g: float,
-        sugar_100g: float | None,
-        sodium_100mg: float | None,
         serving_grams: float,
     ) -> None:
         grams = float(serving_grams)
@@ -111,15 +103,11 @@ class AdminFoodService:
         food.protein_100g = float(protein_100g)
         food.carbs_100g = float(carbs_100g)
         food.fat_100g = float(fat_100g)
-        food.sugar_100g = None if sugar_100g is None else float(sugar_100g)
-        food.sodium_100mg = None if sodium_100mg is None else float(sodium_100mg)
         food.serving_grams = grams
         food.calories = float(_scale(kcal_100g, grams) or 0)
         food.protein_g = float(_scale(protein_100g, grams) or 0)
         food.carbs_g = float(_scale(carbs_100g, grams) or 0)
         food.fat_g = float(_scale(fat_100g, grams) or 0)
-        food.sugar_g = _scale(food.sugar_100g, grams)
-        food.sodium_mg = _scale(food.sodium_100mg, grams)
 
     def list_admin(
         self,
@@ -162,12 +150,9 @@ class AdminFoodService:
         protein_100g: float,
         carbs_100g: float,
         fat_100g: float,
-        name_en: str | None = None,
         category_id: int | None = None,
         serving_size: str = "100g",
         serving_grams: float = 100,
-        sugar_100g: float | None = None,
-        sodium_100mg: float | None = None,
         image_url: str | None = None,
         is_common: bool = False,
         prep_state: str | None = None,
@@ -182,7 +167,6 @@ class AdminFoodService:
         row = Food(
             slug=unique_slug(self.db, Food, (slug or name), fallback="thuc-pham"),
             name_vi=name,
-            name_en=(name_en.strip() if name_en and name_en.strip() else None),
             category_id=category_id,
             serving_size=(serving_size or "").strip() or "100g",
             is_common=bool(is_common),
@@ -206,8 +190,6 @@ class AdminFoodService:
             protein_100g=protein_100g,
             carbs_100g=carbs_100g,
             fat_100g=fat_100g,
-            sugar_100g=sugar_100g,
-            sodium_100mg=sodium_100mg,
             serving_grams=serving_grams,
         )
         self.db.add(row)
@@ -222,9 +204,6 @@ class AdminFoodService:
             if not name:
                 raise BadRequestError("Tên món không được trống")
             row.name_vi = name
-        if "name_en" in data:
-            en = data["name_en"]
-            row.name_en = en.strip() if isinstance(en, str) and en.strip() else None
         if "category_id" in data:
             self._assert_category(data["category_id"])
             row.category_id = data["category_id"]
@@ -254,8 +233,6 @@ class AdminFoodService:
             "protein_100g",
             "carbs_100g",
             "fat_100g",
-            "sugar_100g",
-            "sodium_100mg",
             "serving_grams",
         )
         if any(k in data for k in macro_keys):
@@ -266,8 +243,6 @@ class AdminFoodService:
                 protein_100g=data["protein_100g"] if "protein_100g" in data else (row.protein_100g or 0),
                 carbs_100g=data["carbs_100g"] if "carbs_100g" in data else (row.carbs_100g or 0),
                 fat_100g=data["fat_100g"] if "fat_100g" in data else (row.fat_100g or 0),
-                sugar_100g=data["sugar_100g"] if "sugar_100g" in data else row.sugar_100g,
-                sodium_100mg=data["sodium_100mg"] if "sodium_100mg" in data else row.sodium_100mg,
                 serving_grams=float(grams or 100),
             )
 

@@ -23,30 +23,13 @@ HEADER = [
     "id",
     "slug",
     "title_vi",
-    "level",
-    "level_vi",
     "sort_order",
     "read_time_min",
     "is_published",
-    "seo_title",
     "seo_description",
     "content_md",
     "url_path",
 ]
-
-LEVEL_ORDER = {
-    "beginner": 0,
-    "basic": 0,
-    "intermediate": 1,
-    "advanced": 2,
-}
-
-LEVEL_VI = {
-    "beginner": "Cơ bản",
-    "basic": "Cơ bản",
-    "intermediate": "Trung cấp",
-    "advanced": "Nâng cao",
-}
 
 HEADER_FILL = PatternFill("FF1F4E3D", fill_type="solid")
 HEADER_FONT = Font(bold=True, color="FFFFFFFF")
@@ -66,7 +49,7 @@ def _set_widths(ws) -> None:
         letter = get_column_letter(col)
         if title == "content_md":
             width = 80
-        elif title in {"title_vi", "seo_description", "seo_title"}:
+        elif title in {"title_vi", "seo_description"}:
             width = 40
         elif title in {"slug", "url_path"}:
             width = 32
@@ -85,17 +68,13 @@ def _wrap_content_column(ws) -> None:
 
 
 def _row_for(article: KnowledgeArticle) -> list[Any]:
-    level = (article.level or "").strip().lower()
     return [
         article.id,
         article.slug,
         article.title_vi,
-        article.level,
-        LEVEL_VI.get(level, article.level or ""),
         article.sort_order,
         article.read_time_min,
         bool(article.is_published),
-        article.seo_title or "",
         article.seo_description or "",
         article.content_md or "",
         f"/kien-thuc/{article.slug}",
@@ -112,21 +91,18 @@ def _write_markdown_files(articles: list[KnowledgeArticle], md_dir: Path) -> Non
         "",
     ]
     for article in articles:
-        level = (article.level or "").strip().lower()
-        level_vi = LEVEL_VI.get(level, article.level or "")
         title = (article.title_vi or article.slug).strip()
         body = (article.content_md or "").strip()
         if not body.startswith("#"):
             body = f"# {title}\n\n{body}"
         header = (
             f"slug: {article.slug}\n"
-            f"level: {level_vi}\n"
             f"url: /kien-thuc/{article.slug}\n"
             f"read_time_min: {article.read_time_min or ''}\n"
             f"published: {bool(article.is_published)}\n\n"
         )
         (md_dir / f"{article.slug}.md").write_text(header + body + "\n", encoding="utf-8")
-        index_lines.append(f"- [{title}]({article.slug}.md) — {level_vi}")
+        index_lines.append(f"- [{title}]({article.slug}.md)")
     index_lines.append("")
     (md_dir / "00-index.md").write_text("\n".join(index_lines), encoding="utf-8")
 
@@ -328,73 +304,73 @@ _PATH_ARTICLES: list[tuple[str, str, str, str, str, str]] = [
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.24 Overload nâng cao",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.24 Làm bài khó hơn khi không còn tăng tạ đều",
         "Nhiều cách tăng tải khi thêm lần đơn giản không còn đều. Cần nhật ký vài tuần.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.25 RPE và RIR",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.25 Hiệp này còn nặng đến mức nào",
         "Đo còn bao nhiêu lần trong hiệp. Người mới ước sai; để sau khi form đã ổn.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.26 Volume theo nhóm cơ",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.26 Số hiệp mỗi nhóm cơ",
         "Đếm hiệp trực tiếp và gián tiếp từng vùng. Chỉ có nghĩa khi đã ghi set và RIR.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.27 Deload đúng thời điểm",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.27 Khi nào nên tập nhẹ một tuần",
         "Xả khi nhật ký cho thấy hiệu suất giảm kéo dài. Khác bài 1.15: bài này dành cho khối tập đã nặng.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.28 Chu kỳ hóa",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.28 Chia lịch thành từng giai đoạn",
         "Xếp vài tuần nặng rồi một tuần nhẹ thành khối. Cần lịch đã ổn định.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.29 Kết nối não–cơ",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.29 Cảm cơ đang làm việc",
         "Công cụ khi đã an toàn nhưng khó cảm nhận cơ mục tiêu. Không phải điều kiện để tăng cơ.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.30 Drop set, superset, rest-pause",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.30 Ba cách tập dày hơn khi ít thời gian",
         "Thêm mệt có chủ đích. Chỉ khi đã giữ form lúc gần thất bại với hiệp thường.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.31 Carb cycling",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.31 Ngày tập ăn nhiều tinh bột hơn",
         "Dồn carb vào ngày tập sau khi tổng calo tuần đã đúng. Không phải bước đầu giảm cân.",
     ),
     (
         "04",
         "Tối ưu hóa tập luyện",
-        "Dành cho người đã có kinh nghiệm",
-        "Tối ưu hóa chương trình",
-        "1.32 Refeed và diet break",
+        "Đọc khi muốn chỉnh lịch",
+        "Chỉnh lịch cho dễ hiểu",
+        "1.32 Ngày ăn đủ và tuần nghỉ siết",
         "Ngày hoặc tuần ăn nhiều hơn khi đã siết nhiều tuần. Cuối lộ trình vì dùng sai sẽ xóa thâm hụt.",
     ),
 ]
@@ -469,13 +445,7 @@ def _write_path_sheet(wb: Workbook) -> None:
 
 def export_articles(db: Session, out: Path) -> int:
     rows = list(db.query(KnowledgeArticle).all())
-    rows.sort(
-        key=lambda a: (
-            LEVEL_ORDER.get((a.level or "").strip().lower(), 99),
-            a.sort_order or 0,
-            a.id or 0,
-        )
-    )
+    rows.sort(key=lambda a: (a.sort_order or 0, a.id or 0))
 
     wb = Workbook()
     ws = wb.active

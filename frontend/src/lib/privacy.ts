@@ -31,7 +31,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "Dữ liệu thông thường",
     paragraphs: ["Tùy tính năng bạn dùng, chúng tôi có thể thu thập:"],
     bullets: [
-      "Tài khoản nội bộ do TAPTOT cấp cho huấn luyện viên, cộng tác viên và quản trị: họ tên hiển thị, email, mật khẩu đã băm. Người mua và người tạo lịch không có tài khoản này.",
+      "Tài khoản nội bộ do TAPTOT cấp cho huấn luyện viên, cộng tác viên, nhân viên và quản trị: họ tên hiển thị, email, mật khẩu đã băm. Người mua và người tạo lịch không có tài khoản này.",
       "Đơn phụ kiện: họ tên người nhận, số điện thoại, địa chỉ giao hàng, ghi chú đơn, mã đơn, mã ưu đãi thử thách và mã giảm giá cộng tác viên nếu có.",
       "Liên hệ huấn luyện viên và góp ý: họ tên, số điện thoại hoặc Zalo, email, tuổi nếu bạn ghi, và nội dung tin nhắn.",
       "Nhật ký lỗi và máy chủ ở mức cần cho vận hành và bảo mật.",
@@ -72,7 +72,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     id: "6",
     title: "Cookie",
     paragraphs: [
-      "Cookie phiên HttpOnly chỉ dùng để giữ đăng nhập của tài khoản do TAPTOT cấp cho huấn luyện viên, cộng tác viên và quản trị. Đây không phải cookie quảng cáo.",
+      "Cookie phiên HttpOnly chỉ dùng để giữ đăng nhập của tài khoản do TAPTOT cấp cho huấn luyện viên, cộng tác viên, nhân viên và quản trị. Đây không phải cookie quảng cáo.",
       "Người mua và người tạo lịch không đăng nhập. Chặn cookie phiên không ảnh hưởng việc đặt hàng hay tạo lịch.",
     ],
   },

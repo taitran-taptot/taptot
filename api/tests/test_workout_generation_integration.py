@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 import re
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -15,7 +14,6 @@ from app.core.migrations import (
     ensure_plan_day_nutrition,
     ensure_session_block_templates,
 )
-from app.main import create_app
 from app.services.workout_generation.service import generate_workout
 from app.services.workout_generation.weekly_volume import is_pushup_name
 
@@ -1119,14 +1117,6 @@ def test_generate_rejects_level_4(tmp_path):
     finally:
         db.close()
 
-def test_ai_usage_public():
-    app = create_app()
-    client = TestClient(app)
-    res = client.get("/api/v1/ai/usage")
-    assert res.status_code == 200
-    assert res.json().get("unlimited") is True
-
-
 def _fake_pick(week_payload, profile=None):
     days = []
     for d in week_payload:
@@ -1257,7 +1247,6 @@ def test_generate_workout_challenge_100_days(tmp_path, monkeypatch):
         insights = plan.get("insights") or {}
         assert insights.get("challenge_100_days") is True
         assert insights.get("generator") == "master_v1_14_challenge100"
-        assert insights.get("nutrition_checkin_interval_days") == 28
         cur = insights.get("curriculum") or {}
         assert cur.get("deload_weeks") == [4, 8, 14]
         assert cur.get("duration_weeks") == 14

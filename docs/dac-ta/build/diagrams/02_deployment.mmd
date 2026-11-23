@@ -1,0 +1,24 @@
+flowchart TB
+  browser["Trình duyệt người dùng<br/>(máy tính / điện thoại)"]
+
+  subgraph vps [Máy chủ VPS]
+    nginx["Nginx + Certbot<br/>TLS, body 12 MB, timeout API 180s,<br/>cache /media 1 giờ"]
+    subgraph services [Dịch vụ systemd]
+      next["taptot-web<br/>Next.js :3000<br/>proxy /api/v1, /media"]
+      uvicorn["taptot-api<br/>uvicorn FastAPI 127.0.0.1:8000<br/>1 tiến trình"]
+    end
+    pg[("PostgreSQL<br/>41 bảng")]
+    files[("Ổ đĩa<br/>uploads/media<br/>data/exports")]
+    redis[("Redis tùy chọn<br/>rate limit")]
+  end
+
+  ext["Dịch vụ ngoài<br/>SePay, Turnstile, Google Sheets, SMTP"]
+
+  browser -->|"HTTPS 443"| nginx
+  nginx -->|"trang web"| next
+  nginx -->|"/api/ và /media"| uvicorn
+  next -->|"proxy API (server side)"| uvicorn
+  uvicorn --> pg
+  uvicorn --> files
+  uvicorn -.-> redis
+  uvicorn <--> ext

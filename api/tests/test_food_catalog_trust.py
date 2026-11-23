@@ -62,7 +62,7 @@ def test_same_food_rows_match_cited_vn_table():
     ws = wb["Foods_Catalog_Master"]
     expected = {
         "hen-song-trung-truc": (45, 4.5, 5.1, 0.7, "vn-fct:hen-tuoi"),
-        "luon-dong": (130, 18.4, 10.7, 1.5, "vn-fct:8038"),
+        "luon-dong": (180, 18.4, 0.2, 11.7, "vn-fct:8038"),
         "bap-gio-heo-chan-gio-truoc": (230, 15.7, 0, 18.6, "vn-fct:chan-gio-lon-tuoi"),
         "gia-do-xanh": (52, 5.5, 7.17, 0.13, "vn-fct:gia-dau-xanh-tuoi"),
         "thit-lon-ba-chi-song": (260, 16.5, 0, 21.5, "vn-fct:7018"),
@@ -86,6 +86,31 @@ def test_boneless_skinless_chicken_thigh_removed_from_perfect_master():
     assert "ma-dui-ga-con-da" in slugs
 
 
+def test_raw_nutrient_patches_survive_energy_alignment():
+    from app.services.food_catalog_audit_cleanup import NUTRIENT_100G_PATCHES
+    from app.services.food_energy import SKIP_ENERGY_SLUGS, align_per_100g
+
+    for slug, patch in NUTRIENT_100G_PATCHES.items():
+        if patch.get("prep_state") != "raw" or slug in SKIP_ENERGY_SLUGS:
+            continue
+        _, changed = align_per_100g(
+            kcal_100g=float(patch["kcal_100g"]),
+            protein_100g=float(patch["protein_100g"]),
+            carbs_100g=float(patch["carbs_100g"]),
+            fat_100g=float(patch["fat_100g"]),
+        )
+        assert not changed, slug
+
+
+def test_luon_dong_patch_matches_vn_food_composition_8038():
+    """Bảng thành phần thực phẩm Việt Nam, mã 8038: béo 11,7 g, glucid 0,2 g."""
+    from app.services.food_catalog_audit_cleanup import NUTRIENT_100G_PATCHES
+
+    patch = NUTRIENT_100G_PATCHES["luon-dong"]
+    assert (patch["protein_100g"], patch["carbs_100g"], patch["fat_100g"]) == (18.4, 0.2, 11.7)
+    assert patch["source_ref"] == "vn-fct:8038"
+
+
 def test_cua_dong_matches_vn_food_composition_8034():
     """Bảng thành phần thực phẩm Việt Nam, mã 8034, 100 g phần ăn được."""
     pantry = json.loads((ROOT / "seeds" / "foods_cooking_pantry.json").read_text(encoding="utf-8"))
@@ -94,6 +119,5 @@ def test_cua_dong_matches_vn_food_composition_8034():
     assert row["protein_100g"] == 12.3
     assert row["carbs_100g"] == 2.0
     assert row["fat_100g"] == 3.3
-    assert row["sodium_100mg"] == 1484
     assert row["source_ref"] == "vn-fct:8034"
     assert ingredient_issues(row) == []

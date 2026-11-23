@@ -36,6 +36,43 @@ const CODE_STATUS: Record<string, string> = {
 const FLOW = ["awaiting_confirm", "packing", "shipping", "completed"];
 const PAGE_SIZES = [10, 20, 50, 100] as const;
 
+function forwardStatuses(status: string): string[] {
+  if (status === "awaiting_confirm" || status === "placed") return ["packing"];
+  if (status === "packing") return ["shipping"];
+  if (status === "shipping") return ["completed"];
+  return [];
+}
+
+function statusOptions(status: string, limited: boolean): string[] {
+  if (!limited) return FLOW;
+  const next = forwardStatuses(status);
+  return next.length ? [status, ...next] : [];
+}
+
+function nvBulkTargets(status: string): string[] {
+  if (status === "awaiting_confirm" || status === "placed") return ["packing", "cancelled"];
+  if (status === "packing") return ["shipping"];
+  if (status === "shipping") return ["completed", "returned"];
+  return [];
+}
+
+const ADMIN_BULK_STATUSES = [...FLOW, "cancelled", "returned"];
+
+function bulkStatusChoices(limited: boolean, statuses: string[]): string[] {
+  if (!limited) return ADMIN_BULK_STATUSES;
+  const choices: string[] = [];
+  for (const status of statuses) {
+    for (const next of nvBulkTargets(status)) {
+      if (!choices.includes(next)) choices.push(next);
+    }
+  }
+  return choices;
+}
+
+function awaitingConfirm(status: string) {
+  return status === "awaiting_confirm" || status === "placed";
+}
+
 function statusTone(status: string) {
   if (status === "completed") return "bg-emerald-50 text-emerald-800";
   if (status === "cancelled") return "bg-rose-50 text-rose-700";
@@ -56,6 +93,7 @@ function itemSummary(o: ShopOrder) {
 export default function CatalogShopOrderAdmin() {
   const router = useRouter();
   const [allowed, setAllowed] = useState(false);
+  const [limited, setLimited] = useState(false);
   const [items, setItems] = useState<ShopOrder[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -73,16 +111,18 @@ export default function CatalogShopOrderAdmin() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [printBusy, setPrintBusy] = useState<number | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const [bulkStatus, setBulkStatus] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     const user = getStoredUser();
-    if (!user || user.role !== "admin") {
-      router.replace("/tai-khoan/ke-hoach");
+    if (!user || (user.role !== "admin" && user.role !== "nv")) {
+      router.replace("/tai-khoan");
       return;
     }
+    setLimited(user.role === "nv");
     setAllowed(true);
   }, [router]);
 
@@ -111,7 +151,7 @@ export default function CatalogShopOrderAdmin() {
   }, [page, pageSize, filter, payFilter, productFilter, fromDate, toDate, sort]);
 
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || limited) return;
     void shopApi
       .adminListProducts({ page: 1, page_size: 100 })
       .then((d) => {
@@ -119,7 +159,7 @@ export default function CatalogShopOrderAdmin() {
         setProducts(rows);
       })
       .catch(() => setProducts([]));
-  }, [allowed]);
+  }, [allowed, limited]);
 
   useEffect(() => {
     if (allowed) void load();
@@ -179,6 +219,25 @@ export default function CatalogShopOrderAdmin() {
     });
   }
 
+  async function exportOrders() {
+    setExportBusy(true);
+    setError("");
+    try {
+      await shopApi.adminExportOrders({
+        order_status: filter || undefined,
+        payment_method: payFilter || undefined,
+        product_id: productFilter ? Number(productFilter) : undefined,
+        created_from: fromDate || undefined,
+        created_to: toDate || undefined,
+        sort,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   async function printSelected() {
     const ids = Array.from(selected);
     if (ids.length === 0) return;
@@ -193,9 +252,20 @@ export default function CatalogShopOrderAdmin() {
     }
   }
 
+  const selectedOrders = items.filter((order) => selected.has(order.id));
+  const nvCoverBlocked =
+    limited &&
+    (selectedOrders.length !== selected.size ||
+      selectedOrders.some((order) => !awaitingConfirm(order.order_status)));
+  const bulkChoices = bulkStatusChoices(
+    limited,
+    selectedOrders.map((order) => order.order_status),
+  );
+  const bulkValue = bulkChoices.includes(bulkStatus) ? bulkStatus : "";
+
   async function applyBulkStatus() {
     const ids = Array.from(selected);
-    if (ids.length === 0 || !bulkStatus) return;
+    if (ids.length === 0 || !bulkValue) return;
     if (bulkStatus === "cancelled") {
       if (
         !confirm(
@@ -242,7 +312,9 @@ export default function CatalogShopOrderAdmin() {
     <div>
       <h1 className="text-2xl font-bold tracking-tight">Quản trị đơn hàng</h1>
       <p className="mt-1 text-sm text-slate-500">
-        Đổi trạng thái giao hàng, hủy đơn chờ. Mỗi món có một mã kích hoạt — in bìa QR để gửi cùng dụng cụ.
+        {limited
+          ? "Đổi trạng thái theo một chiều: chờ xác nhận sang đóng gói hoặc hủy, đóng gói sang đang giao, đang giao sang hoàn thành hoặc khách trả hàng. In bìa được với đơn chờ xác nhận."
+          : "Đổi trạng thái giao hàng, hủy đơn chờ. Mỗi món có một mã kích hoạt — in bìa QR để gửi cùng dụng cụ."}
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -276,6 +348,7 @@ export default function CatalogShopOrderAdmin() {
           <option value="cod">COD</option>
           <option value="bank_transfer">Chuyển khoản</option>
         </select>
+        {limited ? null : (
         <select
           aria-label="Sản phẩm"
           className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -292,6 +365,7 @@ export default function CatalogShopOrderAdmin() {
             </option>
           ))}
         </select>
+        )}
         <label className="flex items-center gap-1.5 text-sm text-slate-600">
           Từ
           <input
@@ -330,6 +404,16 @@ export default function CatalogShopOrderAdmin() {
             <option value="asc">Cũ nhất</option>
           </select>
         </label>
+        {limited ? null : (
+        <button
+          type="button"
+          disabled={exportBusy}
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 disabled:opacity-40"
+          onClick={() => void exportOrders()}
+        >
+          {exportBusy ? "Đang xuất…" : "Xuất Excel"}
+        </button>
+        )}
         {fromDate || toDate ? (
           <button
             type="button"
@@ -345,22 +429,20 @@ export default function CatalogShopOrderAdmin() {
         ) : null}
         <select
           className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
-          value={bulkStatus}
-          disabled={selected.size === 0 || bulkBusy}
+          value={bulkValue}
+          disabled={selected.size === 0 || bulkBusy || bulkChoices.length === 0}
           onChange={(e) => setBulkStatus(e.target.value)}
         >
           <option value="">Đổi trạng thái…</option>
-          {FLOW.map((s) => (
+          {bulkChoices.map((s) => (
             <option key={s} value={s}>
               {STATUS[s]}
             </option>
           ))}
-          <option value="cancelled">Đã hủy</option>
-          <option value="returned">Khách trả hàng</option>
         </select>
         <button
           type="button"
-          disabled={selected.size === 0 || !bulkStatus || bulkBusy}
+          disabled={selected.size === 0 || !bulkValue || bulkBusy}
           className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 disabled:opacity-40"
           onClick={() => void applyBulkStatus()}
         >
@@ -368,7 +450,7 @@ export default function CatalogShopOrderAdmin() {
         </button>
         <button
           type="button"
-          disabled={selected.size === 0 || bulkBusy}
+          disabled={selected.size === 0 || bulkBusy || nvCoverBlocked}
           className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40"
           onClick={() => void printSelected()}
         >
@@ -487,7 +569,8 @@ export default function CatalogShopOrderAdmin() {
                         </div>
                       ) : null}
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {o.order_status !== "cancelled" &&
+                        {statusOptions(o.order_status, limited).length > 0 &&
+                        o.order_status !== "cancelled" &&
                         o.order_status !== "returned" &&
                         o.order_status !== "completed" ? (
                           <select
@@ -496,17 +579,19 @@ export default function CatalogShopOrderAdmin() {
                             disabled={busyId === o.id}
                             onChange={(e) => void setStatus(o.id, e.target.value)}
                           >
-                            {FLOW.map((s) => (
+                            {statusOptions(o.order_status, limited).map((s) => (
                               <option key={s} value={s}>
                                 {STATUS[s]}
                               </option>
                             ))}
                           </select>
                         ) : null}
-                        {o.order_status === "awaiting_confirm" ||
-                        o.order_status === "placed" ||
-                        o.order_status === "packing" ||
-                        o.order_status === "shipping" ? (
+                        {(limited
+                          ? o.order_status === "awaiting_confirm" || o.order_status === "placed"
+                          : o.order_status === "awaiting_confirm" ||
+                            o.order_status === "placed" ||
+                            o.order_status === "packing" ||
+                            o.order_status === "shipping") ? (
                           <button
                             type="button"
                             disabled={busyId === o.id}
@@ -516,7 +601,9 @@ export default function CatalogShopOrderAdmin() {
                             Hủy + hoàn kho
                           </button>
                         ) : null}
-                        {o.order_status === "shipping" || o.order_status === "completed" ? (
+                        {(limited
+                          ? o.order_status === "shipping"
+                          : o.order_status === "shipping" || o.order_status === "completed") ? (
                           <button
                             type="button"
                             disabled={busyId === o.id}
@@ -526,7 +613,8 @@ export default function CatalogShopOrderAdmin() {
                             Khách trả hàng
                           </button>
                         ) : null}
-                        {(o.gift_codes || []).length > 0 ? (
+                        {(limited ? awaitingConfirm(o.order_status) : true) &&
+                        (o.gift_codes || []).length > 0 ? (
                           <button
                             type="button"
                             disabled={printBusy === o.id}

@@ -17,7 +17,13 @@ SAMPLE = {
             "day_number": 1,
             "title_vi": "Ngày 1",
             "section_notes": {"main": "Giữ form"},
-            "meal_notes": {"breakfast": "Ăn no vừa"},
+            "meal_notes": {
+                "breakfast": "Ăn no vừa",
+                "lunch": "Ăn sau tập",
+                "dinner": "Ăn sớm",
+                "snack": "Trái cây",
+                "snack_2": "Sữa chua",
+            },
             "notes_vi": "",
             "exercises": [
                 {"section": "warmup", "name_vi": "Xoay khớp", "sets": 1, "reps": "30s"},
@@ -72,6 +78,12 @@ def test_build_plan_pdf_keeps_full_exercise_text():
     assert full_reps in text
     assert "Ức gà — 150 g — 248 kcal" in text
     assert "…" not in text
+    assert "Ăn no vừa" not in text
+    assert "Ăn sau tập" not in text
+    assert "Ăn sớm" not in text
+    assert "Trái cây" not in text
+    assert "Sữa chua" not in text
+    assert "Lưu ý: Giữ form" in text
 
 
 def _pdf_text(raw: bytes) -> str:

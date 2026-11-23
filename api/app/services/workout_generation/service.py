@@ -6,7 +6,7 @@ from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
-from datetime import date, datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
@@ -730,7 +730,6 @@ def generate_workout(
         challenge_100_days=challenge,
         days=plan_days,
     )
-    checkin_days = 28 if curriculum else 14
     insights = {
         "overview": {
             "schedule_vi": (
@@ -846,10 +845,6 @@ def generate_workout(
             insights["rest_day_nutrition"] = b0["rest_day_nutrition"]
         if b0.get("rest_day_meals"):
             insights["rest_day_meals"] = b0["rest_day_meals"]
-        insights["next_nutrition_checkin_due"] = (
-            date.today() + timedelta(days=checkin_days)
-        ).isoformat()
-        insights["nutrition_checkin_interval_days"] = checkin_days
     elif meal_result.rest_day_template and meal_result.schedule:
         rest = meal_result.schedule.rest
         insights["rest_day_nutrition"] = {

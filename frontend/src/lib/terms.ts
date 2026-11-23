@@ -95,7 +95,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "Liên hệ huấn luyện viên",
     paragraphs: [
       "Form liên hệ huấn luyện viên chỉ ghi nhận yêu cầu của bạn để Chúng tôi phản hồi. Việc gửi form không tạo hợp đồng huấn luyện, quan hệ lao động, đại diện hay bảo lãnh giữa bạn, TAPTOT và huấn luyện viên.",
-      "Tài khoản huấn luyện viên, cộng tác viên và quản trị do TAPTOT tạo và cấp mật khẩu cho những người này. Đây không phải tài khoản của người mua hay người tạo lịch. Người được cấp tài khoản giữ bí mật đăng nhập và chịu trách nhiệm về việc làm dưới tài khoản đó.",
+      "Tài khoản huấn luyện viên, cộng tác viên, nhân viên và quản trị do TAPTOT tạo và cấp mật khẩu cho những người này. Đây không phải tài khoản của người mua hay người tạo lịch. Người được cấp tài khoản giữ bí mật đăng nhập và chịu trách nhiệm về việc làm dưới tài khoản đó.",
       "Cộng tác viên giữ một mã giảm giá cho đơn phụ kiện. Cộng tác viên không phải người bán trên website và không tự mở gian hàng.",
       "Hệ thống không phải sàn để huấn luyện viên hoặc cộng tác viên bán dịch vụ. Chúng tôi không bảo đảm chứng chỉ, chất lượng buổi tập hay kết quả của người mà bạn liên hệ ngoài Hệ thống.",
     ],

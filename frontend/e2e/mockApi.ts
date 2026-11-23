@@ -185,7 +185,9 @@ export async function installApiMocks(page: Page, state: MockState) {
         ? "admin"
         : email.startsWith("ctv")
           ? "ctv"
-          : "hlv";
+          : email.startsWith("nv")
+            ? "nv"
+            : "hlv";
       state.user = {
         id: "11111111-1111-4111-8111-111111111111",
         email,
@@ -279,6 +281,25 @@ export async function installApiMocks(page: Page, state: MockState) {
 
     if (path.startsWith("/admin/stats")) {
       return json(route, EMPTY_STATS);
+    }
+
+    if (path === "/admin/employees" && method === "GET") {
+      return json(route, {
+        items: [
+          {
+            id: "nv-1",
+            email: "nv@example.com",
+            display_name: "Lan",
+            role: "nv",
+            is_active: true,
+            created_at: "2026-11-23T02:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 20,
+        pages: 1,
+      });
     }
 
     if (path.startsWith("/my-plans")) {

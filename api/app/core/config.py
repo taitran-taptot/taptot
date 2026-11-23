@@ -55,7 +55,6 @@ class Settings(BaseSettings):
     redis_url: str = ""
 
     frontend_url: str = "http://localhost:3000"
-    password_reset_expire_hours: int = 1
     email_verify_expire_hours: int = 24
 
     google_client_id: str = ""

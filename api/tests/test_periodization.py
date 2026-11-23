@@ -54,6 +54,21 @@ def test_novice_level1_six_weeks_deloads_last():
     assert w6["rest_seconds"] == 90
 
 
+def test_novice_deload_keeps_two_set_abs_and_one_set_hold():
+    day = {
+        "day_number": 1,
+        "title_vi": "Ngày 1",
+        "main": [
+            {"sets": 2, "reps": "12-15", "rest_seconds": 60},
+            {"sets": 1, "reps": "20-30 giây", "rest_seconds": 60},
+        ],
+    }
+    expanded = expand_plan_days_for_weeks([day], 6, is_dict=True, experience_level=1)
+    week = expanded[5]["main"]
+    assert week[0]["sets"] == 2
+    assert week[1]["sets"] == 1
+
+
 def test_developing_level3_four_weeks():
     expanded = expand_plan_days_for_weeks([_day_main()], 4, is_dict=True, experience_level=3)
 

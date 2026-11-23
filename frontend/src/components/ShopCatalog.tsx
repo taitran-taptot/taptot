@@ -40,15 +40,15 @@ function withHighlight(items: ShopProduct[], highlightSlug: string): ShopProduct
 const HOW_STEPS = [
   {
     title: "Tham gia sự kiện nhận ưu đãi giảm giá",
-    description: "Thực hiện chống đẩy, plank ngay trên website để nhận ưu đãi",
+    description: "Thực hiện chống đẩy, plank để nhận ưu đãi",
     href: "/sukien",
     cta: "Thử sức",
   },
   {
     title: "Chọn dụng cụ",
     description: "Chọn món phù hợp với cách bạn muốn tập.",
-    href: "/tra-cuu-don",
-    cta: "Tra cứu đơn hàng",
+    scrollToCatalog: true,
+    cta: "Chọn ngay",
   },
   {
     title: "Nhận mã tạo lịch tập",
@@ -89,6 +89,14 @@ export default function ShopCatalog({
   useEffect(() => {
     setPushupDiscount(loadPushupDiscount());
   }, []);
+
+  useEffect(() => {
+    if (loading || window.location.hash !== "#danh-sach-san-pham") return;
+    document.getElementById("danh-sach-san-pham")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, [loading]);
 
   useEffect(() => {
     if (loading || !scrollToOffer) return;
@@ -372,6 +380,14 @@ export default function ShopCatalog({
                       >
                         {step.cta}
                       </Link>
+                    ) : "scrollToCatalog" in step ? (
+                      <button
+                        type="button"
+                        onClick={scrollToCatalog}
+                        className="inline-flex min-h-10 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-brand-500 px-3 py-2 text-sm font-bold text-white transition hover:bg-brand-600 sm:w-auto sm:min-w-[8.5rem]"
+                      >
+                        {step.cta}
+                      </button>
                     ) : null}
                   </div>
                 </li>

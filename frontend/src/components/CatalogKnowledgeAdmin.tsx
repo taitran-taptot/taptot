@@ -3,14 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getStoredUser } from "@/lib/auth";
-import { difficultyLabel } from "@/lib/labels";
 import {
   knowledgeArticlesApi,
   type KnowledgeArticleUpdate,
 } from "@/lib/knowledgeArticlesApi";
 import type { KnowledgeArticle } from "@/lib/types";
-
-const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 
 type FormState = KnowledgeArticleUpdate & { slug: string };
 
@@ -18,24 +15,19 @@ const emptyForm: FormState = {
   slug: "",
   title_vi: "",
   content_md: "",
-  level: "beginner",
   read_time_min: null,
   sort_order: 0,
-  seo_title: "",
   seo_description: "",
   is_published: true,
 };
 
 function formFromArticle(row: KnowledgeArticle): FormState {
-  const level = LEVELS.includes(row.level as (typeof LEVELS)[number]) ? row.level : row.level || "beginner";
   return {
     slug: row.slug,
     title_vi: row.title_vi,
     content_md: row.content_md || "",
-    level,
     read_time_min: row.read_time_min,
     sort_order: row.sort_order ?? 0,
-    seo_title: row.seo_title || "",
     seo_description: row.seo_description || "",
     is_published: row.is_published !== false,
   };
@@ -112,10 +104,8 @@ export default function CatalogKnowledgeAdmin() {
       const saved = await knowledgeArticlesApi.update(editingId, {
         title_vi: form.title_vi.trim(),
         content_md: form.content_md,
-        level: form.level,
         read_time_min: minutes == null || Number.isNaN(minutes) ? null : Math.round(minutes),
         sort_order: Math.round(form.sort_order) || 0,
-        seo_title: form.seo_title.trim(),
         seo_description: form.seo_description.trim(),
         is_published: form.is_published,
       });
@@ -129,10 +119,6 @@ export default function CatalogKnowledgeAdmin() {
   }
 
   if (!allowed) return null;
-
-  const levelOptions = LEVELS.includes(form.level as (typeof LEVELS)[number])
-    ? LEVELS
-    : [form.level, ...LEVELS];
 
   return (
     <div>
@@ -208,22 +194,7 @@ export default function CatalogKnowledgeAdmin() {
               value={form.slug}
             />
           </label>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-sm">
-              Mức
-              <select
-                disabled={editingId == null}
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 disabled:bg-slate-50"
-                value={form.level}
-                onChange={(e) => setForm({ ...form, level: e.target.value })}
-              >
-                {levelOptions.map((level) => (
-                  <option key={level} value={level}>
-                    {difficultyLabel(level).vi}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
               Phút đọc
               <input
@@ -251,15 +222,6 @@ export default function CatalogKnowledgeAdmin() {
               />
             </label>
           </div>
-          <label className="block text-sm">
-            Tiêu đề SEO
-            <input
-              disabled={editingId == null}
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 disabled:bg-slate-50"
-              value={form.seo_title}
-              onChange={(e) => setForm({ ...form, seo_title: e.target.value })}
-            />
-          </label>
           <label className="block text-sm">
             Mô tả SEO
             <textarea

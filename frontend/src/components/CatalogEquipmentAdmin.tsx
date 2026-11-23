@@ -11,7 +11,6 @@ import { getStoredUser } from "@/lib/auth";
 
 const emptyForm: EquipmentPayload = {
   name_vi: "",
-  name_en: "",
   slug: "",
   category: "",
   is_active: true,
@@ -77,7 +76,6 @@ export default function CatalogEquipmentAdmin() {
     setEditingId(row.id);
     setForm({
       name_vi: row.name_vi,
-      name_en: row.name_en || "",
       slug: row.slug,
       category: row.category || "",
       is_active: row.is_active !== false,
@@ -97,7 +95,6 @@ export default function CatalogEquipmentAdmin() {
     try {
       const body: EquipmentPayload = {
         name_vi: form.name_vi.trim(),
-        name_en: form.name_en?.trim() || null,
         slug: form.slug.trim(),
         category: form.category?.trim() || null,
         is_active: form.is_active,

@@ -70,8 +70,8 @@ export default function CatalogTrainerContactAdmin() {
 
   useEffect(() => {
     const user = getStoredUser();
-    if (!user || user.role !== "admin") {
-      router.replace("/tai-khoan/ke-hoach");
+    if (!user || (user.role !== "admin" && user.role !== "nv")) {
+      router.replace("/tai-khoan");
       return;
     }
     setAllowed(true);

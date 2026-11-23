@@ -7,8 +7,8 @@ import { softenPlanCopy } from "@/lib/planLabels";
 import { articleTitleWithoutCode } from "@/lib/knowledgePath";
 import { knowledgeHref, refsForChallengePhases } from "@/lib/phaseKnowledge";
 import {
-  FAMILIARIZATION_MISSION_VI,
-  familiarizationNutritionVi,
+  FAMILIARIZATION_MISSION_TITLE_VI,
+  familiarizationMissionVi,
   familiarizationWeightGoalCopyVi,
 } from "@/lib/familiarizationOverviewCopy";
 import { isFamiliarizationPlan } from "@/lib/isFamiliarizationPlan";
@@ -94,13 +94,13 @@ export default function PlanOverviewPanel({
   const overviewCopy = plan.insights?.overview;
   const isFamiliarization = isFamiliarizationPlan(plan);
   const missionVi = isFamiliarization
-    ? FAMILIARIZATION_MISSION_VI
+    ? familiarizationMissionVi(plan.insights?.weight_goal)
     : overviewCopy?.mission_vi?.trim();
   const outcomeVi = isFamiliarization
     ? ""
     : overviewCopy?.outcome_vi?.trim();
   const nutritionVi = isFamiliarization
-    ? familiarizationNutritionVi(plan.insights?.weight_goal)
+    ? ""
     : overviewCopy?.nutrition_vi?.trim();
   const isAiPlan = plan.source === "ai" || Boolean(plan.ai_generation_id);
   const showFixedCoachNotes = isAiPlan && !isFamiliarization;
@@ -263,7 +263,9 @@ export default function PlanOverviewPanel({
         <div className="space-y-3">
           {missionVi && (
             <div className="rounded-2xl bg-white p-4 shadow-soft sm:p-5">
-              <p className="mb-1 text-sm font-bold text-slate-700">Bạn đang làm gì</p>
+              <p className="mb-1 text-sm font-bold text-slate-700">
+                {isFamiliarization ? FAMILIARIZATION_MISSION_TITLE_VI : "Bạn đang làm gì"}
+              </p>
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
                 {softenPlanCopy(missionVi)}
               </p>

@@ -48,7 +48,6 @@ export interface Food {
   id: number;
   slug: string;
   name_vi: string;
-  name_en: string | null;
   category_id: number | null;
   serving_size: string;
   serving_grams: number | null;
@@ -56,8 +55,6 @@ export interface Food {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  sugar_g: number | null;
-  sodium_mg: number | null;
   is_common: boolean;
   tags: string[];
   image_url: string | null;
@@ -70,8 +67,6 @@ export interface Food {
   protein_100g?: number | null;
   carbs_100g?: number | null;
   fat_100g?: number | null;
-  sugar_100g?: number | null;
-  sodium_100mg?: number | null;
   macro_roles?: string[];
   meal_slots?: string[];
   is_complete_meal?: boolean | null;
@@ -79,10 +74,8 @@ export interface Food {
   default_for_ai?: boolean;
   /** Geographic region for traditional dishes */
   region_slug?: FoodRegionSlug | string | null;
-  description_vi?: string | null;
   source_ref?: string | null;
   confidence?: string | null;
-  density_g_per_ml?: number | null;
   portions?: FoodPortionOption[];
 }
 
@@ -124,11 +117,9 @@ export interface KnowledgeArticle {
   slug: string;
   title_vi: string;
   content_md: string;
-  level: string;
   read_time_min: number | null;
   sort_order: number;
   is_published: boolean;
-  seo_title?: string | null;
   seo_description?: string | null;
 }
 
@@ -198,6 +189,7 @@ export interface CookingPost {
   source_url?: string | null;
   source_title?: string | null;
   yield_note?: string | null;
+  yield_is_ingredient_sum?: boolean;
   ingredients?: CookingIngredient[];
   created_at?: string | null;
   updated_at?: string | null;
@@ -300,6 +292,7 @@ export type ShopCheckoutPayload = {
   payment_method: "cod" | "bank_transfer";
   items?: { product_id: number; quantity: number }[];
   pushup_ticket?: string | null;
+  promo_code?: string | null;
 };
 
 export type Gender = "male" | "female";

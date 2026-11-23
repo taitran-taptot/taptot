@@ -1,0 +1,71 @@
+flowchart LR
+  home["/ Trang chủ"]
+
+  subgraph pub [Công khai]
+    about["/ve-taptot"]
+    start["/batdau<br/>/batdau/:ma"]
+    manual["/tao-lich-tap/tu-tao"]
+    plan["/lich/:token"]
+    ex["/bai-tap"]
+    food["/thuc-an"]
+    cook["/cach-nau"]
+    kb["/kien-thuc"]
+    calc["/may-tinh-calo"]
+    c100["/thu-thach-100-ngay"]
+    events["/sukien"]
+    pushup["/sukien/chongday-giamgia"]
+    plank["/sukien/plank-giamgia"]
+    contact["/lien-he"]
+    fb["/gop-y"]
+    legal["6 trang pháp lý"]
+  end
+
+  subgraph shop [Cửa hàng]
+    catalog["/mua-dung-cu"]
+    product["/mua-dung-cu/:slug"]
+    cart["/gio-hang"]
+    pay["/don-hang/thanh-toan"]
+    done["/don-hang/thanh-cong"]
+    track["/tra-cuu-don"]
+  end
+
+  subgraph authz [Xác thực]
+    login["/dang-nhap"]
+    forgot["/quen-mat-khau"]
+    reset["/dat-lai-mat-khau"]
+  end
+
+  subgraph account [Tài khoản]
+    acc["/tai-khoan<br/>HLV: Lịch, Bài tập của tôi<br/>CTV: Mã giảm giá"]
+    editor["/tai-khoan/lich/:id"]
+    admin["/tai-khoan/quan-tri<br/>14 tab quản trị"]
+  end
+
+  home --> about
+  home --> start
+  home --> c100
+  home --> events
+  home --> catalog
+  start --> plan
+  manual --> plan
+  events --> pushup
+  events --> plank
+  pushup --> catalog
+  plank --> catalog
+  catalog --> product --> cart
+  catalog --> cart
+  cart --> pay --> done
+  cart --> done
+  home --> ex
+  home --> food
+  food --> cook
+  home --> kb
+  home --> calc
+  home --> contact
+  home --> fb
+  home --> legal
+  home --> track
+  login --> acc
+  login --> admin
+  login --> forgot --> reset
+  acc --> editor

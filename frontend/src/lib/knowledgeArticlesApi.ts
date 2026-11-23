@@ -4,10 +4,8 @@ import type { KnowledgeArticle, Paginated } from "./types";
 export type KnowledgeArticleUpdate = {
   title_vi: string;
   content_md: string;
-  level: string;
   read_time_min: number | null;
   sort_order: number;
-  seo_title: string;
   seo_description: string;
   is_published: boolean;
 };

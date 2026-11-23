@@ -561,7 +561,7 @@ def test_hlv_share_slug_duration_and_content_update():
             "description_vi": "Mo ta ngan",
             "share_slug": "hlv-minh-v2",
             "overview_summary_vi": "Tap 4 buoi / tuan",
-            "staff_knowledge": [{"slug": "cach-doc-lich-tap-quy-uoc-buoi-tap", "title_vi": "Cach doc lich"}],
+            "staff_knowledge": [{"slug": "cach-doc-lich-tap-va-quy-uoc-buoi-tap", "title_vi": "Cach doc lich"}],
             "client": {
                 "height_cm": 171,
                 "weight_kg": 66,
@@ -578,7 +578,7 @@ def test_hlv_share_slug_duration_and_content_update():
     assert out["share_token"] == "hlv-minh-v2"
     assert out["description_vi"] == "Mo ta ngan"
     assert out["insights"]["overview"]["summary_vi"] == "Tap 4 buoi / tuan"
-    assert out["insights"]["staff_knowledge"][0]["slug"] == "cach-doc-lich-tap-quy-uoc-buoi-tap"
+    assert out["insights"]["staff_knowledge"][0]["slug"] == "cach-doc-lich-tap-va-quy-uoc-buoi-tap"
     assert out["insights"]["client"]["gender"] == "female"
     assert out["days"][0]["exercises"][0]["rest_seconds"] == 45
 

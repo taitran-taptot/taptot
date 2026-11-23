@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { clearAuth, getStoredUser, saveUser, isAdmin, isCtv, isStaff, type AuthUser } from "@/lib/auth";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { clearAuth, getStoredUser, saveUser, isAdmin, isCtv, isNv, isStaff, type AuthUser } from "@/lib/auth";
 import { AUTH_EVENT, LOGOUT_EVENT } from "@/lib/http";
 import { BRAND_SLOGAN } from "@/lib/brand";
 import {
-  accountNavItems,
+  accountNavEntries,
   accountShellHref,
   accountTabFromLocation,
   isAccountShellPath,
   parseAccountTab,
   tabFromLegacyPath,
+  type AccountNavEntry,
+  type AccountNavGroup,
   type AccountNavItem,
   type AccountTabId,
 } from "@/lib/accountWorkspace";
 import AdminStepUpModal from "./AdminStepUpModal";
+import TaptotChat from "./TaptotChat";
 import { AccountTabProvider } from "./AccountTabContext";
 import AuthMenu from "./AuthMenu";
 import BrandWordmark from "./BrandWordmark";
@@ -65,8 +68,7 @@ function isAccountTabActive(activeTab: string, item: AccountNavItem) {
 }
 
 /** Public top-nav — không nhồi Tìm HLV vào 5 tab */
-function buildPublicNav(_role?: string | null): NavItem[] {
-  void _role;
+function buildPublicNav(): NavItem[] {
   return [...NAV];
 }
 
@@ -233,7 +235,16 @@ function HeaderUserMenu({ user }: { user: AuthUser }) {
   }
 
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-2">
+      {isNv(user.role) ? (
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+        >
+          Đăng xuất
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -267,59 +278,170 @@ function HeaderUserMenu({ user }: { user: AuthUser }) {
   );
 }
 
+function tabButtonClass(active: boolean, compact = false) {
+  const pad = compact ? "px-3 py-2 text-xs" : "px-3 py-2.5 text-sm";
+  return `flex w-full items-center gap-2 rounded-xl text-left font-semibold transition ${pad} ${
+    active ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-brand-50 hover:text-brand-600"
+  }`;
+}
+
+function AccountTabButton({
+  item,
+  activeTab,
+  onSelect,
+  nested = false,
+}: {
+  item: AccountNavItem;
+  activeTab: string;
+  onSelect: (tab: string) => void;
+  nested?: boolean;
+}) {
+  const active = isAccountTabActive(activeTab, item);
+  return (
+    <button type="button" onClick={() => onSelect(item.tab)} className={tabButtonClass(active, nested)}>
+      <Icon href={item.icon} className={nested ? "h-4 w-4 shrink-0" : "h-5 w-5 shrink-0"} />
+      <span className="min-w-0">{item.label}</span>
+    </button>
+  );
+}
+
+function AccountNavGroupBlock({
+  group,
+  activeTab,
+  onSelect,
+}: {
+  group: AccountNavGroup;
+  activeTab: string;
+  onSelect: (tab: string) => void;
+}) {
+  const childActive = group.items.some((item) => item.tab === activeTab);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={tabButtonClass(childActive)}
+      >
+        <Icon href={group.icon} className="h-5 w-5 shrink-0" />
+        <span className="min-w-0 flex-1">{group.label}</span>
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          className={`h-4 w-4 shrink-0 transition ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        >
+          <path d="M5 7.5 10 12.5 15 7.5" />
+        </svg>
+      </button>
+      {open ? (
+        <div className="ml-3 mt-1 space-y-0.5 border-l border-slate-100 pl-2">
+          {group.items.map((item) => (
+            <AccountTabButton key={item.tab} item={item} activeTab={activeTab} onSelect={onSelect} nested />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function AccountTabList({
-  items,
+  entries,
   activeTab,
   onSelect,
   variant,
 }: {
-  items: AccountNavItem[];
+  entries: AccountNavEntry[];
   activeTab: string;
   onSelect: (tab: string) => void;
   variant: "side" | "mobile";
 }) {
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+
   if (variant === "mobile") {
+    const opened = entries.find((entry) => entry.kind === "group" && entry.group.id === openGroup);
     return (
-      <nav className="mb-4 flex gap-2 overflow-x-auto pb-1 md:hidden" aria-label="Mục tài khoản">
-        {items.map((n) => {
-          const active = isAccountTabActive(activeTab, n);
-          return (
-            <button
-              key={n.tab}
-              type="button"
-              onClick={() => onSelect(n.tab)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
-                active ? "bg-brand-50 text-brand-700" : "bg-white text-slate-500 shadow-soft hover:text-brand-600"
-              }`}
-            >
-              <Icon href={n.icon} className="h-4 w-4 shrink-0" />
-              {n.short}
-            </button>
-          );
-        })}
+      <nav className="mb-4 md:hidden" aria-label="Mục tài khoản">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {entries.map((entry) => {
+            if (entry.kind === "tab") {
+              const active = isAccountTabActive(activeTab, entry.item);
+              return (
+                <button
+                  key={entry.item.tab}
+                  type="button"
+                  onClick={() => onSelect(entry.item.tab)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
+                    active ? "bg-brand-50 text-brand-700" : "bg-white text-slate-500 shadow-soft hover:text-brand-600"
+                  }`}
+                >
+                  <Icon href={entry.item.icon} className="h-4 w-4 shrink-0" />
+                  {entry.item.short}
+                </button>
+              );
+            }
+            const childActive = entry.group.items.some((item) => item.tab === activeTab);
+            const open = openGroup === entry.group.id;
+            return (
+              <button
+                key={entry.group.id}
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpenGroup((current) => (current === entry.group.id ? null : entry.group.id))}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
+                  childActive || open ? "bg-brand-50 text-brand-700" : "bg-white text-slate-500 shadow-soft hover:text-brand-600"
+                }`}
+              >
+                <Icon href={entry.group.icon} className="h-4 w-4 shrink-0" />
+                {entry.group.short}
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} className={`h-3.5 w-3.5 ${open ? "rotate-180" : ""}`} aria-hidden>
+                  <path d="M5 7.5 10 12.5 15 7.5" />
+                </svg>
+              </button>
+            );
+          })}
+        </div>
+        {opened?.kind === "group" ? (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {opened.group.items.map((item) => {
+              const active = isAccountTabActive(activeTab, item);
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => onSelect(item.tab)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                    active ? "bg-brand-50 text-brand-700" : "bg-white text-slate-500 shadow-soft hover:text-brand-600"
+                  }`}
+                >
+                  <Icon href={item.icon} className="h-4 w-4 shrink-0" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </nav>
     );
   }
 
   return (
     <aside className="hidden w-56 shrink-0 md:block">
-      <nav className="sticky top-20 space-y-1 rounded-2xl bg-white p-3 shadow-soft" aria-label="Mục tài khoản">
-        {items.map((n) => {
-          const active = isAccountTabActive(activeTab, n);
-          return (
-            <button
-              key={n.tab}
-              type="button"
-              onClick={() => onSelect(n.tab)}
-              className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                active ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-brand-50 hover:text-brand-600"
-              }`}
-            >
-              <Icon href={n.icon} className="h-5 w-5 shrink-0" />
-              {n.label}
-            </button>
-          );
-        })}
+      <nav
+        className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-1 overflow-y-auto rounded-2xl bg-white p-3 shadow-soft"
+        aria-label="Mục tài khoản"
+      >
+        {entries.map((entry) =>
+          entry.kind === "tab" ? (
+            <AccountTabButton key={entry.item.tab} item={entry.item} activeTab={activeTab} onSelect={onSelect} />
+          ) : (
+            <AccountNavGroupBlock key={entry.group.id} group={entry.group} activeTab={activeTab} onSelect={onSelect} />
+          ),
+        )}
       </nav>
     </aside>
   );
@@ -336,7 +458,7 @@ function AccountNavBody({
 }) {
   const router = useRouter();
   const search = useSearchParams();
-  const items = accountNavItems(user.role);
+  const entries = useMemo(() => accountNavEntries(user.role), [user.role]);
   const urlTab = accountTabFromLocation(pathname, search.get("tab"), user.role);
   const [tab, setTab] = useState<AccountTabId>(urlTab);
 
@@ -352,9 +474,9 @@ function AccountNavBody({
 
   return (
     <AccountTabProvider value={{ tab, setTab: selectTab, user }}>
-      <AccountTabList items={items} activeTab={tab} onSelect={selectTab} variant="side" />
+      <AccountTabList entries={entries} activeTab={tab} onSelect={selectTab} variant="side" />
       <div className="min-w-0 flex-1">
-        <AccountTabList items={items} activeTab={tab} onSelect={selectTab} variant="mobile" />
+        <AccountTabList entries={entries} activeTab={tab} onSelect={selectTab} variant="mobile" />
         <main className="min-w-0">{children}</main>
       </div>
     </AccountTabProvider>
@@ -522,7 +644,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       router.replace(`/dang-nhap?next=${encodeURIComponent(next)}`);
       return;
     }
-    if (!isStaff(stored.role) && !isCtv(stored.role)) {
+    if (!isStaff(stored.role) && !isCtv(stored.role) && !isNv(stored.role)) {
       clearAuth();
       router.replace("/dang-nhap");
       return;
@@ -580,7 +702,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const publicNav = buildPublicNav(user?.role);
+  const publicNav = buildPublicNav();
   const wideWhiteCanvas =
     pathname === "/ve-taptot" ||
     pathname === "/lien-he" ||
@@ -775,6 +897,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+      {pathname.startsWith("/tai-khoan/quan-tri") ? null : <TaptotChat />}
     </div>
   );
 }

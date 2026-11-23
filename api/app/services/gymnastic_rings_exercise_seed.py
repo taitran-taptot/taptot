@@ -76,7 +76,7 @@ def _muscle_id_by_slug(conn: Connection) -> dict[str, int]:
 def _ensure_required_muscles(conn: Connection, *, is_sqlite: bool) -> dict[str, int]:
     """Ensure arm leaf groups used by ring seeds exist (fresh DBs may lack them)."""
     muscle_ids = _muscle_id_by_slug(conn)
-    for slug, (name_vi, name_en, parent_slug, sort_order) in _REQUIRED_MUSCLES.items():
+    for slug, (name_vi, _name_en, parent_slug, sort_order) in _REQUIRED_MUSCLES.items():
         if slug in muscle_ids:
             continue
         parent_id = muscle_ids.get(parent_slug) if parent_slug else None
@@ -84,13 +84,12 @@ def _ensure_required_muscles(conn: Connection, *, is_sqlite: bool) -> dict[str, 
             conn.execute(
                 text(
                     "INSERT INTO muscle_groups "
-                    "(slug, name_vi, name_en, sort_order, parent_id, is_filter_only) "
-                    "VALUES (:slug, :name_vi, :name_en, :sort_order, :parent_id, 0)"
+                    "(slug, name_vi, sort_order, parent_id, is_filter_only) "
+                    "VALUES (:slug, :name_vi, :sort_order, :parent_id, 0)"
                 ),
                 {
                     "slug": slug,
                     "name_vi": name_vi,
-                    "name_en": name_en,
                     "sort_order": sort_order,
                     "parent_id": parent_id,
                 },
@@ -101,14 +100,13 @@ def _ensure_required_muscles(conn: Connection, *, is_sqlite: bool) -> dict[str, 
                 conn.execute(
                     text(
                         "INSERT INTO muscle_groups "
-                        "(slug, name_vi, name_en, sort_order, parent_id, is_filter_only) "
-                        "VALUES (:slug, :name_vi, :name_en, :sort_order, :parent_id, FALSE) "
+                        "(slug, name_vi, sort_order, parent_id, is_filter_only) "
+                        "VALUES (:slug, :name_vi, :sort_order, :parent_id, FALSE) "
                         "RETURNING id"
                     ),
                     {
                         "slug": slug,
                         "name_vi": name_vi,
-                        "name_en": name_en,
                         "sort_order": sort_order,
                         "parent_id": parent_id,
                     },

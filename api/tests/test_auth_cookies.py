@@ -14,8 +14,6 @@ from app.core.security import Role, create_access_token, hash_password
 from app.main import create_app
 from app.models.base import Base
 from app.models.entities import MuscleGroup, User
-from app.schemas.auth import RegisterRequest
-
 _FOOD_BODY = {
     "name_vi": "Bánh test cookie",
     "kcal_100g": 100,
@@ -57,14 +55,14 @@ def test_role_enum_has_no_trainer():
     assert Role.HLV.value == "hlv"
     assert Role.ADMIN.value == "admin"
     assert Role.CTV.value == "ctv"
-    assert [r.value for r in Role] == ["user", "admin", "hlv", "ctv"]
+    assert Role.NV.value == "nv"
+    assert [r.value for r in Role] == ["user", "admin", "hlv", "ctv", "nv"]
     assert STAFF_ROLES == frozenset({Role.ADMIN, Role.HLV})
-    assert ACCOUNT_ROLES == frozenset({Role.ADMIN, Role.HLV, Role.CTV})
+    assert ACCOUNT_ROLES == frozenset({Role.ADMIN, Role.HLV, Role.CTV, Role.NV})
     assert not hasattr(Role, "TRAINER")
-    assert "role" not in RegisterRequest.model_fields
 
 
-def test_register_public_is_forbidden():
+def test_register_route_is_gone():
     client, _ = _app_client()
     res = client.post(
         "/api/v1/auth/register",
@@ -75,8 +73,7 @@ def test_register_public_is_forbidden():
             "role": "trainer",
         },
     )
-    assert res.status_code == 403, res.text
-    assert "access_token" not in res.json()
+    assert res.status_code == 404, res.text
     assert "taptot_access=" not in _cookies(res)
 
 

@@ -12,6 +12,26 @@ import { brandRichText } from "@/components/brandRichText";
 
 const PAGE_SIZE = 9;
 
+function foldVi(text: string): string {
+  return (text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
+function postMatchesQuery(post: CookingPost, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const blob = [post.title_vi, post.dish_name_vi].filter(Boolean).join(" ");
+  if (blob.toLowerCase().includes(q)) return true;
+  const wanted = foldVi(q).split(/[^a-z0-9]+/).filter(Boolean);
+  if (wanted.length === 0) return true;
+  const words = foldVi(blob).split(/[^a-z0-9]+/).filter(Boolean);
+  return wanted.every((word) => words.includes(word));
+}
+
 const GROUPS: { slug: string; nameVi: string }[] = [
   { slug: "mon-com-gia-dinh", nameVi: "Món Cơm Gia Đình" },
   { slug: "dac-san-vung-mien", nameVi: "Đặc sản vùng miền" },
@@ -29,21 +49,39 @@ export default function CookingPosts({ basePath = "/cach-nau" }: { basePath?: st
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [group, setGroup] = useState("");
+  const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let cancelled = false;
     cookingPostsApi
       .listPublic(1, 100)
-      .then((d) => setItems(d.items || []))
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setLoading(false));
+      .then(async (first) => {
+        const items = [...(first.items || [])];
+        if (first.pages > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: first.pages - 1 }, (_, i) => cookingPostsApi.listPublic(i + 2, 100)),
+          );
+          for (const page of rest) items.push(...(page.items || []));
+        }
+        if (!cancelled) setItems(items);
+      })
+      .catch((e) => {
+        if (!cancelled) setError((e as Error).message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const visible = useMemo(
-    () => (group ? items.filter((p) => p.group_slug === group) : items),
-    [items, group],
-  );
+  const visible = useMemo(() => {
+    const inGroup = group ? items.filter((p) => p.group_slug === group) : items;
+    return inGroup.filter((post) => postMatchesQuery(post, q));
+  }, [items, group, q]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const paged = useMemo(() => {
@@ -53,7 +91,7 @@ export default function CookingPosts({ basePath = "/cach-nau" }: { basePath?: st
 
   useEffect(() => {
     setPage(1);
-  }, [group]);
+  }, [group, q]);
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
@@ -71,6 +109,33 @@ export default function CookingPosts({ basePath = "/cach-nau" }: { basePath?: st
       </BrandHero>
 
       <FoodBrowseTabs />
+
+      <div className="mb-4 rounded-2xl bg-white p-3 shadow-soft sm:p-4">
+        <div className="relative">
+          <svg
+            className="absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-slate-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            aria-hidden
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m21 21-3.5-3.5" />
+          </svg>
+          <label className="sr-only" htmlFor="cook-search">
+            Tìm bài nấu ăn
+          </label>
+          <input
+            id="cook-search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            type="search"
+            placeholder="Tìm bài… (vd: phở, cơm tấm, bánh mì)"
+            className="field pl-10"
+          />
+        </div>
+      </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
         <button
@@ -106,7 +171,9 @@ export default function CookingPosts({ basePath = "/cach-nau" }: { basePath?: st
         </div>
       ) : visible.length === 0 ? (
         <div className="py-16 text-center text-slate-400">
-          <p className="font-medium">Chưa có bài viết. Quay lại sau nhé.</p>
+          <p className="font-medium">
+            {q.trim() ? "Không tìm thấy bài nào." : "Chưa có bài viết. Quay lại sau nhé."}
+          </p>
         </div>
       ) : (
         <div ref={listRef}>

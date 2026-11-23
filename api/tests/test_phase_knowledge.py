@@ -16,26 +16,26 @@ def _slugs(level, month, **opts):
 def test_phase_slugs_match_frontend_matrix():
     # Missing activity is the walking job; missing goal is maintain.
     assert _slugs(1, 1) == [
-        "cach-doc-lich-tap-quy-uoc-buoi-tap",
-        "ky-thuat-tap-chuan-form-an-toan-co-xuong-khop",
+        "cach-doc-lich-tap-va-quy-uoc-buoi-tap",
+        "ky-thuat-tap-dung-va-an-toan-cho-khop",
         "tap-tai-nha-chon-va-su-dung-dung-cu-an-toan",
-        "cach-tinh-tdee-theo-muc-van-dong-thuc-te",
+        "cach-uoc-luong-calo-co-the-dot-moi-ngay",
     ]
     assert _slugs(1, 2) == [
         "mau-van-dong-va-cach-tang-giam-do-kho-bai-tap",
-        "dau-moi-co-doms-va-chan-thuong-cach-phan-biet-va-xu-ly",
+        "moi-co-sau-tap-va-dau-can-dung",
         "tu-dien-thuat-ngu-tap-luyen-cho-nguoi-moi",
         "uoc-luong-khau-phan-va-an-uong-thuc-te",
     ]
     assert _slugs(1, 3, goal="lose_weight")[1] == "tuan-xa-tai-nhe-deload-cho-nguoi-moi"
     assert _slugs(2, 2) == [
-        "nguyen-tac-qua-tai-luy-tien-progressive-overload-co-ban",
-        "rpe-va-rir-trong-tung-set",
-        "dau-moi-co-doms-va-chan-thuong-cach-phan-biet-va-xu-ly",
+        "tap-kho-hon-tung-chut-mot",
+        "hiep-nay-con-nang-den-muc-nao",
+        "moi-co-sau-tap-va-dau-can-dung",
         "uoc-luong-khau-phan-va-an-uong-thuc-te",
     ]
-    assert refs_for_phase(3, 1)[1]["slug"] == "periodization-co-ban"
-    assert "refeed-va-diet-break" in _slugs(3, 3, goal="lose_weight")
+    assert refs_for_phase(3, 1)[1]["slug"] == "chia-lich-thanh-tung-giai-doan"
+    assert "ngay-an-du-va-tuan-nghi-siet-khi-dang-giam-mo" in _slugs(3, 3, goal="lose_weight")
     assert refs_for_phase(2, 0) == []
 
 
@@ -43,50 +43,50 @@ def test_job_goal_matrix_keeps_twelve_unique_articles():
     sit_lose = [
         _slugs(1, month, goal="lose_weight", activity="sedentary") for month in (1, 2, 3)
     ]
-    assert sit_lose[0][3] == "nang-luong-va-can-nang-tham-hut-thang-du-va-can-bang-calo"
+    assert sit_lose[0][3] == "nang-luong-va-can-nang-an-thieu-an-vua-an-nhieu-hon"
     assert sit_lose[2] == [
-        "nguyen-tac-qua-tai-luy-tien-progressive-overload-co-ban",
+        "tap-kho-hon-tung-chut-mot",
         "tuan-xa-tai-nhe-deload-cho-nguoi-moi",
         "theo-doi-tien-bo-va-nhat-ky-tap-luyen",
-        "cardio-cho-suc-khoe-va-giam-mo",
+        "bai-tim-mach-cho-suc-khoe-va-giam-mo",
     ]
     heavy_gain = [
         _slugs(1, month, goal="gain_weight", activity="very_active") for month in (1, 2, 3)
     ]
     assert heavy_gain[0][:3] == [
-        "cach-doc-lich-tap-quy-uoc-buoi-tap",
-        "theo-doi-dau-va-dau-hieu-can-kham",
-        "hit-tho-bracing-va-kiem-soat-ap-luc-khi-tap",
+        "cach-doc-lich-tap-va-quy-uoc-buoi-tap",
+        "theo-doi-dau-va-dau-hieu-can-di-kham",
+        "hit-tho-va-giu-than-vung-khi-tap",
     ]
     assert heavy_gain[0][3] == (
-        "dinh-duong-da-luong-chat-dam-protein-tinh-bot-carb-va-chat-beo-fat"
+        "dam-tinh-bot-va-chat-beo"
     )
     walk_lose = [
         _slugs(2, month, goal="lose_weight", activity="moderate") for month in (1, 2, 3)
     ]
-    assert walk_lose[2][3] == "cardio-cho-suc-khoe-va-giam-mo"
-    assert "carb-cycling-co-ban" not in walk_lose[2]
+    assert walk_lose[2][3] == "bai-tim-mach-cho-suc-khoe-va-giam-mo"
+    assert "ngay-tap-an-nhieu-tinh-bot-hon-ngay-nghi" not in walk_lose[2]
     assert flags_for_phase(2, 3, goal="lose_weight", activity="moderate").want_carb_cycle
     heavy_cut = [
         _slugs(3, month, goal="lose_weight", activity="active") for month in (1, 2, 3)
     ]
     assert heavy_cut[2] == [
-        "deload-dung-thoi-diem",
-        "phuc-hoi-co-bap-giac-ngu-va-toi-uu-phat-trien",
+        "khi-nao-nen-tap-nhe-mot-tuan",
+        "phuc-hoi-giac-ngu-va-tien-bo",
         "nuoc-dien-giai-va-ruou-bia-khi-tap-luyen",
-        "refeed-va-diet-break",
+        "ngay-an-du-va-tuan-nghi-siet-khi-dang-giam-mo",
     ]
     maintain = [
         _slugs(1, month, goal="maintain", activity="sedentary") for month in (1, 2, 3)
     ]
-    assert maintain[0][3] == "cach-tinh-tdee-theo-muc-van-dong-thuc-te"
+    assert maintain[0][3] == "cach-uoc-luong-calo-co-the-dot-moi-ngay"
     assert maintain[1][3] == "uoc-luong-khau-phan-va-an-uong-thuc-te"
     walk_gain = [
         _slugs(2, month, goal="gain_weight", activity="light") for month in (1, 2, 3)
     ]
-    assert walk_gain[0][3] == "cach-tinh-tdee-theo-muc-van-dong-thuc-te"
+    assert walk_gain[0][3] == "cach-uoc-luong-calo-co-the-dot-moi-ngay"
     assert walk_gain[2][3] == (
-        "dinh-duong-da-luong-chat-dam-protein-tinh-bot-carb-va-chat-beo-fat"
+        "dam-tinh-bot-va-chat-beo"
     )
     home = _slugs(1, 1, goal="lose_weight", activity="sedentary", location="home")
     assert home == _slugs(1, 1, goal="lose_weight", activity="sedentary")

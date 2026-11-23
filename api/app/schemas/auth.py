@@ -7,7 +7,12 @@ def _password_has_letter_and_digit(value: str) -> str:
     return value
 
 
-class RegisterRequest(BaseModel):
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class CreateEmployeeRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(min_length=1, max_length=100)
@@ -16,11 +21,6 @@ class RegisterRequest(BaseModel):
     @classmethod
     def password_complexity(cls, v: str) -> str:
         return _password_has_letter_and_digit(v)
-
-
-class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
 
 
 class CreateStaffRequest(BaseModel):
@@ -42,20 +42,6 @@ class CreateStaffRequest(BaseModel):
         return "hlv"
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-
-
-class RefreshRequest(BaseModel):
-    refresh_token: str | None = None
-
-
-class LogoutRequest(BaseModel):
-    refresh_token: str | None = None
-
-
 class ConfirmPasswordRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
@@ -70,33 +56,8 @@ class ChangePasswordRequest(BaseModel):
         return _password_has_letter_and_digit(v)
 
 
-class UpdateMeRequest(BaseModel):
-    display_name: str | None = Field(default=None, min_length=1, max_length=100)
-    email: EmailStr | None = None
-
-
-class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
-
-
-class ResetPasswordRequest(BaseModel):
-    token: str
-    new_password: str = Field(min_length=8, max_length=128)
-
-    @field_validator("new_password")
-    @classmethod
-    def password_complexity(cls, v: str) -> str:
-        return _password_has_letter_and_digit(v)
-
-
 class VerifyEmailRequest(BaseModel):
     token: str
-
-
-class OAuthCallbackRequest(BaseModel):
-    code: str
-    state: str
-    redirect_uri: str | None = None
 
 
 class UserResponse(BaseModel):
@@ -110,25 +71,3 @@ class UserResponse(BaseModel):
 class MessageResponse(BaseModel):
     message: str
 
-
-class ForgotPasswordResponse(BaseModel):
-    message: str
-    reset_token: str | None = None
-    reset_url: str | None = None
-
-
-class VerifyEmailResponse(BaseModel):
-    message: str
-    verification_token: str | None = None
-    verification_url: str | None = None
-
-
-class OAuthAuthorizeResponse(BaseModel):
-    provider: str
-    authorization_url: str
-    state: str
-
-
-class LogoutAllResponse(BaseModel):
-    message: str
-    revoked_sessions: int

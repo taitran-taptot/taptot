@@ -10,14 +10,14 @@ def test_ui_reading_three_to_four_no_overlap_across_phases():
     sedentary = refs_for_challenge_phases_ui(1, goal="lose_weight", activity="sedentary")
     labor = refs_for_challenge_phases_ui(1, goal="gain_weight", activity="very_active")
     assert [r["slug"] for r in sedentary[0][:3]] == [
-        "cach-doc-lich-tap-quy-uoc-buoi-tap",
-        "khoi-dong-warm-up-van-dong-khop-mobility",
-        "ky-thuat-tap-chuan-form-an-toan-co-xuong-khop",
+        "cach-doc-lich-tap-va-quy-uoc-buoi-tap",
+        "khoi-dong-va-van-dong-khop",
+        "ky-thuat-tap-dung-va-an-toan-cho-khop",
     ]
     assert [r["slug"] for r in labor[0][:3]] == [
-        "cach-doc-lich-tap-quy-uoc-buoi-tap",
-        "theo-doi-dau-va-dau-hieu-can-kham",
-        "hit-tho-bracing-va-kiem-soat-ap-luc-khi-tap",
+        "cach-doc-lich-tap-va-quy-uoc-buoi-tap",
+        "theo-doi-dau-va-dau-hieu-can-di-kham",
+        "hit-tho-va-giu-than-vung-khi-tap",
     ]
     for rows in (sedentary, labor):
         slugs = [r["slug"] for month in rows for r in month]
@@ -25,7 +25,7 @@ def test_ui_reading_three_to_four_no_overlap_across_phases():
         for month in rows:
             assert len(month) == 4
     l3 = refs_for_challenge_phases_ui(3, goal="lose_weight", activity="moderate")
-    assert "refeed-va-diet-break" in [r["slug"] for r in l3[2]]
+    assert "ngay-an-du-va-tuan-nghi-siet-khi-dang-giam-mo" in [r["slug"] for r in l3[2]]
     assert refs_for_phase_ui(1, 0) == []
 
 

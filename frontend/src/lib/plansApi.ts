@@ -180,14 +180,6 @@ export interface PlanNutritionBlock {
   fat_g?: number;
 }
 
-export interface PlanNutritionCheckin {
-  at: string;
-  weight_kg: number;
-  avg_target_calories: number;
-  week: number;
-  block_index: number;
-}
-
 export interface PlanInsights {
   overview: PlanInsightOverview;
   duration_days?: number;
@@ -197,10 +189,6 @@ export interface PlanInsights {
   inputs?: PlanWizardInputs | null;
   nutrition_blocks?: PlanNutritionBlock[];
   nutrition_block_size?: number;
-  nutrition_checkin_interval_days?: number;
-  nutrition_checkins?: PlanNutritionCheckin[];
-  last_nutrition_checkin_at?: string | null;
-  next_nutrition_checkin_due?: string | null;
   curriculum_12_weeks?: boolean;
   challenge_100_days?: boolean;
   kg_per_week?: number | null;
@@ -412,13 +400,6 @@ export const plansApi = {
       body: JSON.stringify(payload),
     }),
 
-  /** Create plan — works for guests (public) and logged-in users. */
-  createPublic: (payload: CreatePlanPayload) =>
-    apiFetch<PlanDetail>(
-      "/plans",
-      { method: "POST", body: JSON.stringify(payload) },
-      { auth: isAuthenticated(), requireAuth: false },
-    ),
   create: (payload: CreatePlanPayload) =>
     request<PlanDetail>("/my-plans", {
       method: "POST",
@@ -451,56 +432,6 @@ export const plansApi = {
       res.headers.get("Content-Disposition"),
     );
   },
-};
-
-export interface MealTemplateSummary {
-  id: number;
-  title_vi: string | null;
-  target_calories: number | null;
-  item_count: number;
-  total_calories: number;
-  created_at: string;
-}
-
-export interface MealTemplateItem {
-  id: number;
-  food_id: number;
-  name_vi: string;
-  meal_type: string;
-  servings: number;
-  calories: number;
-  protein_g: number | null;
-  carbs_g: number | null;
-  fat_g: number | null;
-  serving_size?: string | null;
-  serving_grams?: number | null;
-  sort_order: number;
-  notes_vi: string | null;
-}
-
-export interface MealTemplate extends MealTemplateSummary {
-  meal_notes: Record<string, string>;
-  items: MealTemplateItem[];
-}
-
-export interface CreateMealTemplatePayload {
-  title_vi: string;
-  target_calories?: number | null;
-  meal_notes?: Record<string, string>;
-  items: {
-    food_id: number;
-    meal_type?: PlanMealType;
-    servings?: number;
-    notes_vi?: string | null;
-    sort_order?: number;
-  }[];
-}
-
-export const mealTemplatesApi = {
-  list: () => request<MealTemplateSummary[]>("/meal-templates"),
-  get: (id: number) => request<MealTemplate>(`/meal-templates/${id}`),
-  create: (payload: CreateMealTemplatePayload) =>
-    request<MealTemplate>("/meal-templates", { method: "POST", body: JSON.stringify(payload) }),
 };
 
 export interface PlanQuota {

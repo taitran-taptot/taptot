@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  accountNavEntries,
   accountShellHref,
   accountShellPath,
   accountTabFromLocation,
@@ -45,6 +46,38 @@ describe("accountWorkspace", () => {
     expect(accountShellPath("ctv")).toBe("/tai-khoan");
     expect(parseAccountTab("thong-ke-ctv", "ctv")).toBe("ma-giam-gia");
     expect(parseAccountTab("thong-ke-ctv", "admin")).toBe("thong-ke");
+    expect(parseAccountTab(null, "nv")).toBe("don-hang");
+    expect(parseAccountTab("thong-ke", "nv")).toBe("thong-ke");
+    expect(parseAccountTab("tu-van", "nv")).toBe("tu-van");
+    expect(parseAccountTab("san-pham", "nv")).toBe("don-hang");
+    expect(accountShellPath("nv")).toBe("/tai-khoan");
+    expect(accountShellHref("nv", "don-hang")).toBe("/tai-khoan?tab=don-hang");
+    expect(accountNavEntries("nv").map((entry) => entry.kind === "tab" && entry.item.tab)).toEqual([
+      "thong-ke",
+      "don-hang",
+      "tu-van",
+    ]);
+  });
+
+  it("folds catalog and account tabs into admin dropdowns", () => {
+    const entries = accountNavEntries("admin");
+    const catalog = entries.find((entry) => entry.kind === "group" && entry.group.id === "danh-muc");
+    const account = entries.find((entry) => entry.kind === "group" && entry.group.id === "tai-khoan");
+    expect(catalog?.kind === "group" && catalog.group.items.map((item) => item.tab)).toEqual([
+      "bai-tap",
+      "thuc-an",
+      "bai-viet",
+      "dung-cu",
+      "kien-thuc",
+    ]);
+    expect(account?.kind === "group" && account.group.items.map((item) => item.tab)).toEqual([
+      "ke-hoach",
+      "doi-mat-khau",
+      "tao-hlv",
+      "cong-tac-vien",
+      "nhan-vien",
+    ]);
+    expect(accountNavEntries("hlv").every((entry) => entry.kind === "tab")).toBe(true);
   });
 
   it("keeps lịch editor on the ke-hoach tab", () => {

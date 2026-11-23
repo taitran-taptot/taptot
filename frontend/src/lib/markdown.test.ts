@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { htmlToMarkdown, renderMarkdown } from "./markdown";
+import { renderMarkdown } from "./markdown";
 
 describe("renderMarkdown", () => {
   it("renders bold, italic, and bullets", () => {
@@ -40,31 +40,19 @@ describe("renderMarkdown", () => {
     expect(html.match(/<a\b/g)).toHaveLength(1);
   });
 
+  it("renders a markdown table and a rule", () => {
+    const html = renderMarkdown("| Bài | Hiệp |\n|---|---:|\n| Squat | **3** |\n\n---\n");
+    expect(html).toContain("<table");
+    expect(html).toContain("<th");
+    expect(html).toContain("Squat");
+    expect(html).toContain("<strong");
+    expect(html).toContain("<hr");
+    expect(html).not.toContain("|---|");
+  });
+
   it("encodes query ampersands once", () => {
     const html = renderMarkdown("[xem](https://example.com/a?x=1&y=2)");
     expect(html).toContain('href="https://example.com/a?x=1&amp;y=2"');
     expect(html).not.toContain("&amp;amp;");
-  });
-});
-
-describe("htmlToMarkdown", () => {
-  it("converts bold, italic, and lists", () => {
-    expect(htmlToMarkdown("<p>Hello <b>world</b></p>")).toBe("Hello **world**");
-    expect(htmlToMarkdown("<p><i>hi</i></p>")).toBe("_hi_");
-    expect(htmlToMarkdown("<ul><li>Ngực</li><li>Lưng</li></ul>")).toBe("- Ngực\n- Lưng");
-    expect(htmlToMarkdown("<ol><li>A</li><li>B</li></ol>")).toBe("1. A\n2. B");
-  });
-
-  it("handles chrome list wrappers and nested bold", () => {
-    expect(htmlToMarkdown("<ul><li><div><b>Ngực</b></div></li></ul>")).toBe("- **Ngực**");
-    expect(htmlToMarkdown("<p><b><i>x</i></b></p>")).toBe("**_x_**");
-  });
-
-  it("round-trips a coach note", () => {
-    const md = "## Mục tiêu\n- Tập **4 buổi**/tuần\n- Nghỉ đủ";
-    const again = htmlToMarkdown(renderMarkdown(md));
-    expect(again).toContain("## Mục tiêu");
-    expect(again).toContain("- Tập **4 buổi**/tuần");
-    expect(again).toContain("- Nghỉ đủ");
   });
 });

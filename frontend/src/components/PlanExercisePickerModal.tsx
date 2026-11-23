@@ -5,7 +5,8 @@ import Modal from "./Modal";
 import ExerciseThumb from "./ExerciseThumb";
 import { api } from "@/lib/api";
 import { getStoredUser, isHlv, isStaff } from "@/lib/auth";
-import type { ExerciseDetail, ExerciseListItem, Label } from "@/lib/types";
+import type { ExerciseDetail, ExerciseListItem } from "@/lib/types";
+import { getMuscleTree } from "@/lib/muscleGroups";
 
 export default function PlanExercisePickerModal({
   open,
@@ -26,7 +27,7 @@ export default function PlanExercisePickerModal({
 }) {
   const [q, setQ] = useState("");
   const [bodyPart, setBodyPart] = useState("");
-  const [bodyOpts, setBodyOpts] = useState<Label[]>([]);
+  const muscleFilters = getMuscleTree();
   const [items, setItems] = useState<ExerciseListItem[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -55,10 +56,6 @@ export default function PlanExercisePickerModal({
     setBodyPart("");
     setPage(1);
     setPreviewId(null);
-    api
-      .bodyPartLabels()
-      .then((d) => setBodyOpts(d.items || []))
-      .catch(() => setBodyOpts([]));
   }, [open]);
 
   useEffect(() => {
@@ -138,9 +135,9 @@ export default function PlanExercisePickerModal({
                 aria-label="Lọc nhóm cơ"
               >
                 <option value="">Mọi nhóm cơ</option>
-                {bodyOpts.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label_vi}
+                {muscleFilters.map((group) => (
+                  <option key={group.key} value={group.key}>
+                    {group.label}
                   </option>
                 ))}
               </select>

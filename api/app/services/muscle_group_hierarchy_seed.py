@@ -57,7 +57,6 @@ def _upsert_group(
     *,
     slug: str,
     name_vi: str,
-    name_en: str | None,
     sort_order: int,
     parent_id: int | None = None,
     is_filter_only: bool = False,
@@ -71,13 +70,12 @@ def _upsert_group(
     if row:
         conn.execute(
             text(
-                "UPDATE muscle_groups SET name_vi = :name_vi, name_en = :name_en, "
+                "UPDATE muscle_groups SET name_vi = :name_vi, "
                 "sort_order = :sort_order, parent_id = :parent_id, is_filter_only = :filter_only "
                 "WHERE id = :id"
             ),
             {
                 "name_vi": name_vi,
-                "name_en": name_en,
                 "sort_order": sort_order,
                 "parent_id": parent_id,
                 "filter_only": filter_val,
@@ -88,13 +86,12 @@ def _upsert_group(
     if is_sqlite:
         conn.execute(
             text(
-                "INSERT INTO muscle_groups (slug, name_vi, name_en, sort_order, parent_id, is_filter_only) "
-                "VALUES (:slug, :name_vi, :name_en, :sort_order, :parent_id, :filter_only)"
+                "INSERT INTO muscle_groups (slug, name_vi, sort_order, parent_id, is_filter_only) "
+                "VALUES (:slug, :name_vi, :sort_order, :parent_id, :filter_only)"
             ),
             {
                 "slug": slug,
                 "name_vi": name_vi,
-                "name_en": name_en,
                 "sort_order": sort_order,
                 "parent_id": parent_id,
                 "filter_only": filter_val,
@@ -104,14 +101,13 @@ def _upsert_group(
         return int(new_id)
     new_id = conn.execute(
         text(
-            "INSERT INTO muscle_groups (slug, name_vi, name_en, sort_order, parent_id, is_filter_only) "
-            "VALUES (:slug, :name_vi, :name_en, :sort_order, :parent_id, :filter_only) "
+            "INSERT INTO muscle_groups (slug, name_vi, sort_order, parent_id, is_filter_only) "
+            "VALUES (:slug, :name_vi, :sort_order, :parent_id, :filter_only) "
             "RETURNING id"
         ),
         {
             "slug": slug,
             "name_vi": name_vi,
-            "name_en": name_en,
             "sort_order": sort_order,
             "parent_id": parent_id,
             "filter_only": filter_val,
@@ -129,7 +125,6 @@ def seed_muscle_group_hierarchy(conn: Connection, *, is_sqlite: bool) -> None:
             conn,
             slug=str(parent["slug"]),
             name_vi=str(parent["name_vi"]),
-            name_en=parent.get("name_en"),
             sort_order=int(parent.get("sort_order", 0)),
             parent_id=None,
             is_filter_only=bool(parent.get("is_filter_only", False)),
@@ -141,7 +136,6 @@ def seed_muscle_group_hierarchy(conn: Connection, *, is_sqlite: bool) -> None:
                 conn,
                 slug=str(child["slug"]),
                 name_vi=str(child["name_vi"]),
-                name_en=child.get("name_en"),
                 sort_order=int(child.get("sort_order", 0)),
                 parent_id=pid,
                 is_filter_only=False,
@@ -149,14 +143,13 @@ def seed_muscle_group_hierarchy(conn: Connection, *, is_sqlite: bool) -> None:
             )
             slug_to_id[str(child["slug"])] = cid
 
-    for slug, (name_vi, name_en) in PARENT_LABELS.items():
+    for slug, (name_vi, _name_en) in PARENT_LABELS.items():
         if slug in slug_to_id:
             continue
         slug_to_id[slug] = _upsert_group(
             conn,
             slug=slug,
             name_vi=name_vi,
-            name_en=name_en,
             sort_order=70 if slug == "cardio" else 80 if slug == "stretch" else 90,
             parent_id=None,
             is_filter_only=False,
@@ -209,13 +202,10 @@ def seed_muscle_group_hierarchy(conn: Connection, *, is_sqlite: bool) -> None:
 
 def _relabel_known_leaves(conn: Connection) -> None:
     labels = {**PARENT_LABELS, **LEAF_LABELS}
-    for slug, (name_vi, name_en) in labels.items():
+    for slug, (name_vi, _name_en) in labels.items():
         conn.execute(
-            text(
-                "UPDATE muscle_groups SET name_vi = :name_vi, name_en = :name_en "
-                "WHERE slug = :slug"
-            ),
-            {"name_vi": name_vi, "name_en": name_en, "slug": slug},
+            text("UPDATE muscle_groups SET name_vi = :name_vi WHERE slug = :slug"),
+            {"name_vi": name_vi, "slug": slug},
         )
 
 
@@ -233,15 +223,14 @@ def _fix_mojibake(value: str) -> str:
 
 
 def _fix_mojibake_labels(conn: Connection) -> None:
-    rows = conn.execute(text("SELECT id, name_vi, name_en FROM muscle_groups")).mappings().all()
+    rows = conn.execute(text("SELECT id, name_vi FROM muscle_groups")).mappings().all()
     for row in rows:
         vi = _fix_mojibake(str(row["name_vi"] or ""))
-        en = _fix_mojibake(str(row["name_en"] or ""))
-        if vi == row["name_vi"] and en == (row["name_en"] or ""):
+        if vi == row["name_vi"]:
             continue
         conn.execute(
-            text("UPDATE muscle_groups SET name_vi = :vi, name_en = :en WHERE id = :id"),
-            {"vi": vi, "en": en or None, "id": int(row["id"])},
+            text("UPDATE muscle_groups SET name_vi = :vi WHERE id = :id"),
+            {"vi": vi, "id": int(row["id"])},
         )
 
 

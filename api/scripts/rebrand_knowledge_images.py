@@ -29,18 +29,18 @@ VERSION = "brandfix3"
 
 # (filename substring, slug, key, alt)
 INSTALL = [
-    ("infographic-duy-nhất-nền-trắng-Logo-góc-ch", "cach-doc-lich-tap-quy-uoc-buoi-tap", "set-decoder-card", "Giải mã 3×8–10"),
-    ("3D-duy-nhất-nền-trắng-tinh-Logo-góc-TAPTOT", "ban-do-cac-nhom-co-chinh-co-che-chuyen-dong", "muscle-heat-map", "Bản đồ nhóm cơ"),
-    ("3D-hít-đất-nhìn-ngang", "ky-thuat-tap-chuan-form-an-toan-co-xuong-khop", "pushup-force-vectors", "Hít đất — hướng lực"),
-    ("chia-đôi-plank-nhìn-ngang", "ky-thuat-tap-chuan-form-an-toan-co-xuong-khop", "plank-do-dont", "Plank: đúng vs sai"),
-    ("3-thẻ-ngang-bằn", "ba-nut-chinh-khoi-luong-volume-do-nang-intensity-tan-suat-frequency", "vif-three-dials", "Khối lượng · Độ nặng · Tần suất"),
-    ("kim-tự-tháp-5-tầng", "nguyen-tac-qua-tai-luy-tien-progressive-overload-co-ban", "overload-pyramid", "Kim tự tháp overload"),
-    ("chia-đôi-ngồi-xổm", "dau-moi-co-doms-va-chan-thuong-cach-phan-biet-va-xu-ly", "squat-do-dont", "Squat: đúng vs sai"),
-    ("3-cán-cân-ngang", "nang-luong-va-can-nang-tham-hut-thang-du-va-can-bang-calo", "energy-balance-scale", "Cán cân năng lượng"),
-    ("biểu-đồ-tròn-duy-nhất", "cach-tinh-tdee-theo-muc-van-dong-thuc-te", "tdee-pie", "Cấu trúc TDEE"),
-    ("4-icon-bàn-tay", "dinh-duong-da-luong-chat-dam-protein-tinh-bot-carb-va-chat-beo-fat", "hand-portion-guide", "Định lượng bàn tay"),
-    ("thang-nỗ-lực-nền-trắng-logic-đúng", "rpe-va-rir-trong-tung-set", "rpe-rir-card", "Thang RPE / RIR"),
-    ("đẩy-ngực-", "mind-muscle-connection-nang-cao", "mmc-target-heat", "Cơ mục tiêu MMC"),
+    ("infographic-duy-nhất-nền-trắng-Logo-góc-ch", "cach-doc-lich-tap-va-quy-uoc-buoi-tap", "set-decoder-card", "Giải mã 3×8–10"),
+    ("3D-duy-nhất-nền-trắng-tinh-Logo-góc-TAPTOT", "ban-do-cac-nhom-co-chinh", "muscle-heat-map", "Bản đồ nhóm cơ"),
+    ("3D-hít-đất-nhìn-ngang", "ky-thuat-tap-dung-va-an-toan-cho-khop", "pushup-force-vectors", "Hít đất — hướng lực"),
+    ("chia-đôi-plank-nhìn-ngang", "ky-thuat-tap-dung-va-an-toan-cho-khop", "plank-do-dont", "Plank: đúng vs sai"),
+    ("3-thẻ-ngang-bằn", "ba-nut-chinh-tap-bao-nhieu-nang-the-nao-may-lan-mot-tuan", "vif-three-dials", "Khối lượng · Độ nặng · Tần suất"),
+    ("kim-tự-tháp-5-tầng", "tap-kho-hon-tung-chut-mot", "overload-pyramid", "Kim tự tháp overload"),
+    ("chia-đôi-ngồi-xổm", "moi-co-sau-tap-va-dau-can-dung", "squat-do-dont", "Squat: đúng vs sai"),
+    ("3-cán-cân-ngang", "nang-luong-va-can-nang-an-thieu-an-vua-an-nhieu-hon", "energy-balance-scale", "Cán cân năng lượng"),
+    ("biểu-đồ-tròn-duy-nhất", "cach-uoc-luong-calo-co-the-dot-moi-ngay", "tdee-pie", "Cấu trúc TDEE"),
+    ("4-icon-bàn-tay", "dam-tinh-bot-va-chat-beo", "hand-portion-guide", "Định lượng bàn tay"),
+    ("thang-nỗ-lực-nền-trắng-logic-đúng", "hiep-nay-con-nang-den-muc-nao", "rpe-rir-card", "Thang RPE / RIR"),
+    ("đẩy-ngực-", "cam-co-dang-lam-viec-va-nhip-nang-ha", "mmc-target-heat", "Cơ mục tiêu MMC"),
 ]
 
 

@@ -1,0 +1,16 @@
+flowchart TD
+  in["Đầu vào wizard<br/>thể trạng, dụng cụ, bài kiểm tra,<br/>ưu tiên, thời gian, món ăn"] --> val{"Hợp lệ?<br/>chế độ, giới hạn số,<br/>kinh nghiệm 1–3, kit"}
+  val -- Không --> err["422 / 400 kèm thông báo"]
+  val -- Có --> load["Ước lượng mức tải<br/>dây, tạ, xà theo cân nặng, giới tính"]
+  load --> cap["Đánh giá năng lực<br/>yếu / ổn / mạnh"]
+  cap --> skill["Tín hiệu kỹ năng<br/>chống đẩy gối → sàn,<br/>kéo vòng → hít xà"]
+  skill --> filt["Lọc tuổi ≥ 45<br/>bỏ bật nhảy, plyo, kipping"]
+  filt --> pol["Chính sách buổi<br/>tối đa 5 hoặc 6 buổi, cardio"]
+  pol --> split["Chọn split theo giới tính<br/>và số buổi"]
+  split --> short["Danh sách ứng viên mỗi slot<br/>(≤ 40, ưu tiên +20)"]
+  short --> phase["3 giai đoạn: tuần 1–4, 5–8, 9–14<br/>tuần A/B, deload 4/8/14"]
+  phase --> week["Hoàn thiện tuần (13 bước)<br/>ngân sách hiệp, kẹp thời lượng,<br/>sửa slot, khởi động, mức tải"]
+  week --> vol["Kiểm tra khối lượng tuần<br/>theo cấp và nhóm cơ"]
+  vol --> nut["Mục tiêu dinh dưỡng<br/>BMR, TDEE, calo, macro, số bữa"]
+  nut --> meal["Bộ máy thực đơn<br/>khớp ±10% calo, ±12% macro"]
+  meal --> save["Lưu lịch 14 tuần<br/>+ bản chụp ai_generations"]

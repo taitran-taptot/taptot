@@ -1,0 +1,25 @@
+flowchart TB
+  root["Website TAPTOT"]
+  pub["Phần công khai"]
+  acc["Khu vực tài khoản"]
+  root --> pub
+  root --> acc
+
+  pub --> m01["M01 Sinh lịch tập"]
+  pub --> m02["M02 Xem và chia sẻ lịch"]
+  pub --> kho["Kho nội dung"]
+  kho --> m04["M04 Kho bài tập"]
+  kho --> m05["M05 Thực phẩm, cách nấu"]
+  kho --> m06["M06 Kiến thức"]
+  kho --> m07["M07 Máy tính calo"]
+  pub --> m08["M08 Cửa hàng, đặt hàng"]
+  pub --> m09["M09 Thanh toán"]
+  pub --> m11["M11 Sự kiện giảm giá"]
+  pub --> m15["M15 Góp ý, liên hệ HLV"]
+
+  acc --> m14["M14 Xác thực"]
+  acc --> m03["M03 HLV quản lý lịch"]
+  acc --> m12["M12 Cộng tác viên"]
+  acc --> m13["M13 Quản trị"]
+  m13 --> m10["M10 Mã kích hoạt"]
+  m13 --> m16["M16 Nội dung trang, pháp lý"]

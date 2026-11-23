@@ -85,16 +85,13 @@ def _product(Session, *, stock: int, name: str = "Day khang luc") -> int:
 
 
 def _console_mail(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.api.v1 import auth as auth_routes
     from app.services import email_service
 
-    monkeypatch.setattr(auth_routes.settings, "debug", True, raising=False)
-    monkeypatch.setattr(auth_routes.settings, "email_provider", "console", raising=False)
     monkeypatch.setattr(email_service.settings, "debug", True, raising=False)
     monkeypatch.setattr(email_service.settings, "email_provider", "console", raising=False)
 
 
-def test_public_register_is_closed():
+def test_public_register_route_is_gone():
     client, _Session = _app_client()
     res = client.post(
         "/api/v1/auth/register",
@@ -104,44 +101,25 @@ def test_public_register_is_closed():
             "display_name": "New",
         },
     )
-    assert res.status_code == 403, res.text
-    assert "đóng" in res.json()["detail"].lower()
+    assert res.status_code == 404, res.text
 
 
-def test_forgot_reset_and_login(monkeypatch: pytest.MonkeyPatch):
-    _console_mail(monkeypatch)
+def test_forgot_and_reset_routes_are_gone():
     client, Session = _app_client()
     email = "hlv-reset@example.com"
     _add_user(Session, email=email, role=Role.HLV.value, password="Secret12")
 
     forgot = client.post("/api/v1/auth/forgot-password", json={"email": email})
-    assert forgot.status_code == 200, forgot.text
-    reset_url = forgot.json()["reset_url"]
-    assert reset_url
-    token = reset_url.rstrip("/").split("token=")[-1]
-    assert token and token != reset_url
-
-    unknown = client.post("/api/v1/auth/forgot-password", json={"email": "missing@example.com"})
-    assert unknown.status_code == 200, unknown.text
-    assert unknown.json().get("reset_url") in (None, "")
-
+    assert forgot.status_code == 404, forgot.text
     reset = client.post(
         "/api/v1/auth/reset-password",
-        json={"token": token, "new_password": "Newpass12"},
+        json={"token": "gone", "new_password": "Newpass12"},
     )
-    assert reset.status_code == 200, reset.text
+    assert reset.status_code == 404, reset.text
 
-    old_login = client.post("/api/v1/auth/login", json={"email": email, "password": "Secret12"})
-    assert old_login.status_code == 401, old_login.text
-    new_login = client.post("/api/v1/auth/login", json={"email": email, "password": "Newpass12"})
-    assert new_login.status_code == 200, new_login.text
-    assert new_login.json()["role"] == "hlv"
-
-    bad = client.post(
-        "/api/v1/auth/reset-password",
-        json={"token": "not-a-real-token", "new_password": "Newpass12"},
-    )
-    assert bad.status_code == 400, bad.text
+    login = client.post("/api/v1/auth/login", json={"email": email, "password": "Secret12"})
+    assert login.status_code == 200, login.text
+    assert login.json()["role"] == "hlv"
 
 
 def test_verify_email_accepts_valid_token_and_rejects_bad(monkeypatch: pytest.MonkeyPatch):
@@ -255,9 +233,9 @@ def _cod_order(Session) -> tuple[int, int]:
     return order_id, code_id
 
 
-def test_admin_activation_cover_routes_return_pdf_and_png():
+def test_admin_activation_cover_route_returns_pdf():
     client, Session = _app_client()
-    order_id, code_id = _cod_order(Session)
+    order_id, _code_id = _cod_order(Session)
     admin_id = _add_user(Session, email="admin-cover@example.com", role=Role.ADMIN.value)
     hlv_id = _add_user(Session, email="hlv-cover@example.com", role=Role.HLV.value)
     admin = _bearer(admin_id, Role.ADMIN.value)
@@ -272,11 +250,6 @@ def test_admin_activation_cover_routes_return_pdf_and_png():
     assert pdf.status_code == 200, pdf.text
     assert pdf.headers["content-type"].startswith("application/pdf")
     assert pdf.content.startswith(b"%PDF")
-
-    png = client.get(f"/api/v1/admin/shop/redeem-codes/{code_id}/cover.png", headers=admin)
-    assert png.status_code == 200, png.text
-    assert png.headers["content-type"].startswith("image/png")
-    assert png.content.startswith(b"\x89PNG")
 
 
 def test_public_catalog_is_readable_without_login():

@@ -1,4 +1,4 @@
-import { isAdmin, isCtv, isHlv } from "./auth";
+import { isAdmin, isCtv, isHlv, isNv } from "./auth";
 
 export type AccountTabId =
   | "ke-hoach"
@@ -16,20 +16,24 @@ export type AccountTabId =
   | "tu-van"
   | "noi-dung"
   | "cong-tac-vien"
+  | "nhan-vien"
   | "ma-giam-gia";
 
 export const ADMIN_DEFAULT_TAB: AccountTabId = "thong-ke";
 export const HLV_DEFAULT_TAB: AccountTabId = "ke-hoach";
 export const CTV_DEFAULT_TAB: AccountTabId = "ma-giam-gia";
+export const NV_DEFAULT_TAB: AccountTabId = "don-hang";
 
 export const HLV_TABS: AccountTabId[] = ["ke-hoach", "bai-tap-toi", "doi-mat-khau"];
 export const CTV_TABS: AccountTabId[] = ["ma-giam-gia", "doi-mat-khau"];
+export const NV_TABS: AccountTabId[] = ["thong-ke", "don-hang", "tu-van"];
 
 export const ADMIN_TABS: AccountTabId[] = [
   "ke-hoach",
   "doi-mat-khau",
   "tao-hlv",
   "cong-tac-vien",
+  "nhan-vien",
   "thong-ke",
   "bai-tap",
   "dung-cu",
@@ -49,6 +53,46 @@ export type AccountNavItem = {
   icon: string;
 };
 
+export type AccountNavGroup = {
+  id: string;
+  label: string;
+  short: string;
+  icon: string;
+  items: AccountNavItem[];
+};
+
+export type AccountNavEntry =
+  | { kind: "tab"; item: AccountNavItem }
+  | { kind: "group"; group: AccountNavGroup };
+
+const ADMIN_NAV_GROUPS: Array<Omit<AccountNavGroup, "items"> & { tabs: AccountTabId[] }> = [
+  {
+    id: "danh-muc",
+    label: "Danh mục",
+    short: "Danh mục",
+    icon: "/quan-tri/bai-tap",
+    tabs: ["bai-tap", "thuc-an", "bai-viet", "dung-cu", "kien-thuc"],
+  },
+  {
+    id: "tai-khoan",
+    label: "Tài khoản",
+    short: "Tài khoản",
+    icon: "/ho-so",
+    tabs: ["ke-hoach", "doi-mat-khau", "tao-hlv", "cong-tac-vien", "nhan-vien"],
+  },
+];
+
+/** Sidebar order for admin. Group ids expand into dropdowns. */
+const ADMIN_NAV_ORDER: Array<AccountTabId | "danh-muc" | "tai-khoan"> = [
+  "thong-ke",
+  "danh-muc",
+  "san-pham",
+  "don-hang",
+  "tu-van",
+  "noi-dung",
+  "tai-khoan",
+];
+
 const NAV_BY_TAB: Record<AccountTabId, Omit<AccountNavItem, "tab">> = {
   "ke-hoach": { label: "Lịch của tôi", short: "Lịch", icon: "/ke-hoach" },
   "bai-tap-toi": { label: "Bài tập của tôi", short: "Bài riêng", icon: "/bai-tap" },
@@ -65,6 +109,7 @@ const NAV_BY_TAB: Record<AccountTabId, Omit<AccountNavItem, "tab">> = {
   "tu-van": { label: "Đăng ký tư vấn", short: "Tư vấn", icon: "/quan-tri/tu-van" },
   "noi-dung": { label: "Nội dung web", short: "Nội dung", icon: "/quan-tri/noi-dung" },
   "cong-tac-vien": { label: "Cộng tác viên", short: "Cộng tác", icon: "/quan-tri/ma-qua-tang" },
+  "nhan-vien": { label: "Nhân viên", short: "Nhân viên", icon: "/dang-nhap" },
   "ma-giam-gia": { label: "Mã giảm giá", short: "Mã giảm", icon: "/quan-tri/ma-qua-tang" },
 };
 
@@ -87,13 +132,33 @@ const LEGACY_PATHS: Array<{ prefix: string; tab: AccountTabId }> = [
 
 export function accountTabsForRole(role?: string | null): AccountTabId[] {
   if (isAdmin(role)) return ADMIN_TABS;
+  if (isNv(role)) return NV_TABS;
   if (isCtv(role)) return CTV_TABS;
   if (isHlv(role)) return HLV_TABS;
   return [];
 }
 
-export function accountNavItems(role?: string | null): AccountNavItem[] {
-  return accountTabsForRole(role).map((tab) => ({ tab, ...NAV_BY_TAB[tab] }));
+function navItem(tab: AccountTabId): AccountNavItem {
+  return { tab, ...NAV_BY_TAB[tab] };
+}
+
+export function accountNavEntries(role?: string | null): AccountNavEntry[] {
+  const allowed = new Set(accountTabsForRole(role));
+  if (!isAdmin(role)) {
+    return accountTabsForRole(role).map((tab) => ({ kind: "tab", item: navItem(tab) }));
+  }
+  const groups = new Map(ADMIN_NAV_GROUPS.map((group) => [group.id, group]));
+  return ADMIN_NAV_ORDER.flatMap((id): AccountNavEntry[] => {
+    const group = groups.get(id);
+    if (group) {
+      const items = group.tabs.filter((tab) => allowed.has(tab)).map(navItem);
+      if (!items.length) return [];
+      return [{ kind: "group", group: { id: group.id, label: group.label, short: group.short, icon: group.icon, items } }];
+    }
+    const tab = id as AccountTabId;
+    if (!allowed.has(tab)) return [];
+    return [{ kind: "tab", item: navItem(tab) }];
+  });
 }
 
 export function accountShellPath(role?: string | null): string {
@@ -102,6 +167,7 @@ export function accountShellPath(role?: string | null): string {
 
 export function defaultAccountTab(role?: string | null): AccountTabId {
   if (isAdmin(role)) return ADMIN_DEFAULT_TAB;
+  if (isNv(role)) return NV_DEFAULT_TAB;
   if (isCtv(role)) return CTV_DEFAULT_TAB;
   if (isHlv(role)) return HLV_DEFAULT_TAB;
   return HLV_DEFAULT_TAB;

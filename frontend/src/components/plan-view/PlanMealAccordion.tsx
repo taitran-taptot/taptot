@@ -11,15 +11,6 @@ export function mealSlotKcal(meals: { calories?: number | null }[]): number {
   return meals.reduce((sum, m) => sum + (m.calories || 0), 0);
 }
 
-export function firstFilledMealType(
-  meals: { meal_type: string }[],
-): MealGroupType | null {
-  for (const mt of MEAL_GROUP_ORDER) {
-    if (meals.some((m) => m.meal_type === mt)) return mt;
-  }
-  return null;
-}
-
 export function mealGroupTitle(mealType: string): string {
   return MEAL_LABEL[mealType as PlanMealType] || mealType;
 }

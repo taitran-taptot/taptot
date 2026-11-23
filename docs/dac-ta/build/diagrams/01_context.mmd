@@ -1,0 +1,32 @@
+flowchart LR
+  guest(["Khách<br/>(không tài khoản)"])
+  hlv(["Huấn luyện viên<br/>(HLV)"])
+  ctv(["Cộng tác viên<br/>(CTV)"])
+  admin(["Quản trị viên<br/>(Admin)"])
+
+  subgraph taptot [Hệ thống TAPTOT]
+    web["Website Next.js<br/>taptot"]
+    api["API FastAPI<br/>/api/v1"]
+    db[("PostgreSQL")]
+    web --> api --> db
+  end
+
+  sepay["SePay<br/>(báo chuyển khoản)"]
+  vietqr["VietQR<br/>(ảnh QR)"]
+  turnstile["Cloudflare Turnstile<br/>(captcha)"]
+  sheets["Google Sheets<br/>(góp ý, đơn hàng)"]
+  mail["Email SMTP / Resend"]
+  mediapipe["MediaPipe CDN<br/>(nhận diện tư thế)"]
+  bank["Ngân hàng<br/>của khách"]
+
+  guest -->|"Sinh lịch, xem lịch, mua hàng, sự kiện"| web
+  hlv -->|"Quản lý lịch học viên"| web
+  ctv -->|"Xem thống kê mã"| web
+  admin -->|"Vận hành, quản trị"| web
+  bank -->|"Chuyển khoản"| sepay
+  sepay -->|"Webhook giao dịch"| api
+  web -->|"Hiển thị QR"| vietqr
+  api -->|"Xác minh captcha"| turnstile
+  api -->|"Đồng bộ"| sheets
+  api -->|"Gửi link đặt lại mật khẩu"| mail
+  web -->|"Tải mô hình"| mediapipe

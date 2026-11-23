@@ -1,4 +1,8 @@
-"""Classic Atwater 4-4-9 energy checks. Carbs are total carbohydrate; no fiber."""
+"""Energy check for catalog macros. Published kcal is kept.
+
+4·P + 4·C + 9·F counts fiber at 4 kcal/g, so it is higher than the calorie
+figure on many raw-food tables. That formula is not written back onto foods.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +10,26 @@ from typing import Any
 
 ATWATER_TOLERANCE = 0.05
 PRODUCE_CATEGORY_SLUGS = frozenset({"rau-cu-qua", "trai-cay-rau-cu"})
-SKIP_ENERGY_SLUGS = frozenset({"nuoc-loc", "muoi"})
+# Published reference calories that 4-4-9 would move by more than 5%, mostly
+# because that formula counts fiber at 4 kcal/g. Keep the source calorie.
+SKIP_ENERGY_SLUGS = frozenset({
+    "nuoc-loc",
+    "muoi",
+    "tieu-den",
+    "bap-ngot",
+    "bi-do-non-bi-bao-tu",
+    "chanh-leo-chanh-day",
+    "gung-non",
+    "me-chin",
+    "me-chua",
+    "sa",
+    "sau-rieng",
+    "muc-la",
+    "muc-ong",
+    "muc-trung-sim",
+    "tom-hum-bong-xanh",
+    "dau-hu-non",
+})
 
 
 def _f(value: Any, default: float = 0.0) -> float:
@@ -27,18 +50,6 @@ def relative_error(actual: float, expected: float) -> float:
     return abs(actual - expected) / denom
 
 
-def is_produce_category(category_slug: str | None, tags: Any = None, macro_roles: Any = None) -> bool:
-    slug = (category_slug or "").strip().lower()
-    if slug in PRODUCE_CATEGORY_SLUGS:
-        return True
-    for raw in list(tags or []):
-        if str(raw).strip().lower() in {"produce", "rau", "rau-cu"}:
-            return True
-        if str(raw).startswith("nhom:") and "rau" in str(raw).lower():
-            return True
-    return False
-
-
 def _is_raw_ingredient(row: dict[str, Any]) -> bool:
     kind = str(row.get("food_kind") or "ingredient").strip().lower()
     if kind == "dish":
@@ -54,15 +65,9 @@ def align_per_100g(
     carbs_100g: float,
     fat_100g: float,
 ) -> tuple[float, bool]:
-    """Return (kcal_100g, changed). Never rewrites protein/carbs/fat."""
-    protein = max(_f(protein_100g), 0.0)
-    carbs = max(_f(carbs_100g), 0.0)
-    fat = max(_f(fat_100g), 0.0)
-    kcal = _f(kcal_100g)
-    expected = classic_atwater_kcal(protein, carbs, fat)
-    if relative_error(kcal, expected) > ATWATER_TOLERANCE:
-        return round(expected, 2), True
-    return kcal, False
+    """Return the published kcal unchanged. 4-4-9 is not written back."""
+    del protein_100g, carbs_100g, fat_100g
+    return round(_f(kcal_100g), 2), False
 
 
 def apply_energy_alignment_dict(row: dict[str, Any], *, is_produce: bool | None = None) -> bool:

@@ -65,6 +65,34 @@ body {
   .type-body {
     @apply font-sans text-sm font-normal leading-relaxed text-slate-600;
   }
+  .knowledge-article {
+    @apply text-base leading-7 text-slate-700;
+  }
+  .knowledge-article :is(p, li, blockquote) {
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: #334155;
+  }
+  .knowledge-article :is(h2, h3, strong) {
+    color: #0f172a;
+  }
+  .knowledge-article h2 {
+    font-size: 1.5rem;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+  .knowledge-article h3 {
+    font-size: 1.2rem;
+    line-height: 1.4;
+    font-weight: 700;
+  }
+  .knowledge-article :is(ul, ol) {
+    margin-top: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .knowledge-article li + li {
+    margin-top: 0.35rem;
+  }
   .type-stat {
     @apply font-sans font-bold tabular-nums;
   }
@@ -413,4 +441,17 @@ html.tt-intro-settle .home-hero-visual {
 .shop-brand-copy .prose-shop p,
 .shop-brand-copy .prose-shop li {
   color: #0f172a;
+}
+
+@keyframes chatInviteFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.chat-invite,
+.chat-fab {
+  animation: chatInviteFloat 2.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-invite,
+  .chat-fab { animation: none; }
 }

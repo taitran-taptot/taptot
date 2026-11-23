@@ -2,7 +2,6 @@ from fastapi import APIRouter
 
 from app.api.v1.admin import router as admin_router
 from app.api.v1.collaborators import router as collaborators_router
-from app.api.v1.compliance import router as compliance_router
 from app.api.v1.cooking_posts import router as cooking_posts_router
 from app.api.v1.feedback import router as feedback_router
 from app.api.v1.health import router as health_router
@@ -23,7 +22,6 @@ def build_domain_routers() -> APIRouter:
     # templates before plans so /my-plans/templates is not captured by {plan_id}
     router.include_router(templates_router)
     router.include_router(plans_router)
-    router.include_router(compliance_router)
     router.include_router(my_exercises_router)
     router.include_router(feedback_router)
     router.include_router(pushup_challenge_router)

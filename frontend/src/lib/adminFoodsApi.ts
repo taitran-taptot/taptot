@@ -5,7 +5,6 @@ export type AdminFood = {
   id: number;
   slug: string;
   name_vi: string;
-  name_en: string | null;
   category_id: number | null;
   serving_size: string;
   serving_grams: number | null;
@@ -13,14 +12,10 @@ export type AdminFood = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  sugar_g: number | null;
-  sodium_mg: number | null;
   kcal_100g: number | null;
   protein_100g: number | null;
   carbs_100g: number | null;
   fat_100g: number | null;
-  sugar_100g: number | null;
-  sodium_100mg: number | null;
   image_url: string | null;
   is_common: boolean;
   prep_state: string | null;
@@ -31,7 +26,6 @@ export type AdminFood = {
 
 export type AdminFoodPayload = {
   name_vi: string;
-  name_en?: string | null;
   category_id?: number | null;
   serving_size?: string;
   serving_grams?: number;
@@ -39,8 +33,6 @@ export type AdminFoodPayload = {
   protein_100g: number;
   carbs_100g: number;
   fat_100g: number;
-  sugar_100g?: number | null;
-  sodium_100mg?: number | null;
   image_url?: string | null;
   is_common?: boolean;
   prep_state?: string | null;

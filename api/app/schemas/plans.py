@@ -316,10 +316,6 @@ class PlanInsightsOut(BaseModel):
     curriculum: PlanCurriculumOut | None = None
     nutrition_blocks: list[dict[str, Any]] | None = None
     nutrition_block_size: int | None = None
-    nutrition_checkin_interval_days: int | None = None
-    nutrition_checkins: list[dict[str, Any]] | None = None
-    last_nutrition_checkin_at: str | None = None
-    next_nutrition_checkin_due: str | None = None
     rest_day_nutrition: dict[str, Any] | None = None
     rest_day_meals: list[dict[str, Any]] | None = None
     effective_level: int | None = None
@@ -426,24 +422,6 @@ class UpdatePlanContentRequest(BaseModel):
     days: list[UpdatePlanDayIn] = Field(min_length=1)
 
 
-class NutritionCheckinRequest(BaseModel):
-    weight_kg: float = Field(ge=30, le=300)
-
-
-class NutritionCheckinPreviewOut(BaseModel):
-    weight_kg: float
-    avg_target_calories: int
-    delta_from_current: int
-    protein_g: float
-    current_week: int
-    block_index: int
-
-
-class NutritionCheckinOut(BaseModel):
-    preview: NutritionCheckinPreviewOut
-    plan: PlanDetailOut
-
-
 class ClaimPlansRequest(BaseModel):
     share_tokens: list[str] = Field(default_factory=list, max_length=20)
 
@@ -464,80 +442,3 @@ class ClaimPlansOut(BaseModel):
     quota: PlanQuotaOut
 
 
-# ── Meal templates (day-level, stored in meal_plans) ──
-
-
-class MealTemplateItemIn(BaseModel):
-    food_id: int
-    meal_type: MealType = "lunch"
-    servings: float = Field(gt=0, le=20, default=1)
-    notes_vi: str | None = None
-    sort_order: int | None = None
-
-
-class CreateMealTemplateRequest(BaseModel):
-    title_vi: str = Field(min_length=1, max_length=255)
-    target_calories: int | None = Field(default=None, ge=0, le=10000)
-    meal_notes: dict[str, str] = Field(default_factory=dict)
-    items: list[MealTemplateItemIn] = Field(default_factory=list, max_length=80)
-
-
-class MealTemplateItemOut(BaseModel):
-    id: int
-    food_id: int
-    name_vi: str
-    meal_type: str
-    servings: float
-    calories: int
-    protein_g: float | None = None
-    carbs_g: float | None = None
-    fat_g: float | None = None
-    serving_size: str | None = None
-    serving_grams: float | None = None
-    sort_order: int
-    notes_vi: str | None = None
-
-
-class MealTemplateOut(BaseModel):
-    id: int
-    title_vi: str | None
-    target_calories: int | None
-    meal_notes: dict[str, str] = Field(default_factory=dict)
-    item_count: int
-    total_calories: int
-    created_at: datetime
-    items: list[MealTemplateItemOut] = Field(default_factory=list)
-
-
-class MealTemplateSummaryOut(BaseModel):
-    id: int
-    title_vi: str | None
-    target_calories: int | None
-    item_count: int
-    total_calories: int
-    created_at: datetime
-
-
-class AssignPlanRequest(BaseModel):
-    """Trainer assigns a clone of a plan (or template) to a client."""
-
-    client_id: str = Field(min_length=1, max_length=64)
-    source_plan_id: int = Field(ge=1)
-    title_vi: str | None = Field(default=None, max_length=255)
-    notes_vi: str | None = None
-    # Trainer-entered client info
-    full_name: str | None = Field(default=None, max_length=120)
-    goal: str | None = Field(default=None, max_length=40)
-    gender: str | None = Field(default=None, max_length=20)
-    age: int | None = Field(default=None, ge=10, le=100)
-    height_cm: float | None = Field(default=None, ge=80, le=250)
-    weight_kg: float | None = Field(default=None, ge=20, le=400)
-
-
-class AssignPlanOut(BaseModel):
-    assignment_id: int
-    plan_id: int
-    client_id: str
-    title_vi: str
-    share_token: str | None = None
-    share_url_path: str | None = None

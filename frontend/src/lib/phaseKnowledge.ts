@@ -7,56 +7,56 @@ export type PhaseMonth = 1 | 2 | 3;
 
 const R = {
   readPlan: {
-    slug: "cach-doc-lich-tap-quy-uoc-buoi-tap",
-    label: "Cách đọc lịch tập & Quy ước buổi tập",
+    slug: "cach-doc-lich-tap-va-quy-uoc-buoi-tap",
+    label: "Cách đọc lịch tập và quy ước buổi tập",
   },
   goals: {
     slug: "xac-dinh-muc-tieu-tap-luyen",
     label: "Xác định mục tiêu tập luyện",
   },
   muscles: {
-    slug: "ban-do-cac-nhom-co-chinh-co-che-chuyen-dong",
-    label: "Bản đồ các nhóm cơ chính & Cơ chế chuyển động",
+    slug: "ban-do-cac-nhom-co-chinh",
+    label: "Bản đồ các nhóm cơ chính",
   },
   calories: {
-    slug: "nang-luong-va-can-nang-tham-hut-thang-du-va-can-bang-calo",
-    label: "Năng lượng và Cân nặng: Thâm hụt, Thặng dư và Cân bằng Calo",
+    slug: "nang-luong-va-can-nang-an-thieu-an-vua-an-nhieu-hon",
+    label: "Năng lượng và cân nặng: ăn thiếu, ăn vừa, ăn nhiều hơn",
   },
   tdee: {
-    slug: "cach-tinh-tdee-theo-muc-van-dong-thuc-te",
-    label: "Cách tính TDEE theo mức vận động thực tế",
+    slug: "cach-uoc-luong-calo-co-the-dot-moi-ngay",
+    label: "Cách ước lượng calo cơ thể đốt mỗi ngày",
   },
   macros: {
-    slug: "dinh-duong-da-luong-chat-dam-protein-tinh-bot-carb-va-chat-beo-fat",
-    label: "Dinh dưỡng đa lượng: Chất đạm (Protein), Tinh bột (Carb) và Chất béo (Fat)",
+    slug: "dam-tinh-bot-va-chat-beo",
+    label: "Đạm, tinh bột và chất béo",
   },
   warmup: {
-    slug: "khoi-dong-warm-up-van-dong-khop-mobility",
-    label: "Khởi động (Warm-up) & Vận động khớp (Mobility)",
+    slug: "khoi-dong-va-van-dong-khop",
+    label: "Khởi động và vận động khớp",
   },
   form: {
-    slug: "ky-thuat-tap-chuan-form-an-toan-co-xuong-khop",
-    label: "Kỹ thuật tập chuẩn (Form) & An toàn cơ xương khớp",
+    slug: "ky-thuat-tap-dung-va-an-toan-cho-khop",
+    label: "Kỹ thuật tập đúng và an toàn cho khớp",
   },
   vif: {
-    slug: "ba-nut-chinh-khoi-luong-volume-do-nang-intensity-tan-suat-frequency",
-    label: "Ba nút chỉnh: Khối lượng (Volume), Độ nặng (Intensity), Tần suất (Frequency)",
+    slug: "ba-nut-chinh-tap-bao-nhieu-nang-the-nao-may-lan-mot-tuan",
+    label: "Ba nút chỉnh: tập bao nhiêu, nặng thế nào, mấy lần một tuần",
   },
   recovery: {
-    slug: "phuc-hoi-co-bap-giac-ngu-va-toi-uu-phat-trien",
-    label: "Phục hồi cơ bắp, Giấc ngủ và Tối ưu phát triển",
+    slug: "phuc-hoi-giac-ngu-va-tien-bo",
+    label: "Phục hồi, giấc ngủ và tiến bộ",
   },
   overload: {
-    slug: "nguyen-tac-qua-tai-luy-tien-progressive-overload-co-ban",
-    label: "Nguyên tắc Quá tải lũy tiến (Progressive Overload) cơ bản",
+    slug: "tap-kho-hon-tung-chut-mot",
+    label: "Tập khó hơn từng chút một",
   },
   beginnerDeload: {
     slug: "tuan-xa-tai-nhe-deload-cho-nguoi-moi",
     label: "Tuần xả tải nhẹ (Deload) cho người mới",
   },
   soreVsInjury: {
-    slug: "dau-moi-co-doms-va-chan-thuong-cach-phan-biet-va-xu-ly",
-    label: "Đau mỏi cơ (DOMS) và Chấn thương: Cách phân biệt và xử lý",
+    slug: "moi-co-sau-tap-va-dau-can-dung",
+    label: "Mỏi cơ sau tập và đau cần dừng",
   },
   glossary: {
     slug: "tu-dien-thuat-ngu-tap-luyen-cho-nguoi-moi",
@@ -67,11 +67,11 @@ const R = {
     label: "Mẫu vận động và cách tăng, giảm độ khó bài tập",
   },
   cardio: {
-    slug: "cardio-cho-suc-khoe-va-giam-mo",
-    label: "Cardio cho sức khỏe và giảm mỡ",
+    slug: "bai-tim-mach-cho-suc-khoe-va-giam-mo",
+    label: "Bài tim mạch cho sức khỏe và giảm mỡ",
   },
   painGuide: {
-    slug: "theo-doi-dau-va-dau-hieu-can-kham",
+    slug: "theo-doi-dau-va-dau-hieu-can-di-kham",
     label: "Theo dõi đau và dấu hiệu cần đi khám",
   },
   hydration: {
@@ -83,59 +83,59 @@ const R = {
     label: "Thực phẩm bổ sung theo mức độ bằng chứng",
   },
   overloadAdv: {
-    slug: "toi-uu-progressive-overload-nang-cao",
-    label: "Tối ưu Quá tải lũy tiến (Progressive Overload)",
+    slug: "lam-bai-kho-hon-khi-da-khong-tang-ta-moi-tuan",
+    label: "Làm bài khó hơn khi đã không tăng tạ mỗi tuần",
   },
   rpe: {
-    slug: "rpe-va-rir-trong-tung-set",
-    label: "RPE và RIR: Nghệ thuật đo lường nỗ lực trong từng hiệp tập",
+    slug: "hiep-nay-con-nang-den-muc-nao",
+    label: "Hiệp này còn nặng đến mức nào?",
   },
   volumeMuscle: {
-    slug: "quan-ly-volume-theo-nhom-co",
-    label: "Quản lý Khối lượng tập luyện (Volume) theo từng nhóm cơ",
+    slug: "moi-nhom-co-tap-bao-nhieu-hiep-mot-tuan",
+    label: "Mỗi nhóm cơ tập bao nhiêu hiệp một tuần?",
   },
   deload: {
-    slug: "deload-dung-thoi-diem",
-    label: "Deload đúng thời điểm: Khoa học xả tải để bứt phá thể lực",
+    slug: "khi-nao-nen-tap-nhe-mot-tuan",
+    label: "Khi nào nên tập nhẹ một tuần?",
   },
   carbCycle: {
-    slug: "carb-cycling-co-ban",
-    label: "Carb Cycling: Phân bổ carbohydrate theo ngày tập và ngày nghỉ",
+    slug: "ngay-tap-an-nhieu-tinh-bot-hon-ngay-nghi",
+    label: "Ngày tập ăn nhiều tinh bột hơn ngày nghỉ",
   },
   refeed: {
-    slug: "refeed-va-diet-break",
-    label: "Refeed và Diet Break: Công cụ hỗ trợ khi siết mỡ",
+    slug: "ngay-an-du-va-tuan-nghi-siet-khi-dang-giam-mo",
+    label: "Ngày ăn đủ và tuần nghỉ siết khi đang giảm mỡ",
   },
   mmc: {
-    slug: "mind-muscle-connection-nang-cao",
-    label: "Kết nối Não – Cơ (Mind-Muscle Connection) và Kỹ thuật điều khiển nhịp độ",
+    slug: "cam-co-dang-lam-viec-va-nhip-nang-ha",
+    label: "Cảm cơ đang làm việc và nhịp nâng hạ",
   },
   intensityTech: {
-    slug: "ky-thuat-drop-set-superset-rest-pause",
-    label: "Kỹ thuật Cường độ cao: Drop Set, Superset và Rest-Pause",
+    slug: "ba-cach-tap-day-hon-khi-it-thoi-gian",
+    label: "Ba cách tập dày hơn khi ít thời gian",
   },
   periodization: {
-    slug: "periodization-co-ban",
-    label: "Chu kỳ hóa tập luyện cơ bản (Periodization)",
+    slug: "chia-lich-thanh-tung-giai-doan",
+    label: "Chia lịch thành từng giai đoạn",
   },
   brace: {
-    slug: "hit-tho-bracing-va-kiem-soat-ap-luc-khi-tap",
-    label: "Hít thở, Brace và kiểm soát thân mình khi tập",
+    slug: "hit-tho-va-giu-than-vung-khi-tap",
+    label: "Hít thở và giữ thân vững khi tập",
   },
   homeGear: {
     slug: "tap-tai-nha-chon-va-su-dung-dung-cu-an-toan",
-    label: "Tập tại nhà: Chọn và sử dụng dụng cụ an toàn",
+    label: "Tập tại nhà: chọn và sử dụng dụng cụ an toàn",
   },
   journal: {
     slug: "theo-doi-tien-bo-va-nhat-ky-tap-luyen",
-    label: "Theo dõi tiến bộ và sử dụng nhật ký tập luyện",
+    label: "Theo dõi tiến bộ và nhật ký tập luyện",
   },
   portions: {
     slug: "uoc-luong-khau-phan-va-an-uong-thuc-te",
-    label: "Ước lượng khẩu phần và áp dụng dinh dưỡng vào đời sống",
+    label: "Ước lượng khẩu phần và ăn uống thực tế",
   },
   mistakes: {
-    slug: "nhung-sai-lam-pho-bien-khi-moi-tap",
+    slug: "nhung-sai-lam-pho-bien-khi-moi-bat-dau-tap-luyen",
     label: "Những sai lầm phổ biến khi mới bắt đầu tập luyện",
   },
 } as const satisfies Record<string, PhaseKnowledgeRef>;
@@ -255,22 +255,6 @@ export function clampExperienceLevel(raw: number | null | undefined): Experience
   if (n >= 3) return 3;
   if (n === 2) return 2;
   return 1;
-}
-
-function knowledgeLabelSortKey(label: string): [number, number, string] {
-  const m = /^(\d+)\.(\d+)/.exec(label.trim());
-  if (!m) return [99, 99, label];
-  return [Number(m[1]), Number(m[2]), label];
-}
-
-export function sortKnowledgeRefs<T extends { label: string }>(refs: readonly T[]): T[] {
-  return [...refs].sort((a, b) => {
-    const [chapterA, articleA, labelA] = knowledgeLabelSortKey(a.label);
-    const [chapterB, articleB, labelB] = knowledgeLabelSortKey(b.label);
-    if (chapterA !== chapterB) return chapterA - chapterB;
-    if (articleA !== articleB) return articleA - articleB;
-    return labelA.localeCompare(labelB, "vi");
-  });
 }
 
 export function refsForChallengePhases(

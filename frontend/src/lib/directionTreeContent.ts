@@ -21,20 +21,17 @@ const FOUNDATION_COPY: Record<string, { kicker: string; intro: string[]; meta?: 
     kicker: "Dành cho người mới",
     intro: [
       "Nếu bạn là người chưa có kinh nghiệm tập luyện, chưa từng hoặc rất ít vận động thì lịch tập này là dành cho bạn.",
-      "Lộ trình nhập môn của TAPTOT sẽ giúp bạn làm quen với các động tác tập luyện đơn giản và xây nền cho thể lực bằng các bài tập đơn giản tại nhà.",
     ],
   },
 };
 
 export type FoundationWizardIntro = {
-  kicker: string;
   title: string;
   sections: { label: string; body: string }[];
 };
 
 export const FOUNDATION_WIZARD_INTRO: Record<FamiliarizationPath, FoundationWizardIntro> = {
   first_push_pull: {
-    kicker: "Dành cho người mới",
     title:
       "Làm quen động tác",
     sections: [
@@ -62,8 +59,7 @@ const CHALLENGE_COPY: Record<string, { kicker: string; intro: string[]; meta: st
     kicker: "Thử thách sẵn sàng",
     meta: "",
     intro: [
-      "TAPTOT xây dựng thử thách 100 ngày thay đổi này nhằm mục đích cung cấp cho mọi người một lộ trình cá nhân hóa, đa dạng hóa bài tập theo dụng cụ tập luyện.",
-      "Trong thử thách người tập sẽ được cung cấp những kiến thức cơ bản về tập luyện và chế độ dinh dưỡng để có thể tự đặt mục tiêu tăng cân giảm cân đơn giản.",
+      "TAPTOT cung cấp cho bạn một lộ trình cá nhân hóa, đa dạng hóa bài tập theo dụng cụ tập luyện đi kèm những kiến thức cơ bản và chế độ dinh dưỡng.",
     ],
   },
 };
@@ -108,7 +104,7 @@ const BRANCH_COPY: Record<
       },
       {
         title: "Sức mạnh chức năng",
-        body: "Cải thiện cơ bắp sức khỏe giúp sinh hoạt hàng ngày nhẹ nhàng hơn.",
+        body: "Cải thiện sức khỏe giúp sinh hoạt hàng ngày nhẹ nhàng hơn.",
       },
     ],
   },
@@ -155,7 +151,7 @@ const BRANCH_COPY: Record<
   other: {
     kicker: "Chuyên sâu",
     intro: [
-      "Những nhánh tập luyện như thể thao, võ thuật, hybrid, pilates, yoga,... — các hướng TAPTOT sẽ mở trong tương lai.",
+      "Những nhánh tập luyện như thể thao, võ thuật, hybrid, pilates, yoga,... — các hướng TAPTOT sẽ đồng hành cùng bạn trong tương lai.",
     ],
     benefits: [
       {

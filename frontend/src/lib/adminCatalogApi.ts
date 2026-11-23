@@ -23,14 +23,12 @@ export type MuscleGroupRow = {
   id: number;
   slug: string;
   name_vi: string;
-  name_en: string | null;
 };
 
 export type EquipmentRow = {
   id: number;
   slug: string;
   name_vi: string;
-  name_en?: string | null;
   category: string | null;
   is_active: boolean;
   sort_order?: number;
@@ -39,7 +37,6 @@ export type EquipmentRow = {
 
 export type EquipmentPayload = {
   name_vi: string;
-  name_en?: string | null;
   slug: string;
   category?: string | null;
   is_active: boolean;

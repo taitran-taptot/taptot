@@ -18,6 +18,7 @@ export default function PlanViewShell({
   children,
   tabs = PLAN_VIEW_TABS,
   naturalHeight = false,
+  fullHeightHero = false,
   backHref,
   backLabel = "← Danh sách lịch",
 }: {
@@ -34,6 +35,8 @@ export default function PlanViewShell({
   tabs?: { id: PlanViewTab; label: string }[];
   /** When true, tab content grows with the page instead of scrolling inside a frame. */
   naturalHeight?: boolean;
+  /** Keep the hero as tall as one with a three-line recap even when the recap is empty. */
+  fullHeightHero?: boolean;
   /** Optional back link above the hero (e.g. staff plan editor → list). */
   backHref?: string;
   backLabel?: string;
@@ -48,7 +51,11 @@ export default function PlanViewShell({
           {backLabel}
         </Link>
       ) : null}
-      <div className="rounded-2xl bg-gradient-to-br from-brand-500 to-emerald-600 p-4 text-white shadow-soft sm:p-5">
+      <div
+        className={`rounded-2xl bg-gradient-to-br from-brand-500 to-emerald-600 p-4 text-white shadow-soft sm:p-5 ${
+          fullHeightHero ? "flex min-h-32 flex-col justify-center sm:min-h-[8.75rem]" : ""
+        }`}
+      >
         <h1 className="text-lg font-semibold leading-tight break-words sm:text-xl">
           {brandRichText(title)}
         </h1>

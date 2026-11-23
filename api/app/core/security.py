@@ -16,10 +16,11 @@ class Role(str, Enum):
     ADMIN = "admin"
     HLV = "hlv"
     CTV = "ctv"
+    NV = "nv"
 
 
 STAFF_ROLES = frozenset({Role.ADMIN, Role.HLV})
-ACCOUNT_ROLES = frozenset({Role.ADMIN, Role.HLV, Role.CTV})
+ACCOUNT_ROLES = frozenset({Role.ADMIN, Role.HLV, Role.CTV, Role.NV})
 
 
 def parse_role(value: str | Role | None) -> Role:

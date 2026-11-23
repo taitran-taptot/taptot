@@ -6,13 +6,17 @@ export function compactGiftCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+function devTestGiftCodeEnabled(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
 export function isDevTestGiftCode(raw: string): boolean {
-  return compactGiftCode(raw) === DEV_TEST_GIFT_CODE;
+  return devTestGiftCodeEnabled() && compactGiftCode(raw) === DEV_TEST_GIFT_CODE;
 }
 
 export function formatGiftCodeInput(raw: string): string {
   const compact = compactGiftCode(raw);
-  if (compact === DEV_TEST_GIFT_CODE) return DEV_TEST_GIFT_CODE;
+  if (isDevTestGiftCode(raw)) return DEV_TEST_GIFT_CODE;
   let body = compact.startsWith("TT") ? compact.slice(2) : compact;
   body = body.slice(0, 8);
   if (!body) return "";
@@ -23,7 +27,7 @@ export function formatGiftCodeInput(raw: string): string {
 /** Sticker field always shows TT. Deleting the prefix snaps back to TT. `1` stays the test code. */
 export function formatGiftCodeField(raw: string): string {
   const compact = compactGiftCode(raw);
-  if (compact === DEV_TEST_GIFT_CODE) return DEV_TEST_GIFT_CODE;
+  if (isDevTestGiftCode(raw)) return DEV_TEST_GIFT_CODE;
   if (compact === "" || compact === "T" || compact === "TT") return "TT";
   return formatGiftCodeInput(raw);
 }
@@ -43,14 +47,8 @@ export function giftCodeFromPathname(pathname: string): string {
   }
 }
 
-export function giftStartHref(code: string, _loggedIn?: boolean): string {
-  const formatted = formatGiftCodeInput(code);
-  if (!formatted) return "/batdau";
-  return `/batdau/${encodeURIComponent(formatted)}`;
-}
-
 export function giftCodeReady(code: string): boolean {
   const formatted = formatGiftCodeInput(code);
-  if (formatted === DEV_TEST_GIFT_CODE) return true;
+  if (isDevTestGiftCode(formatted)) return true;
   return formatted.replace(/-/g, "").length >= 10;
 }

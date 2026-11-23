@@ -48,8 +48,8 @@ const STARCHY_NEEDLES = [
 ];
 const NOT_STARCHY_NEEDLES = ["cải bắp", "cai bap", "bắp cải", "bap cai", "đậu bắp", "dau bap", "cá khoai", "ca khoai"];
 
-export function isStarchyVegetable(food: Pick<Food, "slug" | "name_vi" | "name_en">): boolean {
-  const blob = `${food.name_vi || ""} ${food.name_en || ""} ${food.slug || ""}`.toLowerCase();
+export function isStarchyVegetable(food: Pick<Food, "slug" | "name_vi">): boolean {
+  const blob = `${food.name_vi || ""} ${food.slug || ""}`.toLowerCase();
   if (NOT_STARCHY_NEEDLES.some((needle) => blob.includes(needle))) return false;
   return STARCHY_NEEDLES.some((needle) => blob.includes(needle));
 }

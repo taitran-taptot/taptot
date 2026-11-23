@@ -1201,6 +1201,54 @@ def test_inject_legs_plank_before_cardio():
     assert hold.section == "main"
 
 
+def test_legs_keep_mountain_climber_at_two_timed_sets():
+    from app.services.workout_generation.assemble import inject_legs_plank_finisher
+    from app.services.workout_generation.shortlist import ShortlistItem
+
+    plank = ShortlistItem(
+        id=671,
+        name_vi="Chống người chống khuỷu",
+        name_en="Front Plank on Elbows",
+        movement_role="isolation",
+        movement_pattern="core",
+        muscle_slug="core",
+        difficulty=1,
+    )
+    climber = ShortlistItem(
+        id=2,
+        name_vi="Leo núi tại chỗ",
+        name_en="Mountain Climber",
+        movement_role="conditioning",
+        movement_pattern="other",
+        muscle_slug="conditioning",
+        difficulty=1,
+    )
+    day = PlanDayIn(
+        day_number=1,
+        split_role="legs",
+        exercises=[
+            PlanExerciseIn(exercise_id=1, sets=3, reps="10-15", rest_seconds=120, section="main"),
+            PlanExerciseIn(
+                exercise_id=2, sets=2, reps="20-30 giây", rest_seconds=60, section="cardio"
+            ),
+        ],
+    )
+    inject_legs_plank_finisher(
+        day,
+        meta_by_id={2: climber},
+        shortlists={"accessory": [plank]},
+        used_ids={1, 2},
+        fitness_baseline={"plank_seconds": 40},
+    )
+    cardio = next(ex for ex in day.exercises if ex.exercise_id == 2)
+    hold = next(ex for ex in day.exercises if ex.exercise_id == 671)
+    assert cardio.sets == 2
+    assert cardio.reps == "20-30 giây"
+    assert "phút" not in str(cardio.reps)
+    assert hold.sets == 1
+    assert cardio in day.exercises
+
+
 def test_plank_moves_to_end_of_main_before_cardio():
     from app.services.workout_generation.muscle_quotas import reorder_main_section_exercises
     from app.services.workout_generation.shortlist import ShortlistItem

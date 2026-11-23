@@ -110,26 +110,28 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
                 pagination.page_size,
             )
 
-        @router.get(f"/{{{pk_name}}}", response_model=read_schema)  # type: ignore[valid-type]
-        def get_item(
-            request: Request,
-            db: Session = Depends(get_db),
-            user: CurrentUser | None = Depends(get_current_user_optional),
-        ):
-            if not _can_read(policy, user):
-                raise ForbiddenError()
-            pk_value = request.path_params[pk_name]
-            repository = BaseRepository(db, config)
-            instance = repository.get_or_404({pk_name: _cast_pk(pk_value, config.model, pk_name)})
-            if user and policy in (
-                AccessPolicy.OWNER,
-                AccessPolicy.AUTH_READ,
-                AccessPolicy.ADMIN,
-            ):
-                _assert_access(repository, instance, user, policy, config)
-            return read_schema.model_validate(_read_dict(instance))
+        if config.allow_detail:
 
-        if not config.read_only:
+            @router.get(f"/{{{pk_name}}}", response_model=read_schema)  # type: ignore[valid-type]
+            def get_item(
+                request: Request,
+                db: Session = Depends(get_db),
+                user: CurrentUser | None = Depends(get_current_user_optional),
+            ):
+                if not _can_read(policy, user):
+                    raise ForbiddenError()
+                pk_value = request.path_params[pk_name]
+                repository = BaseRepository(db, config)
+                instance = repository.get_or_404({pk_name: _cast_pk(pk_value, config.model, pk_name)})
+                if user and policy in (
+                    AccessPolicy.OWNER,
+                    AccessPolicy.AUTH_READ,
+                    AccessPolicy.ADMIN,
+                ):
+                    _assert_access(repository, instance, user, policy, config)
+                return read_schema.model_validate(_read_dict(instance))
+
+        if not config.read_only and config.allow_create:
 
             @router.post("", response_model=read_schema, status_code=201)  # type: ignore[valid-type]
             def create_item(
@@ -151,6 +153,8 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
                     repository.verify_parent_ownership(data, user.id, user.role.value)
                 instance = repository.create(data)
                 return read_schema.model_validate(_read_dict(instance))
+
+        if not config.read_only and config.allow_update:
 
             @router.patch(f"/{{{pk_name}}}", response_model=read_schema)  # type: ignore[valid-type]
             def update_item(
@@ -174,6 +178,8 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
                     data.pop(config.owner_field, None)
                 instance = repository.update(pk, data)
                 return read_schema.model_validate(_read_dict(instance))
+
+        if not config.read_only and config.allow_delete:
 
             @router.delete(f"/{{{pk_name}}}", status_code=204)
             def delete_item(
@@ -229,7 +235,7 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
             instance = repository.get_or_404(pk)
             return read_schema.model_validate(_read_dict(instance))
 
-        if not config.read_only:
+        if not config.read_only and config.allow_create:
 
             @router.post("", response_model=read_schema, status_code=201)  # type: ignore[valid-type]
             def create_item(
@@ -241,6 +247,8 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
                 repository = BaseRepository(db, config)
                 instance = repository.create(payload.model_dump(exclude_unset=True))
                 return read_schema.model_validate(_read_dict(instance))
+
+        if not config.read_only and config.allow_delete:
 
             @router.delete(f"/{{{pk1}}}/{{{pk2}}}", status_code=204)
             def delete_item(

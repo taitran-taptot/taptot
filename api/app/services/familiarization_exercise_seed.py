@@ -200,9 +200,9 @@ def _ensure_pull_up_bar(conn: Connection, *, is_sqlite: bool) -> int | None:
             text(
                 """
                 INSERT INTO equipment
-                    (slug, name_vi, name_en, category, is_active, sort_order)
+                    (slug, name_vi, category, is_active, sort_order)
                 VALUES
-                    ('pull-up-bar', 'Xà đơn', 'Pull-up bar', 'home', 1, 40)
+                    ('pull-up-bar', 'Xà đơn', 'home', 1, 40)
                 """
             )
         )
@@ -212,9 +212,9 @@ def _ensure_pull_up_bar(conn: Connection, *, is_sqlite: bool) -> int | None:
             text(
                 """
                 INSERT INTO equipment
-                    (slug, name_vi, name_en, category, is_active, sort_order)
+                    (slug, name_vi, category, is_active, sort_order)
                 VALUES
-                    ('pull-up-bar', 'Xà đơn', 'Pull-up bar', 'home', TRUE, 40)
+                    ('pull-up-bar', 'Xà đơn', 'home', TRUE, 40)
                 RETURNING id
                 """
             )

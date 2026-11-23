@@ -30,14 +30,6 @@ SECTION_LABEL = {
     "cooldown": "Giãn cơ",
     "cardio": "Cardio",
 }
-MEAL_LABEL = {
-    "breakfast": "Sáng",
-    "lunch": "Trưa",
-    "dinner": "Tối",
-    "snack": "Phụ 1",
-    "snack_2": "Phụ 2",
-    "flex": "Linh hoạt",
-}
 ALWAYS_SECTIONS = ("warmup", "main", "cooldown", "cardio")
 EMPTY_SECTION_TEXT = "Không có"
 DAYS_PER_WEEK = 7
@@ -51,26 +43,6 @@ def _exercises_by_section(exercises: list[dict[str, Any]]) -> dict[str, list[dic
         sec = ex.get("section") or "main"
         grouped.setdefault(sec, []).append(ex)
     return grouped
-
-
-def _note_rows_for_meals(meal_notes: dict[str, Any]) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
-    for key in ("breakfast", "lunch", "dinner"):
-        note = (meal_notes or {}).get(key)
-        if note and str(note).strip():
-            out.append((MEAL_LABEL.get(key, key), str(note).strip()))
-    snack_keys = sorted(
-        (k for k in (meal_notes or {}) if str(k).startswith("snack")),
-        key=lambda k: int(str(k).split("_")[-1]) if "_" in str(k) and str(k).split("_")[-1].isdigit() else 0,
-    )
-    if not snack_keys and (meal_notes or {}).get("snack"):
-        snack_keys = ["snack"]
-    for key in snack_keys:
-        note = (meal_notes or {}).get(key)
-        if note and str(note).strip():
-            label = "Phụ 1" if key in {"snack", "snack_0"} else "Phụ 2"
-            out.append((label, str(note).strip()))
-    return out
 
 
 def _txt(value: Any, fallback: str = "") -> str:
@@ -387,22 +359,8 @@ def _aggregate_meals(days: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return meals
 
 
-def _meal_notes(days: list[dict[str, Any]]) -> list[str]:
-    seen: set[str] = set()
-    notes: list[str] = []
-    for day in days:
-        for label, text in _note_rows_for_meals(day.get("meal_notes") or {}):
-            line = f"{label}: {text}"
-            if line in seen:
-                continue
-            seen.add(line)
-            notes.append(line)
-    return notes
-
-
 def _write_meal_summary(pdf: PlanPDF, days: list[dict[str, Any]]) -> None:
     meals = _aggregate_meals(days)
-    notes = _meal_notes(days)
     pdf.ln(1)
     pdf.set_x(pdf.l_margin)
     pdf.set_font("NotoSans", "B", 11)
@@ -414,8 +372,6 @@ def _write_meal_summary(pdf: PlanPDF, days: list[dict[str, Any]]) -> None:
             _body(pdf, _meal_line(meal), size=9)
     else:
         _muted(pdf, EMPTY_SECTION_TEXT)
-    for note in notes:
-        _note(pdf, note)
     pdf.ln(2)
 
 

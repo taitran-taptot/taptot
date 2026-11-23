@@ -54,21 +54,15 @@ def run() -> None:
         rows = list(db.scalars(select(KnowledgeArticle)).all())
         replaced = 0
         for row in rows:
-            if row.level not in ("beginner", "basic", "intermediate", "advanced"):
-                continue
-            before = "\0".join(
-                filter(None, [row.content_md, row.seo_description, row.seo_title])
-            )
+            before = "\0".join(filter(None, [row.content_md, row.seo_description]))
             hits = len(BRAND_RE.findall(before))
             replaced += hits
             row.content_md = brand_fix(row.content_md) or ""
             row.seo_description = brand_fix(row.seo_description)
-            row.seo_title = brand_fix(row.seo_title)
 
-            if row.level in ("beginner", "basic", "intermediate"):
-                new_order = sort_for(row)
-                if new_order is not None:
-                    row.sort_order = new_order
+            new_order = sort_for(row)
+            if new_order is not None:
+                row.sort_order = new_order
 
             path = ROOT / f"{row.slug}.md"
             path.write_text((row.content_md or "").rstrip() + "\n", encoding="utf-8")
@@ -79,7 +73,7 @@ def run() -> None:
         left = 0
         for row in db.scalars(select(KnowledgeArticle)).all():
             blob = " ".join(
-                filter(None, [row.content_md, row.seo_description, row.seo_title, row.title_vi])
+                filter(None, [row.content_md, row.seo_description, row.title_vi])
             )
             left += len(BRAND_RE.findall(blob))
         print(f"total_replaced={replaced}; remaining_brand_hits={left}")

@@ -1,0 +1,34 @@
+sequenceDiagram
+  autonumber
+  actor K as Khách
+  participant W as Website (/gio-hang)
+  participant A as API FastAPI
+  participant D as PostgreSQL
+  participant S as Google Sheets
+
+  K->>W: Nhập thông tin nhận hàng, mã CTV, chọn COD / chuyển khoản
+  W->>A: GET /shop/promo-codes/{code}
+  A-->>W: % giảm của CTV
+  K->>W: Đồng ý chính sách, bấm «Đặt hàng»
+  W->>A: POST /shop/orders (Idempotency-Key, pushup_ticket, promo_code, items)
+  A->>D: Tra shop_checkout_requests theo khóa
+  alt Cùng khóa, cùng nội dung
+    A-->>W: Đơn cũ (Idempotency-Replayed: true)
+  else Cùng khóa, khác nội dung
+    A-->>W: 409 idempotency_conflict
+  end
+  A->>D: SELECT sản phẩm FOR UPDATE, kiểm tra tồn
+  alt Thiếu hàng
+    A-->>W: 409 hết hàng
+  end
+  A->>A: Kiểm tra vé sự kiện (JWT, 1 ngày, chưa dùng), tính giảm giá
+  A->>D: Tạo shop_orders (awaiting_confirm) + shop_order_items, trừ tồn
+  A->>D: Sinh 1 mã kích hoạt cho mỗi đơn vị sản phẩm
+  A->>D: Đánh dấu vé đã dùng, lưu khóa idempotency
+  A->>S: Đồng bộ đơn (lỗi chỉ ghi log)
+  A-->>W: Mã đơn TAPTOT-XXXXX, phương thức, QR (nếu chuyển khoản)
+  alt COD
+    W-->>K: /don-hang/thanh-cong
+  else Chuyển khoản
+    W-->>K: /don-hang/thanh-toan (QR, kiểm tra 5 giây/lần)
+  end

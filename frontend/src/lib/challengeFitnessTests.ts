@@ -399,18 +399,6 @@ export function resolveActiveTestSpec(
   return spec;
 }
 
-export function challengeTestsFilledCount(
-  kit: ChallengeTestKit,
-  values: ChallengeTestDraft,
-  gender: Gender | null,
-  level: number,
-): number {
-  const specs = challengeFitnessTests({ kit, level, gender });
-  return specs.filter(
-    (spec) => specHasValue(spec, values) || (spec.regression != null && specHasValue(spec.regression, values)),
-  ).length;
-}
-
 export function buildChallengeFitnessBaseline(opts: {
   kit: ChallengeTestKit;
   level: number;

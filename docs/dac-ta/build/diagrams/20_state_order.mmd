@@ -1,0 +1,25 @@
+stateDiagram-v2
+  direction LR
+  state "Chờ xác nhận<br/>awaiting_confirm" as awaiting_confirm
+  state "Đóng gói<br/>packing" as packing
+  state "Đang giao<br/>shipping" as shipping
+  state "Hoàn tất<br/>completed" as completed
+  state "Đã hủy<br/>cancelled" as cancelled
+  state "Đã trả<br/>returned" as returned
+
+  [*] --> awaiting_confirm: Khách đặt hàng
+  awaiting_confirm --> packing: Admin xác nhận
+  packing --> shipping: Bàn giao vận chuyển
+  shipping --> completed: Giao thành công
+  awaiting_confirm --> cancelled: Hủy
+  packing --> cancelled: Hủy
+  shipping --> cancelled: Hủy
+  shipping --> returned: Trả hàng
+  completed --> returned: Trả hàng
+  cancelled --> [*]
+  returned --> [*]
+  note right of cancelled
+    Hủy hoặc trả: hoàn tồn kho,
+    hủy mã kích hoạt của đơn,
+    xóa lịch tạo từ các mã đó
+  end note

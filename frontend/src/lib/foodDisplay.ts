@@ -7,8 +7,6 @@ export type FoodNutrients = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
-  sugar_g: number | null;
-  sodium_mg: number | null;
 };
 
 export function foodDisplayName(name: string | null | undefined): string {
@@ -43,11 +41,6 @@ export function servingIs100g(food: Food): boolean {
   return Math.abs((food.serving_grams || 0) - 100) < 0.51;
 }
 
-function scale(value: number | null | undefined, factor: number): number | null {
-  if (value == null) return null;
-  return value * factor;
-}
-
 export function foodPer100g(food: Food): FoodNutrients | null {
   if (food.kcal_100g != null) {
     return {
@@ -55,8 +48,6 @@ export function foodPer100g(food: Food): FoodNutrients | null {
       protein_g: food.protein_100g ?? 0,
       carbs_g: food.carbs_100g ?? 0,
       fat_g: food.fat_100g ?? 0,
-      sugar_g: food.sugar_100g ?? null,
-      sodium_mg: food.sodium_100mg ?? null,
     };
   }
   const grams = food.serving_grams;
@@ -67,8 +58,6 @@ export function foodPer100g(food: Food): FoodNutrients | null {
     protein_g: food.protein_g * factor,
     carbs_g: food.carbs_g * factor,
     fat_g: food.fat_g * factor,
-    sugar_g: scale(food.sugar_g, factor),
-    sodium_mg: scale(food.sodium_mg, factor),
   };
 }
 
@@ -78,42 +67,10 @@ export function foodServingNutrients(food: Food): FoodNutrients {
     protein_g: food.protein_g,
     carbs_g: food.carbs_g,
     fat_g: food.fat_g,
-    sugar_g: food.sugar_g,
-    sodium_mg: food.sodium_mg,
   };
 }
 
-export type FoodSubgroup = {
-  slug: string;
-  nameVi: string;
-};
-
-/** Excel subgroup tags: nhom:<slug> + nhom_vi:<tên>. */
-export function foodSubgroup(food: Food): FoodSubgroup | null {
-  const tags = food.tags || [];
-  let slug = "";
-  let nameVi = "";
-  for (const t of tags) {
-    if (t.startsWith("nhom_vi:")) nameVi = t.slice("nhom_vi:".length).trim();
-    else if (t.startsWith("nhom:")) slug = t.slice("nhom:".length).trim();
-  }
-  if (!slug && !nameVi) return null;
-  if (!slug) slug = nameVi.toLowerCase().replace(/\s+/g, "-");
-  if (!nameVi) nameVi = slug;
-  return { slug, nameVi };
-}
-
-export function collectSubgroups(foods: Food[]): FoodSubgroup[] {
-  const map = new Map<string, FoodSubgroup>();
-  for (const food of foods) {
-    const g = foodSubgroup(food);
-    if (!g) continue;
-    if (!map.has(g.slug)) map.set(g.slug, g);
-  }
-  return [...map.values()].sort((a, b) => a.nameVi.localeCompare(b.nameVi, "vi"));
-}
-
-export const HIDDEN_FOOD_CATEGORY_SLUGS = new Set(["an-vat-do-uong"]);
+export const HIDDEN_FOOD_CATEGORY_SLUGS = new Set(["an-vat-do-uong", "mon-an-truyen-thong"]);
 
 export function isHiddenFoodCategorySlug(slug: string | undefined | null): boolean {
   return Boolean(slug && HIDDEN_FOOD_CATEGORY_SLUGS.has(slug));

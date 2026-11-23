@@ -7,6 +7,7 @@ from app.core.migrations.ensures import (
     ensure_auth_extensions,
     ensure_base_schema,
     ensure_cooking_posts,
+    ensure_cooking_recipe_fixes,
     ensure_knowledge_from_markdown,
     ensure_deactivate_plate_equipment,
     ensure_ai_meal_food_pool,
@@ -16,6 +17,9 @@ from app.core.migrations.ensures import (
     ensure_drop_dead_schema,
     ensure_drop_assigned_plans_and_profile_cols,
     ensure_drop_food_fiber,
+    ensure_drop_unused_food_cols,
+    ensure_drop_unused_catalog_cols,
+    ensure_drop_unused_empty_cols,
     ensure_drop_unused_trainer_tables,
     ensure_drop_dead_gen_columns,
     ensure_drop_dead_profile_food_cols,
@@ -23,6 +27,8 @@ from app.core.migrations.ensures import (
     ensure_drop_dead_unused_cols,
     ensure_drop_dead_write_only_cols,
     ensure_drop_dead_payment_and_product_costs,
+    ensure_drop_password_reset_tokens,
+    ensure_drop_ui_unreferenced_tables,
     ensure_drop_dead_export_generation_cols,
     ensure_drop_dead_meal_plan_source,
     ensure_drop_knowledge_published_at,
@@ -75,7 +81,6 @@ from app.core.migrations.ensures import (
     ensure_product_redeem_codes,
     ensure_order_redeem_codes,
     ensure_pushup_challenge_sessions,
-    ensure_challenge_payments,
     ensure_complete_exercise_library,
     ensure_stretch_library_from_videos,
     ensure_resistance_band_2_exercises,
@@ -99,6 +104,7 @@ from app.core.migrations.ensures import (
     ensure_shop_product_options,
     ensure_traditional_dish_seeds,
     ensure_unlink_bar_rings_library_mismatches,
+    ensure_user_is_active,
     ensure_user_roles_normalized,
 )
 
@@ -108,6 +114,7 @@ __all__ = [
     "ensure_auth_extensions",
     "ensure_base_schema",
     "ensure_cooking_posts",
+    "ensure_cooking_recipe_fixes",
     "ensure_knowledge_from_markdown",
     "ensure_deactivate_plate_equipment",
     "ensure_ai_meal_food_pool",
@@ -117,6 +124,9 @@ __all__ = [
     "ensure_drop_dead_schema",
     "ensure_drop_assigned_plans_and_profile_cols",
     "ensure_drop_food_fiber",
+    "ensure_drop_unused_food_cols",
+    "ensure_drop_unused_catalog_cols",
+    "ensure_drop_unused_empty_cols",
     "ensure_drop_unused_trainer_tables",
     "ensure_drop_dead_gen_columns",
     "ensure_drop_dead_profile_food_cols",
@@ -124,6 +134,8 @@ __all__ = [
     "ensure_drop_dead_unused_cols",
     "ensure_drop_dead_write_only_cols",
     "ensure_drop_dead_payment_and_product_costs",
+    "ensure_drop_password_reset_tokens",
+    "ensure_drop_ui_unreferenced_tables",
     "ensure_drop_dead_export_generation_cols",
     "ensure_drop_dead_meal_plan_source",
     "ensure_drop_knowledge_published_at",
@@ -175,7 +187,6 @@ __all__ = [
     "ensure_product_redeem_codes",
     "ensure_order_redeem_codes",
     "ensure_pushup_challenge_sessions",
-    "ensure_challenge_payments",
     "ensure_complete_exercise_library",
     "ensure_stretch_library_from_videos",
     "ensure_resistance_band_2_exercises",
@@ -245,6 +256,7 @@ def run_startup_migrations(engine: Engine, *, logger=None) -> None:
     ensure_fruit_tags(engine)
     ensure_starchy_vegetable_aisle(engine)
     ensure_traditional_dish_seeds(engine)
+    ensure_user_is_active(engine)
     ensure_user_roles_normalized(engine)
     ensure_ai_prompt_meta(engine)
     ensure_plan_ai_generation(engine)
@@ -254,8 +266,10 @@ def run_startup_migrations(engine: Engine, *, logger=None) -> None:
     ensure_plan_insights_json(engine)
     ensure_plan_day_nutrition(engine)
     ensure_cooking_posts(engine)
+    ensure_cooking_recipe_fixes(engine)
     ensure_deprecated_foods(engine)
     ensure_ai_meal_food_pool(engine)
+    ensure_drop_unused_catalog_cols(engine)
     ensure_knowledge_from_markdown(engine)
     ensure_shop_tables(engine)
     ensure_shop_checkout(engine)
@@ -290,7 +304,6 @@ def run_startup_migrations(engine: Engine, *, logger=None) -> None:
     ensure_deactivate_retired_catalog_exercises(engine)
     ensure_deactivate_exercises_outside_home_gear(engine)
     ensure_pushup_challenge_sessions(engine)
-    ensure_challenge_payments(engine)
     ensure_drop_dead_schema(engine)
     ensure_drop_assigned_plans_and_profile_cols(engine)
     ensure_drop_unused_trainer_tables(engine)
@@ -302,4 +315,9 @@ def run_startup_migrations(engine: Engine, *, logger=None) -> None:
     ensure_drop_dead_unused_cols(engine)
     ensure_drop_dead_write_only_cols(engine)
     ensure_drop_dead_payment_and_product_costs(engine)
+    ensure_drop_password_reset_tokens(engine)
+    ensure_drop_ui_unreferenced_tables(engine)
     ensure_nhapmon_public_plan(engine)
+    ensure_drop_unused_food_cols(engine)
+    ensure_drop_unused_catalog_cols(engine)
+    ensure_drop_unused_empty_cols(engine)

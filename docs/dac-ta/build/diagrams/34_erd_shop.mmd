@@ -1,0 +1,105 @@
+erDiagram
+  collaborator_promos {
+    uuid user_id PK,FK
+    varchar code UK
+    integer discount_percent
+    timestamptz code_created_at
+  }
+  product_redeem_batches {
+    integer id PK
+    integer product_id FK
+    integer qty
+    text note
+    uuid created_by FK
+  }
+  product_redeem_codes {
+    integer id PK
+    integer batch_id FK
+    varchar code UK
+    varchar status
+    timestamptz redeemed_at
+    integer plan_id FK
+    uuid redeemed_user_id FK
+    varchar reservation_token
+    timestamptz reserved_at
+    integer order_id FK
+    integer order_item_id FK
+  }
+  pushup_challenge_sessions {
+    text id PK
+    timestamptz started_at
+    timestamptz finished_at
+    text ticket_jti
+    timestamptz entry_used_at
+  }
+  shop_cart_items {
+    integer id PK
+    uuid user_id FK
+    integer product_id FK
+    integer quantity
+  }
+  shop_checkout_requests {
+    varchar actor_scope PK
+    char key_hash PK
+    char request_fingerprint
+    bigint order_id FK,UK
+  }
+  shop_month_costs {
+    integer year PK
+    integer month PK
+    integer operating_vnd
+    integer marketing_vnd
+  }
+  shop_month_product_costs {
+    integer year PK
+    integer month PK
+    integer product_id PK,FK
+    integer cost_vnd
+  }
+  shop_order_items {
+    integer id PK
+    integer order_id FK
+    integer product_id FK
+    varchar name_vi
+    integer unit_price_vnd
+    integer quantity
+  }
+  shop_orders {
+    integer id PK
+    uuid user_id FK
+    varchar order_status
+    integer total_vnd
+    text note
+    varchar public_code
+    varchar recipient_name
+    uuid promo_owner_user_id FK
+  }
+  shop_products {
+    integer id PK
+    varchar slug UK
+    varchar name_vi
+    text description_vi
+    integer price_vnd
+    integer stock_qty
+    text image_url
+  }
+  user_daily_plans {
+  }
+  users {
+  }
+  users ||--o| collaborator_promos : "user_id"
+  users |o--o{ product_redeem_batches : "created_by"
+  shop_products |o--o{ product_redeem_batches : "product_id"
+  product_redeem_batches ||--o{ product_redeem_codes : "batch_id"
+  user_daily_plans |o--o{ product_redeem_codes : "plan_id"
+  users |o--o{ product_redeem_codes : "redeemed_user_id"
+  shop_products ||--o{ shop_cart_items : "product_id"
+  users ||--o{ shop_cart_items : "user_id"
+  shop_orders |o--o{ shop_checkout_requests : "order_id"
+  shop_orders ||--o{ shop_order_items : "order_id"
+  shop_products |o--o{ shop_order_items : "product_id"
+  users |o--o{ shop_orders : "user_id"
+  users |o..o{ shop_orders : "promo_owner_user_id (logic)"
+  shop_orders |o..o{ product_redeem_codes : "order_id (logic)"
+  shop_order_items |o..o{ product_redeem_codes : "order_item_id (logic)"
+  shop_products |o..o{ shop_month_product_costs : "product_id (logic)"

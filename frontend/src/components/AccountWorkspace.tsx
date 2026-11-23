@@ -22,6 +22,7 @@ import CatalogShopProductAdmin from "./CatalogShopProductAdmin";
 import CatalogTrainerContactAdmin from "./CatalogTrainerContactAdmin";
 import CatalogSiteContentAdmin from "./CatalogSiteContentAdmin";
 import ChangePasswordForm from "./ChangePasswordForm";
+import CreateEmployeeForm from "./CreateEmployeeForm";
 import CreateHlvForm from "./CreateHlvForm";
 import AdminCollaboratorsPanel from "./AdminCollaboratorsPanel";
 import CollaboratorPromoPanel from "./CollaboratorPromoPanel";
@@ -38,6 +39,8 @@ function panelForTab(tab: AccountTabId) {
       return <ChangePasswordForm />;
     case "tao-hlv":
       return <CreateHlvForm />;
+    case "nhan-vien":
+      return <CreateEmployeeForm />;
     case "cong-tac-vien":
       return <AdminCollaboratorsPanel />;
     case "ma-giam-gia":

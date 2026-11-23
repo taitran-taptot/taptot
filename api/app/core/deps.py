@@ -38,6 +38,8 @@ def _user_from_access_token(token: str, db: Session) -> CurrentUser | None:
         raise UnauthorizedError("User not found")
     if not is_account_role(user.role):
         return None
+    if user.role == Role.NV.value and user.is_active is False:
+        raise UnauthorizedError("Tài khoản đã ngừng hoạt động.")
     return CurrentUser(id=str(user.id), role=_role_from_db(user.role), email=user.email)
 
 
@@ -77,6 +79,23 @@ def require_staff(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
 def require_ctv(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
     if user.role != Role.CTV:
         raise ForbiddenError("Chỉ cộng tác viên được dùng chức năng này.")
+    return user
+
+
+def require_ops(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    """Admin or vận hành (nv): orders, leads, and the limited stats view."""
+    if user.role not in {Role.ADMIN, Role.NV}:
+        raise ForbiddenError("Chỉ nhân viên và Admin được dùng chức năng này.")
+    return user
+
+
+def require_ops_write(
+    request: Request,
+    user: CurrentUser = Depends(require_ops),
+    authorization: Annotated[str | None, Header()] = None,
+) -> CurrentUser:
+    if user.role == Role.ADMIN:
+        assert_admin_step_up(request, user, authorization)
     return user
 
 

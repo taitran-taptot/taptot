@@ -1,0 +1,100 @@
+erDiagram
+  auth_sessions {
+    integer id PK
+    uuid user_id FK
+    varchar token_hash UK
+    timestamptz expires_at
+    timestamptz revoked_at
+  }
+  cooking_posts {
+    integer id PK
+    varchar slug UK
+    varchar title_vi
+    text excerpt
+    text content_md
+    text cover_image_url
+    boolean is_published
+    uuid author_user_id FK
+    varchar dish_slug FK
+  }
+  email_verification_tokens {
+    integer id PK
+    uuid user_id FK
+    text token_hash UK
+    timestamptz expires_at
+    timestamptz used_at
+  }
+  feedback_suggestions {
+    integer id PK
+    uuid user_id FK
+    text category
+    text title
+    text content
+    text plan_url
+  }
+  knowledge_articles {
+    integer id PK
+    varchar slug UK
+    varchar title_vi
+    text content_md
+    varchar level
+    integer read_time_min
+    integer sort_order
+  }
+  oauth_accounts {
+    integer id PK
+    uuid user_id FK
+    varchar provider
+    varchar provider_user_id
+    varchar email
+  }
+  password_reset_tokens {
+    integer id PK
+    uuid user_id FK
+    text token_hash UK
+    timestamptz expires_at
+    timestamptz used_at
+  }
+  site_legal_documents {
+    text slug PK
+    text body
+  }
+  site_page_media {
+    integer id PK
+    text home_challenge_youtube_id
+    text shop_guide_youtube_id
+    text service_lo_trinh_image_url
+    text service_dung_cu_image_url
+    text service_hlv_image_url
+  }
+  trainer_contact_requests {
+    integer id PK
+    text full_name
+    text phone_zalo
+    text message
+    text status
+    text admin_note
+  }
+  user_profiles {
+    integer id PK
+    uuid user_id FK,UK
+    varchar experience_level
+  }
+  users {
+    uuid id PK
+    varchar email UK
+    varchar password_hash
+    varchar display_name
+    varchar role
+    timestamptz email_verified_at
+  }
+  foods {
+  }
+  users ||--o{ auth_sessions : "user_id"
+  users |o--o{ cooking_posts : "author_user_id"
+  users ||--o{ email_verification_tokens : "user_id"
+  users |o--o{ feedback_suggestions : "user_id"
+  users ||--o{ oauth_accounts : "user_id"
+  users ||--o{ password_reset_tokens : "user_id"
+  users ||--o| user_profiles : "user_id"
+  foods |o..o{ cooking_posts : "dish_slug (logic)"

@@ -6,6 +6,69 @@ import re
 
 # Longer phrases first.
 _PHRASES: tuple[tuple[str, str], ...] = (
+    ("front-foot-elevated split squat", "ngồi xổm chân trước nâng"),
+    ("smith machine front squat", "ngồi xổm trước máy trượt tạ"),
+    ("machine plate loaded leg extension", "duỗi chân máy đĩa tạ"),
+    ("hammer strength iso-lateral row", "chèo máy từng tay"),
+    ("hammer strength iso lateral row", "chèo máy từng tay"),
+    ("steady-state rowing machine", "chèo máy đều"),
+    ("steady state rowing machine", "chèo máy đều"),
+    ("standing cable hip abduction", "dạng hông đứng với cáp"),
+    ("bodyweight hip abduction", "dạng hông không tạ"),
+    ("cable hip abduction", "dạng hông với cáp"),
+    ("machine hip abduction", "dạng hông trên máy"),
+    ("machine hip adduction", "khép hông trên máy"),
+    ("cable bench chest fly", "mở ngực nằm với cáp"),
+    ("bodyweight box squat", "ngồi xổm xuống hộp"),
+    ("single-leg step-down", "bước xuống một chân"),
+    ("single leg step down", "bước xuống một chân"),
+    ("barbell rack pull", "kéo tạ đòn từ khung"),
+    ("cable side bend", "nghiêng người với cáp"),
+    ("treadmill run", "chạy trên máy chạy bộ"),
+    ("battle ropes", "dây thừng sóng"),
+    ("wall ball", "ném bóng vào tường"),
+    ("long run", "chạy bền dài"),
+    ("kettlebell alternating curtsy lunge", "chùng chân bắt chéo ra sau xen kẽ tạ ấm"),
+    ("dumbbell goblet alternating curtsy lunge", "chùng chân bắt chéo ra sau xen kẽ ôm tạ đơn"),
+    ("kettlebell turkish get-up", "đứng dậy từ sàn với tạ ấm"),
+    ("kettlebell turkish get up", "đứng dậy từ sàn với tạ ấm"),
+    ("kettlebell farmers carry", "xách tạ ấm đi bộ"),
+    ("dumbbell front squat (tempo)", "ngồi xổm trước tạ đơn theo nhịp"),
+    ("dumbbell front squat", "ngồi xổm trước tạ đơn"),
+    ("bodyweight knee push ups", "chống đẩy chống gối"),
+    ("kneeling cable crunch", "gập bụng quỳ với cáp"),
+    ("decline sit-up", "gập bụng ngồi trên ghế dốc xuống"),
+    ("decline crunch", "gập bụng trên ghế dốc xuống"),
+    ("machine crunch", "gập bụng trên máy"),
+    ("dumbbell situp", "gập bụng ngồi tạ đơn"),
+    ("parallel bar dips", "chống xà song song"),
+    ("machine dips", "chống song song trên máy"),
+    ("bench dips", "hạ người trên ghế"),
+    ("band hip abduction", "dạng hông với dây"),
+    ("dumbbell side bend", "nghiêng người tạ đơn"),
+    ("floor press", "ép ngực nằm sàn"),
+    ("jump squats", "nhảy ngồi xổm"),
+    ("box jump", "nhảy lên hộp"),
+    ("pull ups", "hít xà"),
+    ("man maker", "chống đẩy nhảy đứng với tạ"),
+    ("cycling warmup", "đạp xe khởi động"),
+    ("toes-to-bar", "chân chạm xà"),
+    ("toes to bar", "chân chạm xà"),
+    ("pendlay row", "chèo tạ đòn từ sàn"),
+    ("kettlebell swing", "vung tạ ấm"),
+    ("kettlebell goblet squat", "ngồi xổm ôm tạ ấm"),
+    ("kettlebell romanian deadlift", "nhấc tạ chân thẳng tạ ấm"),
+    ("kettlebell sumo deadlift", "nhấc tạ từ đất chân rộng tạ ấm"),
+    ("kettlebell incline bench press", "ép ngực dốc lên tạ ấm"),
+    ("kettlebell bench press", "ép ngực tạ ấm"),
+    ("kettlebell thruster", "ngồi xổm đẩy vai tạ ấm"),
+    ("kettlebell push press", "đẩy vai bật chân tạ ấm"),
+    ("kettlebell hip thrust", "đẩy hông tạ ấm"),
+    ("kettlebell front raise", "nâng tay trước tạ ấm"),
+    ("kettlebell calf raise", "nhón bắp chân tạ ấm"),
+    ("kettlebell shrug", "nhún vai tạ ấm"),
+    ("kettlebell curl", "cuốn tay tạ ấm"),
+    ("curtsy lunge", "chùng chân bắt chéo ra sau"),
     ("single legged romanian deadlifts", "nhấc tạ chân thẳng một chân"),
     ("single-leg dumbbell romanian deadlift", "nhấc tạ chân thẳng một chân tạ đơn"),
     ("dumbbell cross body romanian deadlift", "nhấc tạ chân thẳng chéo người tạ đơn"),
@@ -377,6 +440,7 @@ _PHRASES: tuple[tuple[str, str], ...] = (
     ("bodyweight", "không tạ"),
     ("dumbbell", "tạ đơn"),
     ("barbell", "tạ đòn"),
+    ("kettlebell row", "chèo tạ ấm"),
     ("kettlebell", "tạ ấm"),
     ("cable", "cáp"),
     ("machine", "máy"),
@@ -390,6 +454,7 @@ _PHRASES: tuple[tuple[str, str], ...] = (
     ("stretch", "giãn"),
     ("seated", "ngồi"),
     ("standing", "đứng"),
+    ("incline treadmill walk", "đi bộ dốc trên máy chạy bộ"),
     ("incline", "dốc lên"),
     ("decline", "dốc xuống"),
     ("elevated", "nâng cao"),
@@ -404,11 +469,15 @@ _PHRASES: tuple[tuple[str, str], ...] = (
     ("curl", "cuốn tay"),
     ("fly", "mở"),
     ("press", "đẩy"),
+    ("wall sit", "ngồi dựa tường"),
+    ("front squat", "ngồi xổm trước"),
     ("squat", "ngồi xổm"),
     ("lunge", "chùng chân"),
     ("snatch", "giật tạ"),
     ("thruster", "ngồi xổm đẩy vai"),
+    ("dips", "chống song song"),
     ("dip", "chống song song"),
+    ("burpee", "chống đẩy nhảy đứng"),
     ("plank", "chống người"),
     ("hiking", "đi bộ đường mòn"),
     ("swim", "bơi"),
@@ -648,15 +717,6 @@ def _english_vocab() -> frozenset[str]:
         )
         _EN_VOCAB = frozenset(words)
     return _EN_VOCAB
-
-
-def looks_english(name: str) -> bool:
-    t = (name or "").strip()
-    if not t:
-        return True
-    if _VI_CHAR.search(t):
-        return False
-    return bool(re.search(r"[A-Za-z]", t))
 
 
 def leftover_english_tokens(name: str) -> list[str]:

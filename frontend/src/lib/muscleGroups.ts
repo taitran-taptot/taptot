@@ -287,7 +287,7 @@ export function vietnameseMuscleLabel(label: string): string {
   return cut || label.trim();
 }
 
-/** Badge / detail: "Ngực · Ngực trên" when the parent has several parts. */
+/** Badge uses the eight parent groups, not the detailed part. */
 
 export function muscleDisplayLabel(slug: string, fallback?: string): string {
 
@@ -295,11 +295,7 @@ export function muscleDisplayLabel(slug: string, fallback?: string): string {
 
   if (!group) return vietnameseMuscleLabel(fallback || slug);
 
-  const child = group.childLabels[slug] || fallback || slug;
-
-  if (group.slugs.length <= 1) return group.label;
-
-  return `${group.label} · ${child}`;
+  return group.label;
 
 }
 

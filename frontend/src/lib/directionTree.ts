@@ -145,26 +145,11 @@ export const DIRECTION_COMING_SOON =
   "Lộ trình này sắp ra mắt. Chọn một bước nền (màu xanh) để tiếp tục.";
 
 export const DIRECTION_SPECIALIZATION_PENDING =
-  "TAPTOT đang trao đổi với chuyên gia để lên giáo trình phù hợp.";
+  "TAPTOT đang liên hệ với chuyên gia để lên lộ trình phù hợp cho bạn.";
 
 export function isDirectionReady(selection: DirectionSelection): boolean {
   if (selection.kind === "foundation") return true;
   return selection.kind === "challenge" && selection.offer === "challenge_100";
-}
-
-export function challengesForParent(parent: FamiliarizationPath) {
-  return CHALLENGE_BRANCHES.filter((branch) => branch.parent === parent);
-}
-
-export function selectionTrunkPath(selection: DirectionSelection): FamiliarizationPath {
-  if (selection.kind === "foundation") return selection.path;
-  if (selection.kind === "challenge") {
-    return (
-      CHALLENGE_BRANCHES.find((branch) => branch.key === selection.offer)?.parent ??
-      "first_push_pull"
-    );
-  }
-  return "first_push_pull";
 }
 
 export function directionLabel(selection: DirectionSelection): string {

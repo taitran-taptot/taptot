@@ -12,10 +12,6 @@ logger = logging.getLogger(__name__)
 
 _AUTH_SUFFIXES = (
     "/auth/login",
-    "/auth/register",
-    "/auth/forgot-password",
-    "/auth/reset-password",
-    "/auth/oauth",
 )
 
 
@@ -28,8 +24,6 @@ def classify_rate_limit(path: str, method: str = "GET") -> tuple[str, int]:
         return "auth", 20
     if method == "POST" and normalized.endswith("/ai/generate-workout-schedule"):
         return "ai-gen", max(1, int(settings.ai_generate_rate_limit))
-    if method == "POST" and normalized.endswith("/plans"):
-        return "plan-create", max(1, int(settings.public_plan_create_rate_limit))
     if method == "POST" and "/pushup-challenge/" in normalized:
         return "pushup-challenge", max(1, int(settings.public_plan_create_rate_limit))
     if method == "POST" and normalized.endswith("/shop/orders/track"):

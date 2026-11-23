@@ -23,30 +23,27 @@ DEFAULT_XLSX = Path.home() / "Downloads" / "TAPTOT_Kho_Kien_Thuc_Chuan_HLV_Full_
 
 # (slug, image_key, alt_caption ≤7 words)
 PLACEHOLDERS: list[tuple[str, str, str]] = [
-    ("cach-doc-lich-tap-quy-uoc-buoi-tap", "set-decoder-card", "Giải mã 3×8–10"),
-    ("ban-do-cac-nhom-co-chinh-co-che-chuyen-dong", "muscle-heat-map", "Bản đồ nhóm cơ"),
-    ("ky-thuat-tap-chuan-form-an-toan-co-xuong-khop", "pushup-force-vectors", "Hít đất — hướng lực"),
-    ("ky-thuat-tap-chuan-form-an-toan-co-xuong-khop", "plank-do-dont", "Plank: đúng vs sai"),
-    ("ba-nut-chinh-khoi-luong-volume-do-nang-intensity-tan-suat-frequency", "vif-three-dials", "Volume · Intensity · Frequency"),
-    ("nguyen-tac-qua-tai-luy-tien-progressive-overload-co-ban", "overload-pyramid", "Kim tự tháp overload"),
-    ("dau-moi-co-doms-va-chan-thuong-cach-phan-biet-va-xu-ly", "squat-do-dont", "Squat: đúng vs sai"),
-    ("nang-luong-va-can-nang-tham-hut-thang-du-va-can-bang-calo", "energy-balance-scale", "Cán cân năng lượng"),
-    ("cach-tinh-tdee-theo-muc-van-dong-thuc-te", "tdee-pie", "Cấu trúc TDEE"),
-    ("dinh-duong-da-luong-chat-dam-protein-tinh-bot-carb-va-chat-beo-fat", "hand-portion-guide", "Định lượng bàn tay"),
-    ("rpe-va-rir-trong-tung-set", "rpe-rir-card", "Thang RPE / RIR"),
-    ("mind-muscle-connection-nang-cao", "mmc-target-heat", "Cơ mục tiêu MMC"),
+    ("cach-doc-lich-tap-va-quy-uoc-buoi-tap", "set-decoder-card", "Giải mã 3×8–10"),
+    ("ban-do-cac-nhom-co-chinh", "muscle-heat-map", "Bản đồ nhóm cơ"),
+    ("ky-thuat-tap-dung-va-an-toan-cho-khop", "pushup-force-vectors", "Hít đất — hướng lực"),
+    ("ky-thuat-tap-dung-va-an-toan-cho-khop", "plank-do-dont", "Plank: đúng vs sai"),
+    ("ba-nut-chinh-tap-bao-nhieu-nang-the-nao-may-lan-mot-tuan", "vif-three-dials", "Volume · Intensity · Frequency"),
+    ("tap-kho-hon-tung-chut-mot", "overload-pyramid", "Kim tự tháp overload"),
+    ("moi-co-sau-tap-va-dau-can-dung", "squat-do-dont", "Squat: đúng vs sai"),
+    ("nang-luong-va-can-nang-an-thieu-an-vua-an-nhieu-hon", "energy-balance-scale", "Cán cân năng lượng"),
+    ("cach-uoc-luong-calo-co-the-dot-moi-ngay", "tdee-pie", "Cấu trúc TDEE"),
+    ("dam-tinh-bot-va-chat-beo", "hand-portion-guide", "Định lượng bàn tay"),
+    ("hiep-nay-con-nang-den-muc-nao", "rpe-rir-card", "Thang RPE / RIR"),
+    ("cam-co-dang-lam-viec-va-nhip-nang-ha", "mmc-target-heat", "Cơ mục tiêu MMC"),
 ]
 
 HEADER = [
     "id",
     "slug",
     "title_vi",
-    "level",
-    "level_vi",
     "sort_order",
     "read_time_min",
     "is_published",
-    "seo_title",
     "seo_description",
     "content_md",
     "url_path",
@@ -148,7 +145,7 @@ def _inject_placeholders(content: str, figures: list[tuple[str, str]]) -> str:
 
 def load_rows(xlsx: Path) -> list[dict[str, object]]:
     wb = load_workbook(xlsx, read_only=True, data_only=True)
-    ws = wb.active
+    ws = wb["articles"] if "articles" in wb.sheetnames else wb.active
     assert ws is not None
     rows_iter = ws.iter_rows(values_only=True)
     header_row = next(rows_iter)
@@ -180,7 +177,6 @@ def import_articles(xlsx: Path, *, with_placeholders: bool) -> int:
         for d in rows:
             slug = str(d["slug"]).strip()
             title = str(d.get("title_vi") or "").strip()
-            level = str(d.get("level") or "beginner").strip()
             content = str(d.get("content_md") or "").strip() + "\n"
             if with_placeholders and slug in by_slug_figures:
                 content = _inject_placeholders(content, by_slug_figures[slug])
@@ -198,7 +194,6 @@ def import_articles(xlsx: Path, *, with_placeholders: bool) -> int:
             sort_order = int(d.get("sort_order") or 0)
             read_time = d.get("read_time_min")
             read_time_min = int(read_time) if read_time is not None and read_time != "" else None
-            seo_title = str(d.get("seo_title") or "").strip() or None
             seo_description = str(d.get("seo_description") or "").strip() or None
             is_published = bool(d.get("is_published")) if d.get("is_published") is not None else True
 
@@ -208,10 +203,8 @@ def import_articles(xlsx: Path, *, with_placeholders: bool) -> int:
                 db.add(row)
             row.title_vi = title
             row.content_md = content
-            row.level = level
             row.sort_order = sort_order
             row.read_time_min = read_time_min
-            row.seo_title = seo_title
             row.seo_description = seo_description
             row.is_published = is_published
             print(f"import {slug}")

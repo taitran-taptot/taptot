@@ -35,7 +35,6 @@ function portionGrams(portions: FoodPortionOption[] | undefined, needle: string)
 }
 
 export function foodDensity(food: Food): number | null {
-  if (food.density_g_per_ml && food.density_g_per_ml > 0) return food.density_g_per_ml;
   const tbsp = portionGrams(food.portions, "15ml");
   if (tbsp) return tbsp / 15;
   const known = KNOWN_DENSITY[food.slug];
@@ -102,7 +101,5 @@ export function nutrientsForGrams(food: Food, grams: number): FoodNutrients | nu
     protein_g: per100.protein_g * factor,
     carbs_g: per100.carbs_g * factor,
     fat_g: per100.fat_g * factor,
-    sugar_g: per100.sugar_g == null ? null : per100.sugar_g * factor,
-    sodium_mg: per100.sodium_mg == null ? null : per100.sodium_mg * factor,
   };
 }

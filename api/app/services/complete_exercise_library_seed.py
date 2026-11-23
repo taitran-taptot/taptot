@@ -13,8 +13,14 @@ from app.core.config import get_settings
 from app.models.entities import Equipment, Exercise, ExerciseEquipment, MuscleGroup
 from app.services.exercise_copy_seed import load_exercise_copy_seed, mistakes_text
 from app.services.exercise_muscle_region import classify_region_slug
-from app.services.exercise_video_policy import HOME_GEAR_SLUGS, RETIRED_CATALOG_NAME_EN
 from app.services.exercise_name_vi import preferred_name_vi
+from app.services.exercise_video_policy import (
+    HOME_GEAR_SLUGS,
+    KEEP_NO_VIDEO_NAME_EN,
+    RETIRED_CATALOG_NAME_EN,
+)
+
+_KEEP_NO_VIDEO_LIVE = KEEP_NO_VIDEO_NAME_EN - RETIRED_CATALOG_NAME_EN
 
 MUSCLE_TO_SLUG = {
     "glutes": "glutes",
@@ -63,6 +69,25 @@ EQUIPMENT_CREATE = {
     "battle-ropes": ("Dây battle rope", "Battle ropes"),
     "bench": ("Ghế tập", "Bench"),
 }
+
+def _should_create_catalog_exercise(
+    *,
+    stays_public: bool,
+    name_en: str,
+    has_video: bool,
+) -> bool:
+    """New library rows are only inserted when they can appear on the public site.
+
+    Inactive gear and retired names stay out. A missing clip is allowed only for
+    the live keep-list (keep-list names that are also retired are not inserted).
+    Rows already kept for a live plan are updated in place by the caller.
+    """
+    if not stays_public:
+        return False
+    if has_video:
+        return True
+    return name_en in _KEEP_NO_VIDEO_LIVE
+
 
 def _stays_in_home_gear_catalog(labels: list[str]) -> bool:
     """Bodyweight (no mapped slug) stays; gym-only gear does not."""
@@ -117,8 +142,8 @@ def _ensure_equipment(db: Session, slug: str, name_en: str) -> Equipment:
     row = db.query(Equipment).filter(Equipment.slug == slug).first()
     if row:
         return row
-    vi, en = EQUIPMENT_CREATE.get(slug, (name_en, name_en))
-    row = Equipment(slug=slug, name_vi=vi, name_en=en, is_active=True, sort_order=80)
+    vi, _en = EQUIPMENT_CREATE.get(slug, (name_en, name_en))
+    row = Equipment(slug=slug, name_vi=vi, is_active=True, sort_order=80)
     db.add(row)
     db.flush()
     return row
@@ -237,6 +262,12 @@ def seed_complete_exercise_library(db: Session) -> int:
             movement_role = None
         eq_names = [str(raw) for raw in (item.get("equipment") or [])]
         stays_public = _stays_in_home_gear_catalog(eq_names) and name_en not in RETIRED_CATALOG_NAME_EN
+        if row is None and not _should_create_catalog_exercise(
+            stays_public=stays_public,
+            name_en=name_en,
+            has_video=bool(video_rel),
+        ):
+            continue
         if row is None:
             row = Exercise(
                 name_vi=name_vi,

@@ -21,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     const article = (data.items || []).find((row) => row.slug === slug && row.is_published !== false);
     if (!article) return INDEX_META;
     return {
-      title: `${article.seo_title || article.title_vi}${BRAND_TITLE_SUFFIX}`,
+      title: `${article.title_vi}${BRAND_TITLE_SUFFIX}`,
       description: article.seo_description || INDEX_META.description,
     };
   } catch {

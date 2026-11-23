@@ -12,7 +12,6 @@ export type KnowledgePath = {
   title: string;
   subtitle: string;
   readWhen: KnowledgeReadWhen;
-  readLabel: string;
   stages: KnowledgeStage[];
 };
 
@@ -23,14 +22,13 @@ export const KNOWLEDGE_PATHS: KnowledgePath[] = [
     title: "Nền tảng tập luyện",
     subtitle: "Hiểu cơ thể, dụng cụ và kỹ thuật",
     readWhen: "before",
-    readLabel: "Đọc trước khi bắt đầu",
     stages: [
       {
         key: "chuan-bi",
         title: "Hiểu cơ thể và chuẩn bị tập luyện",
         slugs: [
           "xac-dinh-muc-tieu-tap-luyen",
-          "ban-do-cac-nhom-co-chinh-co-che-chuyen-dong",
+          "ban-do-cac-nhom-co-chinh",
           "tu-dien-thuat-ngu-tap-luyen-cho-nguoi-moi",
           "mau-van-dong-va-cach-tang-giam-do-kho-bai-tap",
           "tap-tai-nha-chon-va-su-dung-dung-cu-an-toan",
@@ -40,11 +38,11 @@ export const KNOWLEDGE_PATHS: KnowledgePath[] = [
         key: "ky-thuat",
         title: "Học cách thực hiện bài tập",
         slugs: [
-          "khoi-dong-warm-up-van-dong-khop-mobility",
-          "hit-tho-bracing-va-kiem-soat-ap-luc-khi-tap",
-          "ky-thuat-tap-chuan-form-an-toan-co-xuong-khop",
-          "theo-doi-dau-va-dau-hieu-can-kham",
-          "cach-doc-lich-tap-quy-uoc-buoi-tap",
+          "khoi-dong-va-van-dong-khop",
+          "hit-tho-va-giu-than-vung-khi-tap",
+          "ky-thuat-tap-dung-va-an-toan-cho-khop",
+          "theo-doi-dau-va-dau-hieu-can-di-kham",
+          "cach-doc-lich-tap-va-quy-uoc-buoi-tap",
         ],
       },
     ],
@@ -55,19 +53,18 @@ export const KNOWLEDGE_PATHS: KnowledgePath[] = [
     title: "Xây dựng lịch tập",
     subtitle: "Tập bao nhiêu, nặng thế nào, tiến bộ ra sao",
     readWhen: "when-needed",
-    readLabel: "Đọc khi cần",
     stages: [
       {
         key: "chuong-trinh",
         title: "Xây dựng và phát triển chương trình tập",
         slugs: [
-          "ba-nut-chinh-khoi-luong-volume-do-nang-intensity-tan-suat-frequency",
-          "nguyen-tac-qua-tai-luy-tien-progressive-overload-co-ban",
+          "ba-nut-chinh-tap-bao-nhieu-nang-the-nao-may-lan-mot-tuan",
+          "tap-kho-hon-tung-chut-mot",
           "theo-doi-tien-bo-va-nhat-ky-tap-luyen",
-          "dau-moi-co-doms-va-chan-thuong-cach-phan-biet-va-xu-ly",
-          "phuc-hoi-co-bap-giac-ngu-va-toi-uu-phat-trien",
+          "moi-co-sau-tap-va-dau-can-dung",
+          "phuc-hoi-giac-ngu-va-tien-bo",
           "tuan-xa-tai-nhe-deload-cho-nguoi-moi",
-          "nhung-sai-lam-pho-bien-khi-moi-tap",
+          "nhung-sai-lam-pho-bien-khi-moi-bat-dau-tap-luyen",
         ],
       },
     ],
@@ -78,18 +75,17 @@ export const KNOWLEDGE_PATHS: KnowledgePath[] = [
     title: "Dinh dưỡng và phục hồi",
     subtitle: "Ăn bao nhiêu, ngủ thế nào, tim mạch ra sao",
     readWhen: "when-needed",
-    readLabel: "Đọc khi cần",
     stages: [
       {
         key: "an-uong",
         title: "Dinh dưỡng và thể lực",
         slugs: [
-          "nang-luong-va-can-nang-tham-hut-thang-du-va-can-bang-calo",
-          "cach-tinh-tdee-theo-muc-van-dong-thuc-te",
-          "dinh-duong-da-luong-chat-dam-protein-tinh-bot-carb-va-chat-beo-fat",
+          "nang-luong-va-can-nang-an-thieu-an-vua-an-nhieu-hon",
+          "cach-uoc-luong-calo-co-the-dot-moi-ngay",
+          "dam-tinh-bot-va-chat-beo",
           "uoc-luong-khau-phan-va-an-uong-thuc-te",
           "nuoc-dien-giai-va-ruou-bia-khi-tap-luyen",
-          "cardio-cho-suc-khoe-va-giam-mo",
+          "bai-tim-mach-cho-suc-khoe-va-giam-mo",
           "thuc-pham-bo-sung-theo-muc-do-bang-chung",
         ],
       },
@@ -99,56 +95,31 @@ export const KNOWLEDGE_PATHS: KnowledgePath[] = [
     key: "toi-uu",
     index: "04",
     title: "Tối ưu hóa tập luyện",
-    subtitle: "Chỉnh lịch khi bạn đã tập quen",
+    subtitle: "Chỉnh lịch bằng lời dễ hiểu",
     readWhen: "experienced",
-    readLabel: "Dành cho người đã có kinh nghiệm",
     stages: [
       {
         key: "trung-cap",
-        title: "Tối ưu hóa chương trình tập luyện",
+        title: "Chỉnh lịch cho dễ hiểu",
         slugs: [
-          "toi-uu-progressive-overload-nang-cao",
-          "rpe-va-rir-trong-tung-set",
-          "quan-ly-volume-theo-nhom-co",
-          "deload-dung-thoi-diem",
-          "periodization-co-ban",
-          "mind-muscle-connection-nang-cao",
-          "ky-thuat-drop-set-superset-rest-pause",
-          "carb-cycling-co-ban",
-          "refeed-va-diet-break",
+          "lam-bai-kho-hon-khi-da-khong-tang-ta-moi-tuan",
+          "hiep-nay-con-nang-den-muc-nao",
+          "moi-nhom-co-tap-bao-nhieu-hiep-mot-tuan",
+          "khi-nao-nen-tap-nhe-mot-tuan",
+          "chia-lich-thanh-tung-giai-doan",
+          "cam-co-dang-lam-viec-va-nhip-nang-ha",
+          "ba-cach-tap-day-hon-khi-it-thoi-gian",
+          "ngay-tap-an-nhieu-tinh-bot-hon-ngay-nghi",
+          "ngay-an-du-va-tuan-nghi-siet-khi-dang-giam-mo",
         ],
       },
     ],
   },
 ];
 
-const READ_BADGE: Record<KnowledgeReadWhen, string> = {
-  before: "badge-easy",
-  "when-needed": "badge-mid",
-  experienced: "badge-hard",
-};
-
-export function knowledgeReadBadge(when: KnowledgeReadWhen) {
-  return READ_BADGE[when];
-}
-
-export function articleCode(title: string) {
-  return /^(\d+\.\d+)\s*/.exec(title.trim())?.[1] ?? null;
-}
-
 /** Drop a leading lesson code such as "1.9 — " so the reader only sees the name. */
 export function articleTitleWithoutCode(title: string) {
   return title.replace(/^\s*\d+\.\d+\s*[—–-]\s*/, "").trim();
-}
-
-export function articleSlugsInOrder() {
-  return KNOWLEDGE_PATHS.flatMap((path) => path.stages.flatMap((stage) => stage.slugs));
-}
-
-/** Display number in learning order, starting at 1.0. */
-export function displayCodeForSlug(slug: string) {
-  const index = articleSlugsInOrder().indexOf(slug);
-  return index < 0 ? null : `1.${index}`;
 }
 
 export function pathForSlug(slug: string | null) {

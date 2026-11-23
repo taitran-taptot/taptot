@@ -161,7 +161,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
         "/api/v1/auth/register",
         json={"email": "new@example.com", "password": "Secret12", "display_name": "Moi"},
     )
-    assert closed.status_code == 403
+    assert closed.status_code == 404
     rejected = client.post(
         "/api/v1/auth/login",
         json={"email": "khach.cu@example.com", "password": "Secret12"},
@@ -262,22 +262,29 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert public_product.status_code == 200
     assert public_product.json()["price_vnd"] == PRICE
 
-    batch = client.post(
-        "/api/v1/shop/redeem-codes/batches",
-        json={"qty": 2, "product_id": product_id, "note": "QA"},
+    from app.models.entities import ProductRedeemCode
+    from app.services.redeem_code_service import RedeemCodeService
+
+    seed = SessionLocal()
+    admin_row = seed.query(User).filter(User.email == "admin.qa@example.com").one()
+    minted = RedeemCodeService(seed).create_batch(
+        admin_user_id=admin_row.id,
+        qty=2,
+        product_id=product_id,
+        note="QA",
     )
-    assert batch.status_code == 201, batch.text
-    void_code = batch.json()["codes"][0]
-    live_code = batch.json()["codes"][1]["code"]
-    voided = client.post(f"/api/v1/shop/redeem-codes/{void_code['id']}/void")
-    assert voided.status_code == 200, voided.text
-    assert voided.json()["status"] == "void"
+    void_row = seed.get(ProductRedeemCode, minted["codes"][0]["id"])
+    void_row.status = "void"
+    seed.commit()
+    void_code = minted["codes"][0]
+    live_code = minted["codes"][1]["code"]
+    seed.close()
 
     year, month = _vn_month().split("-")
     before = client.get(f"/api/v1/admin/stats?year={year}&month={month}")
     assert before.status_code == 200, before.text
-    assert before.json()["kpis"]["orders_count"] == 0
-    assert before.json()["kpis"]["orders_gmv_vnd"] == 0
+    assert before.json()["finance"]["lifetime"]["orders"] == 0
+    assert before.json()["finance"]["lifetime"]["revenue_vnd"] == 0
 
     _login(client, "ctv.qa@example.com", "Secret12")
     promo = client.get("/api/v1/collaborator/promo")
@@ -345,18 +352,6 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     )
     assert feedback.status_code == 400
 
-    guest_plan = client.post(
-        "/api/v1/plans",
-        json={"title_vi": "Lich tu tao", "source": "manual", "duration_weeks": 4, "day_count": 7, "days": []},
-    )
-    assert guest_plan.status_code == 201, guest_plan.text
-    assert guest_plan.json()["share_token"]
-    challenge = client.post(
-        "/api/v1/plans",
-        json={"title_vi": "Thu thach", "source": "manual", "challenge_100_days": True, "day_count": 7, "days": []},
-    )
-    assert challenge.status_code == 401
-
     _login(client, "ctv.qa@example.com", "Secret12")
     waiting = _ctv_completed(client)
     assert waiting["total_vnd"] == 0
@@ -402,8 +397,8 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     _login(client, "admin.qa@example.com", "Secret12")
     _step_up(client)
     stats = client.get(f"/api/v1/admin/stats?year={year}&month={month}")
-    assert stats.json()["kpis"]["orders_count"] == 1
-    assert stats.json()["kpis"]["orders_gmv_vnd"] == 450_000
+    assert stats.json()["finance"]["lifetime"]["orders"] == 1
+    assert stats.json()["finance"]["lifetime"]["revenue_vnd"] == 450_000
     leads = client.get("/api/v1/admin/trainer-contacts")
     assert leads.status_code == 200, leads.text
     row = leads.json()["items"][0]
@@ -448,6 +443,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert full["address_line"] == "12 Pho Hue"
 
     client.cookies.clear()
+    client.cookies.set("taptot_guest", "browser-a-token-0123456789abcdefABCD")
     cancelled = _checkout(client, product_id, promo=PROMO, method="cod", key="qa-cod-cancel-0001", phone="0901234568")
     assert cancelled.status_code == 201, cancelled.text
     cancel_id = cancelled.json()["id"]
@@ -460,8 +456,8 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     kept = client.patch(f"/api/v1/admin/shop/orders/{cancel_id}", json={"order_status": "completed"})
     assert kept.status_code == 400
     after_cancel = client.get(f"/api/v1/admin/stats?year={year}&month={month}")
-    assert after_cancel.json()["kpis"]["orders_count"] == 1
-    assert after_cancel.json()["kpis"]["orders_gmv_vnd"] == 450_000
+    assert after_cancel.json()["finance"]["lifetime"]["orders"] == 1
+    assert after_cancel.json()["finance"]["lifetime"]["revenue_vnd"] == 450_000
 
     _login(client, "ctv.qa@example.com", "Secret12")
     after = _ctv_completed(client)
@@ -473,6 +469,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert hidden.json()["discount_vnd"] == 50_000
 
     client.cookies.clear()
+    client.cookies.set("taptot_guest", "browser-a-token-0123456789abcdefABCD")
     bank = _checkout(client, product_id, promo=None, method="bank_transfer", key="qa-bank-transfer-01", phone="0901234569")
     assert bank.status_code == 201, bank.text
     assert bank.json()["payment_method"] == "bank_transfer"

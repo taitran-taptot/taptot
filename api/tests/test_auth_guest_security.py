@@ -69,21 +69,14 @@ def test_client_ip_ignores_forwarded_headers_when_trust_off():
 
 def test_classify_rate_limit_auth_and_public_plan_create():
     assert classify_rate_limit("/api/v1/auth/login", "POST")[0] == "auth"
-    assert classify_rate_limit("/api/v1/auth/forgot-password", "POST")[0] == "auth"
-    bucket, limit = classify_rate_limit("/api/v1/plans", "POST")
-    assert bucket == "plan-create"
-    assert limit <= 12
-    # Authenticated create uses /my-plans — not the guest bucket
+    assert classify_rate_limit("/api/v1/auth/forgot-password", "POST")[0] == "ip"
     assert classify_rate_limit("/api/v1/my-plans", "POST")[0] == "ip"
 
 
-def test_reset_and_verify_urls_match_frontend_routes():
+def test_verify_url_matches_frontend_route():
     service = AuthService(MagicMock())
-    reset = service.build_reset_url("tok123")
     verify = service.build_verify_url("tok123")
-    assert "/dat-lai-mat-khau?token=tok123" in reset
     assert "/xac-thuc-email?token=tok123" in verify
-    assert "/reset-password" not in reset
     assert "/verify-email" not in verify
 
 
@@ -146,14 +139,6 @@ def test_optional_user_ignores_customer_access():
 def test_share_token_entropy():
     token = _new_share_token()
     assert len(token) >= 20
-
-
-def test_forgot_password_schema_does_not_require_token_fields():
-    from app.schemas.auth import ForgotPasswordResponse
-
-    body = ForgotPasswordResponse(message="If the email exists, a password reset link has been sent.")
-    dumped = body.model_dump()
-    assert dumped.get("reset_token") is None
 
 
 def test_jwt_secret_used_for_access_tokens():
@@ -257,21 +242,4 @@ def test_generate_curriculum_alias_without_code_is_rejected(monkeypatch):
     assert res.status_code == 403
     assert "mã TAPTOT" in res.json()["detail"]
 
-
-def test_public_create_challenge_requires_login(monkeypatch):
-    from fastapi.testclient import TestClient
-
-    from app.main import create_app
-
-    monkeypatch.setattr(
-        "app.api.v1.plans.PlanService.create_plan",
-        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("must not create")),
-    )
-    client = TestClient(create_app())
-    res = client.post(
-        "/api/v1/plans",
-        json={"title_vi": "Thử thách guest", "challenge_100_days": True},
-    )
-    assert res.status_code == 401
-    assert "Đăng nhập" in res.json()["detail"]
 

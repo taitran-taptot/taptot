@@ -167,7 +167,6 @@ def _seed(db):
     db.add(
         Export(
             user_id=user_id,
-            export_type="daily_plan",
             created_at=now,
         )
     )

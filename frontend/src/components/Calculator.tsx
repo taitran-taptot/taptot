@@ -6,8 +6,6 @@ import type { Activity, Gender, Goal } from "@/lib/types";
 import {
   ACTIVITY_FIELD_LABEL,
   ACTIVITY_OPTS,
-  CALCULATOR_GAIN_HINT,
-  CALCULATOR_LOSS_HINT,
   GOAL_LABEL,
   GOAL_OPTS,
   bmiCategory,
@@ -31,8 +29,8 @@ export default function Calculator() {
   const [goal, setGoal] = useState<Goal>("lose_weight");
   const [activity, setActivity] = useState<Activity>("moderate");
   const [age, setAge] = useState("25");
-  const [height, setHeight] = useState("170");
-  const [weight, setWeight] = useState("65");
+  const [height, setHeight] = useState("");
+  const [weight, setWeight] = useState("");
   const [kgPerWeek, setKgPerWeek] = useState(() => defaultLossKgPerWeek(65));
   const [result, setResult] = useState<NutritionResult | null>(null);
   const [appliedPace, setAppliedPace] = useState<LossWeeklyKgOpt | undefined>();
@@ -108,11 +106,28 @@ export default function Calculator() {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-600">Chiều cao (cm)</label>
-              <input type="number" min={120} max={220} value={height} onChange={(e) => setHeight(e.target.value)} className="field" />
+              <input
+                type="number"
+                min={120}
+                max={220}
+                value={height}
+                placeholder="170"
+                onChange={(e) => setHeight(e.target.value)}
+                className="field placeholder:text-slate-400"
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-600">Cân nặng (kg)</label>
-              <input type="number" min={30} max={250} step={0.1} value={weight} onChange={(e) => setWeight(e.target.value)} className="field" />
+              <input
+                type="number"
+                min={30}
+                max={250}
+                step={0.1}
+                value={weight}
+                placeholder="65"
+                onChange={(e) => setWeight(e.target.value)}
+                className="field placeholder:text-slate-400"
+              />
             </div>
           </div>
 
@@ -186,9 +201,6 @@ export default function Calculator() {
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                {goal === "lose_weight" ? CALCULATOR_LOSS_HINT : CALCULATOR_GAIN_HINT}
-              </p>
             </div>
           )}
 
@@ -246,7 +258,7 @@ function ResultPanel({
     goal === "lose_weight" && selectedPace
       ? `Bạn chọn giảm ${selectedPace.pctLabel} mỗi tuần (~${weeklyKgLabel}, mức ${paceHint}). Ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — thấp hơn mức duy trì ${Math.abs(diff)} kcal. Tốc độ này nằm trong khoảng an toàn 0,5–1% cân; nhanh hơn 1%/tuần dễ mất cơ và thiếu năng lượng.`
       : goal === "gain_muscle" && selectedPace
-        ? `Bạn chọn tăng ${selectedPace.pctLabel} mỗi tuần (~${weeklyKgLabel}, mức ${paceHint}). Ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — cao hơn mức duy trì ${diff} kcal, ưu tiên đủ đạm và tập tạ. Tốc độ này nằm trong khoảng 0,25–0,75% cân; chậm hơn thì ít mỡ hơn.`
+        ? null
         : diff < 0
           ? `Để giảm cân, hãy ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — thấp hơn mức duy trì ${Math.abs(diff)} kcal.`
           : diff > 0
@@ -308,7 +320,9 @@ function ResultPanel({
         </div>
       </div>
 
-      <div className="rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">{explain}</div>
+      {explain ? (
+        <div className="rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">{explain}</div>
+      ) : null}
     </div>
   );
 }

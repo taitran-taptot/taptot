@@ -39,6 +39,29 @@ ORDER_RETURNED = "returned"
 PAYMENT_COD = "cod"
 PAYMENT_BANK = "bank_transfer"
 
+_ORDER_STATUS_VI = {
+    "awaiting_confirm": "Chờ xác nhận",
+    "placed": "Chờ xác nhận",
+    "packing": "Đang đóng gói",
+    "shipping": "Đang giao",
+    "completed": "Hoàn thành",
+    "cancelled": "Đã hủy",
+    "returned": "Khách trả hàng",
+}
+_PAY_VI = {
+    "cod": "COD",
+    "bank_transfer": "Chuyển khoản",
+    "unpaid": "Chưa thanh toán",
+    "awaiting_transfer": "Chờ CK",
+    "paid": "Đã nhận CK",
+}
+_GIFT_STATUS_VI = {
+    "unused": "Chưa dùng",
+    "processing": "Đang tạo lịch",
+    "redeemed": "Đã dùng",
+    "void": "Đã hủy",
+}
+
 PAY_STATUS_AWAITING = "awaiting_transfer"
 PAY_STATUS_PAID = "paid"
 PAY_STATUS_COD = "cod"
@@ -52,6 +75,13 @@ FULFILLMENT_FLOW = (
 CANCELLABLE = {ORDER_AWAITING, "placed", ORDER_PACKING, ORDER_SHIPPING}
 RETURNABLE = {ORDER_SHIPPING, ORDER_COMPLETED}
 CLOSED_ORDERS = {ORDER_CANCELLED, ORDER_RETURNED}
+# Nhân viên chỉ đi tới, không nhảy bước và không quay lại.
+NV_NEXT_STATUS = {
+    ORDER_AWAITING: frozenset({ORDER_PACKING, ORDER_CANCELLED}),
+    "placed": frozenset({ORDER_PACKING, ORDER_CANCELLED}),
+    ORDER_PACKING: frozenset({ORDER_SHIPPING}),
+    ORDER_SHIPPING: frozenset({ORDER_COMPLETED, ORDER_RETURNED}),
+}
 
 PHONE_RE = re.compile(r"^0\d{9}$")
 IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{16,128}$")
@@ -954,9 +984,8 @@ class ShopService:
             raise NotFoundError("ShopOrder", code)
         return self._order_with_items(row, include_payment_details=True)
 
-    def list_admin_orders(
+    def _filtered_admin_orders(
         self,
-        pagination: PaginationParams,
         *,
         order_status: str | None = None,
         payment_method: str | None = None,
@@ -964,7 +993,7 @@ class ShopService:
         created_to: date | None = None,
         product_id: int | None = None,
         sort: str | None = None,
-    ) -> PaginatedResponse[dict]:
+    ):
         query = self.db.query(ShopOrder)
         if order_status:
             query = query.filter(ShopOrder.order_status == order_status)
@@ -986,15 +1015,32 @@ class ShopService:
             query = query.filter(ShopOrder.created_at >= _vn_day_start(created_from))
         if created_to:
             query = query.filter(ShopOrder.created_at < _vn_day_start(created_to) + timedelta(days=1))
-        total = query.count()
-        created = ShopOrder.created_at.asc() if (sort or "").strip().lower() == "asc" else ShopOrder.created_at.desc()
-        order_id = ShopOrder.id.asc() if (sort or "").strip().lower() == "asc" else ShopOrder.id.desc()
-        rows = (
-            query.order_by(created, order_id)
-            .offset(pagination.offset)
-            .limit(pagination.page_size)
-            .all()
+        newest_last = (sort or "").strip().lower() == "asc"
+        created = ShopOrder.created_at.asc() if newest_last else ShopOrder.created_at.desc()
+        order_id = ShopOrder.id.asc() if newest_last else ShopOrder.id.desc()
+        return query.order_by(created, order_id)
+
+    def list_admin_orders(
+        self,
+        pagination: PaginationParams,
+        *,
+        order_status: str | None = None,
+        payment_method: str | None = None,
+        created_from: date | None = None,
+        created_to: date | None = None,
+        product_id: int | None = None,
+        sort: str | None = None,
+    ) -> PaginatedResponse[dict]:
+        query = self._filtered_admin_orders(
+            order_status=order_status,
+            payment_method=payment_method,
+            created_from=created_from,
+            created_to=created_to,
+            product_id=product_id,
+            sort=sort,
         )
+        total = query.count()
+        rows = query.offset(pagination.offset).limit(pagination.page_size).all()
         return PaginatedResponse.create(
             [self._order_with_items(r, include_gift_codes=True) for r in rows],
             total,
@@ -1002,8 +1048,119 @@ class ShopService:
             pagination.page_size,
         )
 
-    def update_order_status(self, order_id: int, order_status: str) -> dict:
+    def export_admin_orders_xlsx(
+        self,
+        *,
+        order_status: str | None = None,
+        payment_method: str | None = None,
+        created_from: date | None = None,
+        created_to: date | None = None,
+        product_id: int | None = None,
+        sort: str | None = None,
+    ) -> bytes:
+        from io import BytesIO
+
+        from openpyxl import Workbook
+        from openpyxl.styles import Font
+        from openpyxl.utils import get_column_letter
+
+        from app.models.entities import ProductRedeemCode
+
+        rows = self._filtered_admin_orders(
+            order_status=order_status,
+            payment_method=payment_method,
+            created_from=created_from,
+            created_to=created_to,
+            product_id=product_id,
+            sort=sort,
+        ).all()
+        order_ids = [int(row.id) for row in rows]
+        items_by_order: dict[int, list[ShopOrderItem]] = {oid: [] for oid in order_ids}
+        codes_by_order: dict[int, list[str]] = {oid: [] for oid in order_ids}
+        if order_ids:
+            for item in self.db.query(ShopOrderItem).filter(ShopOrderItem.order_id.in_(order_ids)).all():
+                items_by_order.setdefault(int(item.order_id), []).append(item)
+            for code in (
+                self.db.query(ProductRedeemCode)
+                .filter(ProductRedeemCode.order_id.in_(order_ids))
+                .order_by(ProductRedeemCode.id.asc())
+                .all()
+            ):
+                if code.order_id is None:
+                    continue
+                label = _GIFT_STATUS_VI.get(code.status or "", code.status or "")
+                codes_by_order.setdefault(int(code.order_id), []).append(
+                    f"{code.code} ({label})" if label else code.code
+                )
+
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Đơn hàng"
+        headers = [
+            "Mã đơn",
+            "Thời gian",
+            "Trạng thái",
+            "Người nhận",
+            "Số điện thoại",
+            "Địa chỉ",
+            "Sản phẩm",
+            "Tổng tiền",
+            "Phí giao",
+            "Giảm thử thách",
+            "Mã giảm giá",
+            "Giảm mã",
+            "Thanh toán",
+            "Trạng thái thanh toán",
+            "Ghi chú",
+            "Mã kích hoạt",
+        ]
+        sheet.append(headers)
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+        for row in rows:
+            created = row.created_at
+            if created is not None and created.tzinfo is None:
+                created = created.replace(tzinfo=UTC)
+            when = created.astimezone(VN_TZ).strftime("%Y-%m-%d %H:%M") if created else ""
+            address = ", ".join(
+                part
+                for part in (row.address_line, row.ward_name, row.district_name, row.province_name)
+                if part
+            )
+            products = "; ".join(
+                f"{item.name_vi} × {int(item.quantity or 0)}"
+                for item in items_by_order.get(int(row.id), [])
+            )
+            sheet.append(
+                [
+                    row.public_code or f"#{row.id}",
+                    when,
+                    _ORDER_STATUS_VI.get(row.order_status or "", row.order_status or ""),
+                    row.recipient_name or "",
+                    row.phone or "",
+                    address,
+                    products,
+                    int(row.total_vnd or 0),
+                    int(row.shipping_fee_vnd or 0),
+                    int(row.discount_vnd or 0),
+                    row.promo_code or "",
+                    int(row.promo_discount_vnd or 0),
+                    _PAY_VI.get(row.payment_method or "", row.payment_method or ""),
+                    _PAY_VI.get(row.payment_status or "", row.payment_status or ""),
+                    row.note or "",
+                    "; ".join(codes_by_order.get(int(row.id), [])),
+                ]
+            )
+        for index, header in enumerate(headers, start=1):
+            sheet.column_dimensions[get_column_letter(index)].width = min(36, max(14, len(header) + 4))
+        out = BytesIO()
+        book.save(out)
+        return out.getvalue()
+
+    def update_order_status(self, order_id: int, order_status: str, *, strict: bool = False) -> dict:
         status = (order_status or "").strip().lower()
+        if strict:
+            self._assert_nv_transition(order_id, status)
         if status == ORDER_CANCELLED:
             return self.cancel_order(order_id)
         if status == ORDER_RETURNED:
@@ -1024,7 +1181,18 @@ class ShopService:
         self._sync_order_sheet(row)
         return self._order_with_items(row, include_gift_codes=True)
 
-    def bulk_update_order_status(self, order_ids: list[int], order_status: str) -> dict:
+    def _assert_nv_transition(self, order_id: int, status: str) -> None:
+        query = self.db.query(ShopOrder).filter(ShopOrder.id == order_id)
+        if not _is_sqlite(self.db):
+            query = query.with_for_update()
+        row = query.first()
+        if not row:
+            raise NotFoundError("ShopOrder", order_id)
+        allowed = NV_NEXT_STATUS.get(row.order_status or "", frozenset())
+        if status not in allowed:
+            raise BadRequestError("Không đổi được trạng thái này")
+
+    def bulk_update_order_status(self, order_ids: list[int], order_status: str, *, strict: bool = False) -> dict:
         status = (order_status or "").strip().lower()
         if status not in FULFILLMENT_FLOW and status not in CLOSED_ORDERS:
             raise BadRequestError("Trạng thái đơn không hợp lệ")
@@ -1048,7 +1216,7 @@ class ShopService:
                 skipped.append(oid)
                 continue
             try:
-                self.update_order_status(oid, status)
+                self.update_order_status(oid, status, strict=strict)
                 updated.append(oid)
             except AppException as exc:
                 errors.append({"id": oid, "message": exc.message})

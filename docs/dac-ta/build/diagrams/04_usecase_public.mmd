@@ -1,0 +1,40 @@
+flowchart LR
+  guest(["Khách"])
+  sepay(["SePay"])
+
+  subgraph sys [Phần công khai TAPTOT]
+    uc01(["UC-01 Nhận lịch Nhập môn"])
+    uc02(["UC-02 Nhập mã kích hoạt"])
+    uc03(["UC-03 Sinh lịch 100 ngày"])
+    uc04(["UC-04 Tự tạo lịch"])
+    uc05(["UC-05 Xem lịch chia sẻ"])
+    uc06(["UC-06 Xuất PDF"])
+    uc15(["UC-15..19 Tra cứu bài tập, thực phẩm,<br/>cách nấu, kiến thức, tính calo"])
+    uc20(["UC-20 Xem sản phẩm, thêm giỏ"])
+    uc21(["UC-21 Đặt hàng"])
+    uc22(["UC-22 Tra cứu đơn"])
+    uc23(["UC-23 Thanh toán chuyển khoản"])
+    uc24(["UC-24 Xác nhận thanh toán"])
+    uc28(["UC-28/29 Sự kiện chống đẩy, plank"])
+    uc46(["UC-46 Góp ý"])
+    uc47(["UC-47 Đăng ký tư vấn HLV"])
+  end
+
+  guest --- uc01
+  guest --- uc02
+  guest --- uc03
+  guest --- uc04
+  guest --- uc05
+  guest --- uc15
+  guest --- uc20
+  guest --- uc21
+  guest --- uc22
+  guest --- uc28
+  guest --- uc46
+  guest --- uc47
+  uc03 -.->|"include"| uc02
+  uc06 -.->|"extend"| uc05
+  uc23 -.->|"extend"| uc21
+  uc28 -.->|"vé giảm giá"| uc21
+  sepay --- uc24
+  uc24 -.->|"cập nhật"| uc23

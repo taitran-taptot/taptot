@@ -14,20 +14,21 @@ function yieldLabel(post: CookingPost): string | null {
   const servings = post.servings || 0;
   const total = post.yield_grams != null ? Math.round(post.yield_grams) : null;
   const batchKcal = post.batch_calories;
+  const mass = post.yield_is_ingredient_sum ? "nguyên liệu được ăn" : "thành phẩm";
   if (servings && total != null && batchKcal != null) {
-    return `Khẩu phần ${servings} người gồm ${total} g thành phẩm với ${viNum(batchKcal)} calo.`;
+    return `Khẩu phần ${servings} người gồm ${total} g ${mass} với ${viNum(batchKcal)} calo.`;
   }
   if (servings && total != null) {
-    return `Khẩu phần ${servings} người gồm ${total} g thành phẩm.`;
+    return `Khẩu phần ${servings} người gồm ${total} g ${mass}.`;
   }
   if (servings && batchKcal != null) {
     return `Khẩu phần ${servings} người với ${viNum(batchKcal)} calo.`;
   }
   if (total != null && batchKcal != null) {
-    return `${total} g thành phẩm với ${viNum(batchKcal)} calo.`;
+    return `${total} g ${mass} với ${viNum(batchKcal)} calo.`;
   }
   if (servings) return `Khẩu phần ${servings} người.`;
-  if (total != null) return `${total} g thành phẩm.`;
+  if (total != null) return `${total} g ${mass}.`;
   if (batchKcal != null) return `${viNum(batchKcal)} calo.`;
   return null;
 }

@@ -1,5 +1,3 @@
-import logging
-
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
@@ -10,29 +8,22 @@ from app.core.auth_cookies import (
     set_admin_cookie,
     set_auth_cookies,
 )
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_current_user
-from app.core.exceptions import ForbiddenError, UnauthorizedError
+from app.core.exceptions import UnauthorizedError
 from app.core.security import verify_password
 from app.models.entities import User
 from app.schemas.auth import (
     ChangePasswordRequest,
     ConfirmPasswordRequest,
-    ForgotPasswordRequest,
-    ForgotPasswordResponse,
     LoginRequest,
     MessageResponse,
-    RegisterRequest,
-    ResetPasswordRequest,
     UserResponse,
     VerifyEmailRequest,
 )
 from app.services.auth_service import AuthService
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Auth"])
-settings = get_settings()
 
 
 def _user_response(user: User) -> UserResponse:
@@ -47,16 +38,6 @@ def _user_response(user: User) -> UserResponse:
 
 def _attach_session(response: Response, access: str, refresh: str) -> None:
     set_auth_cookies(response, access, refresh)
-
-
-@router.post("/register", response_model=UserResponse, status_code=201)
-def register(
-    payload: RegisterRequest,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> UserResponse:
-    del payload, response, db
-    raise ForbiddenError("Đăng ký công khai đã đóng. Liên hệ quản trị để tạo tài khoản HLV.")
 
 
 @router.post("/login", response_model=UserResponse)
@@ -141,26 +122,6 @@ def change_password(
     AuthService(db).change_password(user.id, payload.current_password, payload.new_password)
     clear_auth_cookies(response)
     return MessageResponse(message="Password changed. Please log in again.")
-
-
-@router.post("/forgot-password", response_model=ForgotPasswordResponse)
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)) -> ForgotPasswordResponse:
-    service = AuthService(db)
-    token = service.forgot_password(payload.email)
-    reset_url = None
-    if token and settings.debug and settings.email_provider.lower() == "console":
-        reset_url = service.build_reset_url(token)
-        logger.info("[dev] password reset url: %s", reset_url)
-    return ForgotPasswordResponse(
-        message="If the email exists, a password reset link has been sent.",
-        reset_url=reset_url,
-    )
-
-
-@router.post("/reset-password", response_model=MessageResponse)
-def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)) -> MessageResponse:
-    AuthService(db).reset_password(payload.token, payload.new_password)
-    return MessageResponse(message="Password reset successfully. Please log in.")
 
 
 @router.post("/verify-email", response_model=UserResponse)

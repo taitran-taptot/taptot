@@ -1,4 +1,4 @@
-"""Classic Atwater 4-4-9 alignment (no fiber)."""
+"""Published kcal is kept. 4-4-9 is not written back onto foods."""
 
 from __future__ import annotations
 
@@ -33,9 +33,9 @@ def test_vn_fct_raw_row_is_aligned_when_kcal_drifts() -> None:
     }
     classic = classic_atwater_kcal(5.5, 7.17, 0.13)
     assert relative_error(80, classic) > ATWATER_TOLERANCE
-    assert apply_energy_alignment_dict(row) is True
+    assert apply_energy_alignment_dict(row) is False
+    assert row["kcal_100g"] == 80
     assert row["carbs_100g"] == 7.17
-    assert relative_error(row["kcal_100g"], classic) <= ATWATER_TOLERANCE
 
 
 def test_produce_does_not_rewrite_carbs() -> None:
@@ -55,10 +55,9 @@ def test_produce_does_not_rewrite_carbs() -> None:
         "fat_g": 0.2,
         "tags": ["produce"],
     }
-    apply_energy_alignment_dict(row)
+    assert apply_energy_alignment_dict(row) is False
     assert row["carbs_100g"] == 3.14
-    expected = classic_atwater_kcal(2.6, 3.14, 0.2)
-    assert relative_error(row["kcal_100g"], expected) <= ATWATER_TOLERANCE
+    assert row["kcal_100g"] == 19
 
 
 def test_dish_is_not_rewritten() -> None:
@@ -94,6 +93,6 @@ def test_non_produce_only_fixes_kcal() -> None:
     }
     classic = classic_atwater_kcal(23.1, 0, 1.2)
     assert relative_error(200, classic) > ATWATER_TOLERANCE
-    assert apply_energy_alignment_dict(row) is True
+    assert apply_energy_alignment_dict(row) is False
+    assert row["kcal_100g"] == 200
     assert row["carbs_100g"] == 0
-    assert relative_error(row["kcal_100g"], classic) < 0.02

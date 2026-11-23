@@ -1,0 +1,34 @@
+sequenceDiagram
+  autonumber
+  actor K as Khách
+  participant W as Website (wizard /batdau)
+  participant A as API FastAPI
+  participant Q as Hàng đợi sinh lịch
+  participant R as Dịch vụ mã kích hoạt
+  participant G as Bộ máy luật sinh lịch
+  participant D as PostgreSQL
+
+  K->>W: Quét QR / nhập mã TT-XXXX-XXXX
+  W->>A: GET /shop/redeem-codes/lookup?code=
+  A->>D: Tra cứu product_redeem_codes
+  A-->>W: unused / redeemed / void
+  K->>W: Khai báo thể trạng, dụng cụ, bài kiểm tra, thời gian, món ăn
+  K->>W: Đồng ý điều khoản, bấm «Nhận lịch»
+  W->>A: POST /ai/generate-workout-schedule (redeem_code, X-Device-Id)
+  A->>Q: Xin slot (tối đa 5 đồng thời, chờ 60s)
+  alt Hết thời gian chờ
+    A-->>W: 429 gen_queue_timeout
+  end
+  A->>R: reserve(mã) – cập nhật có điều kiện, hạn 30 phút
+  alt Mã không hợp lệ hoặc đã dùng
+    A-->>W: 403 Cần mã TAPTOT hợp lệ
+  end
+  A->>G: Kiểm tra đầu vào, năng lực, split, 3 giai đoạn, khối lượng
+  G->>G: Mục tiêu dinh dưỡng (BMR, TDEE, macro) và thực đơn
+  G->>D: Ghi lịch, ngày, bài tập, bữa ăn, ai_generations (chưa commit)
+  A->>R: complete(mã) – redeemed, plan_id, share_token = mã
+  A->>D: COMMIT
+  A-->>W: share_token
+  W->>W: Lưu token vào localStorage
+  W-->>K: Mở /lich/TT-XXXX-XXXX?moi=1
+  Note over A,R: Nếu sinh lịch lỗi: release(mã) và rollback

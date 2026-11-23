@@ -11,10 +11,12 @@ from typing import Any
 MACRO_KEYS = ("kcal", "protein_g", "carbs_g", "fat_g")
 
 NUTRITION_NOTE = (
-    "Số liệu tính từ khối lượng nguyên liệu sống. "
+    "Số liệu tính từ khối lượng nguyên liệu sống được ăn. "
     "Nước thêm vào hoặc nước bốc hơi làm thành phẩm nặng hơn hoặc nhẹ hơn, "
     "nên kcal trên 100g sau khi nấu khác định lượng, "
-    "nhưng tổng calo và macro cả mẻ giữ nguyên."
+    "nhưng tổng calo và macro cả mẻ giữ nguyên. "
+    "Xương ninh nước dùng không được cộng vào calo vì phần xương không ăn. "
+    "Mỡ và tủy tan vào nước dùng chưa được ước lượng."
 )
 
 DEFAULT_SOURCE_TITLE = (
@@ -58,6 +60,19 @@ def food_per_100g(food: Any) -> dict[str, float] | None:
         "carbs_g": float(carbs or 0),
         "fat_g": float(fat or 0),
     }
+
+
+def nutrition_grams(item: dict[str, Any]) -> float | None:
+    """Grams that count toward calories. eaten_grams overrides the pot weight."""
+    if not isinstance(item, dict):
+        return None
+    raw = item["eaten_grams"] if "eaten_grams" in item and item.get("eaten_grams") is not None else item.get("grams")
+    if raw is None:
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def scale_line(per100: dict[str, float], grams: float) -> dict[str, float]:
@@ -132,21 +147,4 @@ def cooked_profile(
         "per_100g": per100_display,
         "portions": portions,
         "nutrition_note": NUTRITION_NOTE,
-    }
-
-
-def index_per_100g(macro: dict[str, float]) -> dict[str, float]:
-    """Adapt seed rows that store kcal_100g / protein_100g keys."""
-    if "kcal" in macro and "kcal_100g" not in macro:
-        return {
-            "kcal": float(macro.get("kcal") or 0),
-            "protein_g": float(macro.get("protein_g") or 0),
-            "carbs_g": float(macro.get("carbs_g") or 0),
-            "fat_g": float(macro.get("fat_g") or 0),
-        }
-    return {
-        "kcal": float(macro.get("kcal_100g") or 0),
-        "protein_g": float(macro.get("protein_100g") or 0),
-        "carbs_g": float(macro.get("carbs_100g") or 0),
-        "fat_g": float(macro.get("fat_100g") or 0),
     }

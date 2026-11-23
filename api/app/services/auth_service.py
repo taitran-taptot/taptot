@@ -1,11 +1,14 @@
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, UnauthorizedError
+from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.pagination import PaginatedResponse, PaginationParams
 from app.core.security import (
     Role,
     create_access_token,
@@ -22,12 +25,24 @@ from app.models.entities import (
     CollaboratorPromo,
     AuthSession,
     EmailVerificationToken,
-    PasswordResetToken,
     User,
     UserProfile,
 )
 
 settings = get_settings()
+_VN = timezone(timedelta(hours=7))
+_EMPLOYEE_SORTS = {
+    "created_desc": (User.created_at.desc(), User.email.asc()),
+    "created_asc": (User.created_at.asc(), User.email.asc()),
+    "name_asc": (User.display_name.asc(), User.email.asc()),
+    "name_desc": (User.display_name.desc(), User.email.asc()),
+    "email_asc": (User.email.asc(),),
+    "email_desc": (User.email.desc(),),
+}
+
+
+def _vn_day_start(value: date) -> datetime:
+    return datetime(value.year, value.month, value.day, tzinfo=_VN)
 
 
 class AuthService:
@@ -109,9 +124,141 @@ class AuthService:
         self.db.refresh(promo)
         return user, promo
 
+    def create_employee(self, email: str, password: str, display_name: str) -> User:
+        if self.db.query(User).filter(User.email == email).first():
+            raise ConflictError("Email đã được dùng")
+
+        user_id = str(uuid.uuid4())
+        now = datetime.now(UTC)
+        user = User(
+            id=user_id,
+            email=email,
+            password_hash=hash_password(password),
+            display_name=display_name,
+            role=Role.NV.value,
+            is_active=True,
+            created_at=now,
+            email_verified_at=now,
+        )
+        profile = UserProfile(user_id=user_id, experience_level="beginner", updated_at=now)
+        self.db.add(user)
+        self.db.add(profile)
+        self.db.commit()
+        self.db.refresh(user)
+        return user
+
+    def list_employees(
+        self,
+        pagination: PaginationParams,
+        *,
+        q: str | None = None,
+        created_from: date | None = None,
+        created_to: date | None = None,
+        status: str | None = None,
+        sort: str = "created_desc",
+    ) -> dict:
+        ordering = _EMPLOYEE_SORTS.get(sort)
+        if ordering is None:
+            raise BadRequestError("Cách sắp xếp không hợp lệ")
+        query = self.db.query(User).filter(User.role == Role.NV.value)
+        term = (q or "").strip()
+        if term:
+            like = f"%{term}%"
+            query = query.filter(or_(User.display_name.ilike(like), User.email.ilike(like)))
+        if created_from:
+            query = query.filter(User.created_at >= _vn_day_start(created_from))
+        if created_to:
+            query = query.filter(User.created_at < _vn_day_start(created_to) + timedelta(days=1))
+        flag = (status or "").strip().lower()
+        if flag == "active":
+            query = query.filter(User.is_active.is_(True))
+        elif flag == "inactive":
+            query = query.filter(User.is_active.is_(False))
+        elif flag:
+            raise BadRequestError("Trạng thái lọc không hợp lệ")
+        total = query.count()
+        rows = query.order_by(*ordering).offset(pagination.offset).limit(pagination.page_size).all()
+        page = PaginatedResponse.create(
+            [self._employee_dict(row) for row in rows],
+            total,
+            pagination.page,
+            pagination.page_size,
+        )
+        return page.model_dump()
+
+    def update_employee(
+        self,
+        user_id: str,
+        *,
+        display_name: str | None = None,
+        email: str | None = None,
+        password: str | None = None,
+        is_active: bool | None = None,
+    ) -> dict:
+        user = self._require_employee(user_id)
+        if display_name is None and email is None and password is None and is_active is None:
+            raise BadRequestError("Cần ít nhất một trường để cập nhật")
+        if display_name is not None:
+            name = display_name.strip()
+            if not name:
+                raise BadRequestError("Tên hiển thị không được để trống")
+            user.display_name = name
+        if email is not None and email != user.email:
+            taken = self.db.query(User.id).filter(User.email == email, User.id != user.id).first()
+            if taken:
+                raise ConflictError("Email đã được dùng")
+            user.email = email
+        revoke = False
+        if password is not None:
+            user.password_hash = hash_password(password)
+            revoke = True
+        if is_active is not None:
+            user.is_active = bool(is_active)
+            if not user.is_active:
+                revoke = True
+        if revoke:
+            self.logout_all(user.id)
+        else:
+            self.db.commit()
+        self.db.refresh(user)
+        return self._employee_dict(user)
+
+    def delete_employee(self, user_id: str) -> None:
+        user = self._require_employee(user_id)
+        self.db.query(AuthSession).filter(AuthSession.user_id == user.id).delete()
+        self.db.query(EmailVerificationToken).filter(EmailVerificationToken.user_id == user.id).delete()
+        self.db.query(UserProfile).filter(UserProfile.user_id == user.id).delete()
+        self.db.delete(user)
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise ConflictError("Không xóa được tài khoản vì còn dữ liệu liên kết") from exc
+
+    def _require_employee(self, user_id: str) -> User:
+        user = self.db.get(User, user_id)
+        if user is None or user.role != Role.NV.value:
+            raise NotFoundError("User", user_id)
+        return user
+
+    def _employee_dict(self, user: User) -> dict:
+        created = user.created_at
+        if created is not None and created.tzinfo is None:
+            created = created.replace(tzinfo=UTC)
+        return {
+            "id": str(user.id),
+            "email": user.email,
+            "display_name": user.display_name,
+            "role": user.role,
+            "is_active": bool(user.is_active),
+            "created_at": created.isoformat() if created else None,
+        }
+
     def _assert_staff_login(self, user: User) -> None:
         if not is_account_role(user.role):
-            raise ForbiddenError("Chỉ HLV, cộng tác viên và Admin được đăng nhập.")
+            raise ForbiddenError("Chỉ HLV, cộng tác viên, nhân viên và Admin được đăng nhập.")
+        if user.role == Role.NV.value and user.is_active is False:
+            raise ForbiddenError("Tài khoản đã ngừng hoạt động.")
 
     def refresh(self, refresh_token: str) -> tuple[str, str]:
         try:
@@ -175,25 +322,6 @@ class AuthService:
         self.logout_all(user_id)
         self.db.commit()
 
-    def forgot_password(self, email: str) -> str | None:
-        user = self.db.query(User).filter(User.email == email).first()
-        if not user or not is_account_role(user.role):
-            return None
-        token = self._create_password_reset_token(user)
-        EmailService().send_password_reset(email, self.build_reset_url(token))
-        return token
-
-    def reset_password(self, token: str, new_password: str) -> None:
-        record = self._get_valid_token(PasswordResetToken, token)
-        user = self.db.get(User, record.user_id)
-        if not user or not is_account_role(user.role):
-            raise BadRequestError("Invalid reset token")
-
-        user.password_hash = hash_password(new_password)
-        record.used_at = datetime.now(UTC)
-        self.logout_all(user.id)
-        self.db.commit()
-
     def verify_email(self, token: str) -> User:
         record = self._get_valid_token(EmailVerificationToken, token)
         user = self.db.get(User, record.user_id)
@@ -230,20 +358,6 @@ class AuthService:
         self.db.commit()
         return access, refresh
 
-    def _create_password_reset_token(self, user: User) -> str:
-        raw = generate_opaque_token()
-        self._invalidate_tokens(PasswordResetToken, user.id)
-        self.db.add(
-            PasswordResetToken(
-                user_id=user.id,
-                token_hash=hash_token(raw),
-                expires_at=datetime.now(UTC) + timedelta(hours=settings.password_reset_expire_hours),
-                created_at=datetime.now(UTC),
-            )
-        )
-        self.db.commit()
-        return raw
-
     def _create_email_verification_token(self, user: User) -> str:
         raw = generate_opaque_token()
         self._invalidate_tokens(EmailVerificationToken, user.id)
@@ -278,9 +392,6 @@ class AuthService:
         if not record:
             raise BadRequestError("Invalid or expired token")
         return record
-
-    def build_reset_url(self, token: str) -> str:
-        return f"{settings.frontend_url.rstrip('/')}/dat-lai-mat-khau?token={token}"
 
     def build_verify_url(self, token: str) -> str:
         return f"{settings.frontend_url.rstrip('/')}/xac-thuc-email?token={token}"

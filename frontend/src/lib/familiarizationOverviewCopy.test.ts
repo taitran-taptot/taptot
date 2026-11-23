@@ -1,29 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
-  FAMILIARIZATION_HERO_RECAP_VI,
+  FAMILIARIZATION_MISSION_TITLE_VI,
   FAMILIARIZATION_MISSION_VI,
-  familiarizationNutritionVi,
+  familiarizationMissionVi,
   familiarizationOutcomeVi,
   familiarizationWeightGoalCopyVi,
 } from "./familiarizationOverviewCopy";
 
 describe("familiarizationOverviewCopy", () => {
-  it("uses the new mission and gender-specific outcomes", () => {
-    expect(FAMILIARIZATION_MISSION_VI).toContain("nhập môn");
-    expect(FAMILIARIZATION_MISSION_VI).toContain("toàn thân");
-    expect(FAMILIARIZATION_MISSION_VI).toContain("\n");
-    expect(FAMILIARIZATION_MISSION_VI).toContain("chèo cặp sách");
-    expect(FAMILIARIZATION_MISSION_VI).toContain("tuần 4");
-    expect(FAMILIARIZATION_MISSION_VI).not.toContain("gia cố khớp");
+  it("uses the beginner checklist mission and gender-specific outcomes", () => {
+    expect(FAMILIARIZATION_MISSION_TITLE_VI).toBe("Bạn cần làm gì");
+    const lines = FAMILIARIZATION_MISSION_VI.split("\n");
+    expect(lines).toHaveLength(6);
+    expect(lines[1]).toBe("2. Chú ý hít thở đều, không nín thở hoặc thở dốc.");
+    expect(lines[3]).toMatch(/^4\. Nạp đủ đạm/);
+    expect(lines[5]).toBe("6. Ngày nghỉ đi bộ nhẹ 15–20 phút.");
+    expect(familiarizationMissionVi(null)).toBe(FAMILIARIZATION_MISSION_VI);
     expect(familiarizationOutcomeVi("female")).toContain("Chống đẩy quỳ 4–10");
     expect(familiarizationOutcomeVi("male")).toContain("Chống đẩy sàn 3–8");
     expect(familiarizationOutcomeVi("female").split("\n").length).toBeGreaterThanOrEqual(6);
     expect(familiarizationOutcomeVi("female")).toContain("TAPTOT");
-  });
-
-  it("exposes the fixed hero recap for office beginners", () => {
-    expect(FAMILIARIZATION_HERO_RECAP_VI).toContain("văn phòng");
-    expect(FAMILIARIZATION_HERO_RECAP_VI).toContain("chưa có kinh nghiệm tập luyện");
   });
 
   it("rebuilds nutrition from weight goal fields", () => {
@@ -45,7 +41,7 @@ describe("familiarizationOverviewCopy", () => {
     expect(copy).toContain("1.200 calo/ngày");
     expect(copy).not.toContain("đạm");
     expect(copy).toContain("61 kg");
-    const nutrition = familiarizationNutritionVi({
+    const mission = familiarizationMissionVi({
       bmi: 26.7,
       band: "obese_1",
       band_vi: "Béo phì độ I",
@@ -58,7 +54,7 @@ describe("familiarizationOverviewCopy", () => {
       protein_g: 110,
       copy_vi: "old",
     });
-    expect(nutrition).toContain("Nạp đủ đạm");
-    expect(nutrition).toContain("\nNgày nghỉ đi bộ nhẹ");
+    expect(mission.startsWith(FAMILIARIZATION_MISSION_VI)).toBe(true);
+    expect(mission).toContain("\n\nDo BMI của bạn");
   });
 });

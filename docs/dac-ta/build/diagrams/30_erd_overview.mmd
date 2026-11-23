@@ -1,0 +1,64 @@
+erDiagram
+  users ||--o{ ai_generations : "user_id"
+  users ||--o{ auth_sessions : "user_id"
+  users ||--o| collaborator_promos : "user_id"
+  users |o--o{ cooking_posts : "author_user_id"
+  users ||--o{ email_verification_tokens : "user_id"
+  equipment ||--o{ exercise_equipment : "equipment_id"
+  exercises ||--o{ exercise_equipment : "exercise_id"
+  users |o--o{ exercises : "created_by"
+  muscle_groups ||--o{ exercises : "muscle_group_id"
+  users |o--o{ exercises : "owner_user_id"
+  users ||--o{ exports : "user_id"
+  users |o--o{ feedback_suggestions : "user_id"
+  foods ||--o{ food_aliases : "food_id"
+  foods ||--o{ food_portions : "food_id"
+  food_categories |o--o{ foods : "category_id"
+  users |o--o{ foods : "created_by"
+  users |o--o{ foods : "owner_user_id"
+  foods ||--o{ meal_plan_items : "food_id"
+  meal_plans ||--o{ meal_plan_items : "meal_plan_id"
+  users ||--o{ meal_plans : "user_id"
+  muscle_groups |o--o{ muscle_groups : "parent_id"
+  users ||--o{ oauth_accounts : "user_id"
+  users ||--o{ password_reset_tokens : "user_id"
+  users |o--o{ product_redeem_batches : "created_by"
+  shop_products |o--o{ product_redeem_batches : "product_id"
+  product_redeem_batches ||--o{ product_redeem_codes : "batch_id"
+  user_daily_plans |o--o{ product_redeem_codes : "plan_id"
+  users |o--o{ product_redeem_codes : "redeemed_user_id"
+  shop_products ||--o{ shop_cart_items : "product_id"
+  users ||--o{ shop_cart_items : "user_id"
+  shop_orders |o--o{ shop_checkout_requests : "order_id"
+  shop_orders ||--o{ shop_order_items : "order_id"
+  shop_products |o--o{ shop_order_items : "product_id"
+  users |o--o{ shop_orders : "user_id"
+  user_daily_plans ||--o{ user_daily_plan_days : "plan_id"
+  exercises |o--o{ user_daily_plan_exercises : "exercise_id"
+  user_daily_plan_days ||--o{ user_daily_plan_exercises : "plan_day_id"
+  foods ||--o{ user_daily_plan_meals : "food_id"
+  user_daily_plan_days ||--o{ user_daily_plan_meals : "plan_day_id"
+  users |o--o{ user_daily_plans : "user_id"
+  users ||--o| user_profiles : "user_id"
+  users |o..o{ shop_orders : "promo_owner_user_id (logic)"
+  shop_orders |o..o{ product_redeem_codes : "order_id (logic)"
+  shop_order_items |o..o{ product_redeem_codes : "order_item_id (logic)"
+  shop_products |o..o{ shop_month_product_costs : "product_id (logic)"
+  ai_generations |o..o{ user_daily_plans : "ai_generation_id (logic)"
+  foods |o..o{ cooking_posts : "dish_slug (logic)"
+  exercise_prescription_defaults {
+  }
+  knowledge_articles {
+  }
+  pushup_challenge_sessions {
+  }
+  session_block_templates {
+  }
+  shop_month_costs {
+  }
+  site_legal_documents {
+  }
+  site_page_media {
+  }
+  trainer_contact_requests {
+  }

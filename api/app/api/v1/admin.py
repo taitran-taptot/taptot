@@ -2,15 +2,28 @@ from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import require_admin, require_admin_write, require_staff, require_staff_write
+from app.core.deps import (
+    require_admin,
+    require_admin_write,
+    require_ops,
+    require_ops_write,
+    require_staff,
+    require_staff_write,
+)
+from app.core.security import Role
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.core.pagination import PaginatedResponse, PaginationParams
 from app.models.entities import Equipment, Exercise, ExerciseEquipment, MuscleGroup
-from app.schemas.auth import CreateStaffRequest, UserResponse
+from app.schemas.auth import (
+    CreateEmployeeRequest,
+    CreateStaffRequest,
+    UserResponse,
+    _password_has_letter_and_digit,
+)
 from app.services.admin_exercise_service import AdminExerciseService, exercise_to_dict
 from app.services.admin_food_service import AdminFoodService
 from app.services.admin_stats_service import AdminStatsService
@@ -29,7 +42,7 @@ class TrainerContactPatch(BaseModel):
 def admin_list_trainer_contacts(
     pagination: Annotated[PaginationParams, Depends()],
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin),
+    _user=Depends(require_ops),
     q: str | None = Query(default=None),
     status: str | None = Query(default=None),
     created_from: date | None = Query(default=None),
@@ -49,51 +62,114 @@ def admin_update_trainer_contact(
     lead_id: int,
     payload: TrainerContactPatch,
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin_write),
+    _user=Depends(require_ops_write),
 ):
     return TrainerContactService(db).update_lead(lead_id, payload.model_dump(exclude_unset=True))
-
-
-class ProductMonthCostIn(BaseModel):
-    product_id: int
-    cost_vnd: int = Field(ge=0)
-
-
-class ShopMonthCostsIn(BaseModel):
-    year: int = Field(ge=2000, le=2100)
-    month: int = Field(ge=1, le=12)
-    operating_vnd: int = Field(ge=0)
-    marketing_vnd: int = Field(ge=0)
-    product_costs: list[ProductMonthCostIn] = Field(default_factory=list)
 
 
 @router.get("/stats")
 def admin_stats(
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin),
+    user=Depends(require_ops),
     year: int | None = Query(default=None, ge=2000, le=2100),
     month: int | None = Query(default=None, ge=1, le=12),
 ):
-    return AdminStatsService(db).year_stats(year, month=month)
-
-
-@router.put("/stats/month-costs")
-def admin_set_shop_month_costs(
-    payload: ShopMonthCostsIn,
-    db: Session = Depends(get_db),
-    _admin=Depends(require_admin_write),
-):
-    return AdminStatsService(db).set_month_costs(
-        payload.year,
-        payload.month,
-        payload.operating_vnd,
-        payload.marketing_vnd,
-        [row.model_dump() for row in payload.product_costs],
-    )
+    service = AdminStatsService(db)
+    if user.role == Role.NV:
+        return service.ops_stats()
+    return service.year_stats(year, month=month)
 
 
 class EquipmentIdsIn(BaseModel):
     equipment_ids: list[int] = Field(default_factory=list)
+
+
+class UpdateEmployeeIn(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    is_active: bool | None = None
+
+    @field_validator("password")
+    @classmethod
+    def password_complexity(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        return _password_has_letter_and_digit(value)
+
+    @model_validator(mode="after")
+    def require_a_change(self) -> "UpdateEmployeeIn":
+        if (
+            self.display_name is None
+            and self.email is None
+            and self.password is None
+            and self.is_active is None
+        ):
+            raise ValueError("Cần ít nhất một trường để cập nhật")
+        return self
+
+
+@router.get("/employees")
+def admin_list_employees(
+    pagination: Annotated[PaginationParams, Depends()],
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin),
+    q: str | None = Query(default=None),
+    created_from: date | None = Query(default=None),
+    created_to: date | None = Query(default=None),
+    status: str | None = Query(default=None),
+    sort: str = Query(default="created_desc"),
+):
+    return AuthService(db).list_employees(
+        pagination,
+        q=q,
+        created_from=created_from,
+        created_to=created_to,
+        status=status,
+        sort=sort,
+    )
+
+
+@router.patch("/employees/{user_id}")
+def admin_update_employee(
+    user_id: str,
+    payload: UpdateEmployeeIn,
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_write),
+):
+    return AuthService(db).update_employee(
+        user_id,
+        display_name=payload.display_name,
+        email=str(payload.email) if payload.email is not None else None,
+        password=payload.password,
+        is_active=payload.is_active,
+    )
+
+
+@router.delete("/employees/{user_id}", status_code=204)
+def admin_delete_employee(
+    user_id: str,
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_write),
+):
+    AuthService(db).delete_employee(user_id)
+    return None
+
+
+@router.post("/employees", response_model=UserResponse, status_code=201)
+def admin_create_employee(
+    payload: CreateEmployeeRequest,
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_write),
+) -> UserResponse:
+    user = AuthService(db).create_employee(payload.email, payload.password, payload.display_name)
+    return UserResponse(
+        id=str(user.id),
+        email=user.email,
+        display_name=user.display_name,
+        role=user.role,
+        email_verified=user.email_verified_at is not None,
+    )
 
 
 @router.post("/staff", response_model=UserResponse, status_code=201)
@@ -258,7 +334,6 @@ def admin_update_exercise(
 
 class AdminFoodIn(BaseModel):
     name_vi: str = Field(min_length=1, max_length=200)
-    name_en: str | None = None
     category_id: int | None = None
     serving_size: str = "100g"
     serving_grams: float = Field(default=100, gt=0)
@@ -266,8 +341,6 @@ class AdminFoodIn(BaseModel):
     protein_100g: float = Field(ge=0)
     carbs_100g: float = Field(ge=0)
     fat_100g: float = Field(ge=0)
-    sugar_100g: float | None = Field(default=None, ge=0)
-    sodium_100mg: float | None = Field(default=None, ge=0)
     image_url: str | None = None
     is_common: bool = False
     prep_state: str | None = None
@@ -277,7 +350,6 @@ class AdminFoodIn(BaseModel):
 
 class AdminFoodPatch(BaseModel):
     name_vi: str | None = Field(default=None, min_length=1, max_length=200)
-    name_en: str | None = None
     category_id: int | None = None
     serving_size: str | None = None
     serving_grams: float | None = Field(default=None, gt=0)
@@ -285,8 +357,6 @@ class AdminFoodPatch(BaseModel):
     protein_100g: float | None = Field(default=None, ge=0)
     carbs_100g: float | None = Field(default=None, ge=0)
     fat_100g: float | None = Field(default=None, ge=0)
-    sugar_100g: float | None = Field(default=None, ge=0)
-    sodium_100mg: float | None = Field(default=None, ge=0)
     image_url: str | None = None
     is_common: bool | None = None
     prep_state: str | None = None

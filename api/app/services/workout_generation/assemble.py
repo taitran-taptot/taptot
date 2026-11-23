@@ -37,6 +37,7 @@ from app.services.workout_generation.effort_mode import exercise_effort_mode
 from app.services.workout_generation.rule_picker import DOSE_PICKS_KEY, PICK_FAIL_VI
 from app.services.workout_generation.muscle_quotas import reorder_main_section_exercises
 from app.services.workout_generation.repair import repair_block_picks
+from app.services.workout_generation.cardio_finishers import is_mountain_climber_name
 from app.services.workout_generation.session_duration import fill_session_to_target
 from app.services.workout_generation.shortlist import (
     ShortlistItem,
@@ -535,6 +536,7 @@ def inject_legs_plank_finisher(
         if (ex.section or "").strip().lower() == "cardio"
         and "phút" not in str(ex.reps or "").lower()
         and "phut" not in str(ex.reps or "").lower()
+        and not _is_mountain_climber_ex(ex, meta_by_id)
     ]
     cardio_sets = sum(max(1, int(ex.sets or 1)) for ex in interval)
     keep, plank_sets = cardio_plank_set_split(cardio_sets)
@@ -570,9 +572,11 @@ def inject_legs_plank_finisher(
         existing.notes_vi = hold_note_vi(reps)
         if int(getattr(existing, "rest_seconds", 0) or 0) < REST_ISOLATION_FLOOR_SEC:
             existing.rest_seconds = REST_ISOLATION_FLOOR_SEC
+        _keep_mountain_climber_sets(day, meta_by_id)
         return day
     pick = _lookup_elbow_plank(shortlists=shortlists, used_ids=used_ids, db=db)
     if pick is None:
+        _keep_mountain_climber_sets(day, meta_by_id)
         return day
     insert_at = next(
         (
@@ -594,7 +598,43 @@ def inject_legs_plank_finisher(
     day.exercises = [*day.exercises[:insert_at], row, *day.exercises[insert_at:]]
     used_ids.add(int(pick.id))
     meta_by_id[int(pick.id)] = pick
+    _keep_mountain_climber_sets(day, meta_by_id)
     return day
+
+
+def _exercise_name_pair(meta: Any | None) -> tuple[str | None, str | None]:
+    if isinstance(meta, dict):
+        return meta.get("name_vi"), meta.get("name_en")
+    if meta is None:
+        return None, None
+    return getattr(meta, "name_vi", None), getattr(meta, "name_en", None)
+
+
+def _is_mountain_climber_ex(ex: PlanExerciseIn, meta_by_id: dict[int, Any]) -> bool:
+    try:
+        eid = int(ex.exercise_id)
+    except (TypeError, ValueError):
+        return False
+    name_vi, name_en = _exercise_name_pair(meta_by_id.get(eid))
+    return is_mountain_climber_name(name_vi, name_en)
+
+
+def _keep_mountain_climber_sets(day: PlanDayIn, meta_by_id: dict[int, Any]) -> None:
+    """Leg days may turn other interval sets into plank. Climbers stay at least 2 timed sets."""
+    for ex in day.exercises:
+        if (ex.section or "").strip().lower() != "cardio":
+            continue
+        if not _is_mountain_climber_ex(ex, meta_by_id):
+            continue
+        try:
+            sets = int(ex.sets or 0)
+        except (TypeError, ValueError):
+            sets = 0
+        if sets < 2:
+            ex.sets = 2
+        reps = str(ex.reps or "").lower()
+        if "phút" in reps or "phut" in reps:
+            ex.reps = "20-30 giây"
 
 
 def _is_abs_main_ex(ex: PlanExerciseIn, meta: Any | None) -> bool:

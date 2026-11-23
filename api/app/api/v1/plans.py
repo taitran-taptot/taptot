@@ -5,8 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user_optional, require_staff
-from app.core.exceptions import BadRequestError, UnauthorizedError
+from app.core.deps import CurrentUser, require_staff
 from app.schemas.plans import (
     ClaimPlansOut,
     ClaimPlansRequest,
@@ -55,18 +54,6 @@ def create_my_plan(
     db: Session = Depends(get_db),
 ) -> dict:
     return PlanService(db).create_plan(user.id, payload)
-
-
-@router.post("/plans", response_model=PlanDetailOut, status_code=201)
-def create_plan_public(
-    payload: CreatePlanRequest,
-    user: CurrentUser | None = Depends(get_current_user_optional),
-    db: Session = Depends(get_db),
-) -> dict:
-    """Create a plan — authenticated users are linked; guests get an unassigned shareable plan."""
-    if getattr(payload, "challenge_100_days", False) and not user:
-        raise UnauthorizedError("Đăng nhập để tạo thử thách 100 ngày")
-    return PlanService(db).create_plan(user.id if user else None, payload)
 
 
 @router.get("/plans/share/{token}", response_model=PlanDetailOut)

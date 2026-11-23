@@ -12,7 +12,7 @@ if str(API_DIR) not in sys.path:
 from sqlalchemy import select
 
 from app.core.database import SessionLocal
-from app.models.entities import Food, FoodAlias
+from app.models.entities import Food
 
 # slug → (old_name_for_alias, new_name_vi)
 RENAMES: dict[str, tuple[str, str]] = {
@@ -36,16 +36,6 @@ def run() -> None:
                 continue
             prev = row.name_vi
             row.name_vi = new_name
-            alias_text = old_name if prev == old_name or prev == new_name else prev
-            if alias_text and alias_text != new_name:
-                exists = db.scalar(
-                    select(FoodAlias).where(
-                        FoodAlias.food_id == row.id, FoodAlias.alias == alias_text
-                    )
-                )
-                if exists is None:
-                    db.add(FoodAlias(food_id=row.id, alias=alias_text))
-                    print(f"alias +{alias_text!r} → {slug}")
             print(f"rename {slug}: {prev!r} → {new_name!r}")
         db.commit()
     except Exception:

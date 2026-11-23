@@ -3,26 +3,23 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FOODS_HREF, cookPostHref, FOOD_AI_REFERENCE_NOTE } from "@/lib/foodRoutes";
+import { FOODS_HREF, cookPostHref, FOOD_LIBRARY_REFERENCE_NOTE, foodAisleHref } from "@/lib/foodRoutes";
 import BrandHero from "@/components/BrandHero";
 import { brandRichText } from "@/components/brandRichText";
 import { api } from "@/lib/api";
 import { cookingPostsApi } from "@/lib/cookingPostsApi";
 import {
-  collectSubgroups,
   foodDisplayName,
   foodKcalLine,
   foodPer100g,
   foodRoleLabel,
   foodServingNutrients,
-  foodSubgroup,
   isHiddenFoodCategorySlug,
   servingIs100g,
   type FoodNutrients,
 } from "@/lib/foodDisplay";
 import { mediaUrl, viNum } from "@/lib/labels";
 import type { CookingPost, Food, FoodCategory } from "@/lib/types";
-import FoodAisleChips from "./FoodAisleChips";
 import FoodAmountConverter from "./FoodAmountConverter";
 import FoodBrowseTabs from "./FoodBrowseTabs";
 import MacroBar from "./MacroBar";
@@ -48,6 +45,15 @@ function isAisleIngredient(food: Food): boolean {
 type AisleTheme = {
   tile: string;
   icon: string;
+};
+
+const AISLE_PLACEHOLDER: Record<string, string> = {
+  "rau-cu-qua": "Rau muống, súp lơ,…",
+  "thit-gia-cam-noi-tang": "Ức gà, ba chỉ,…",
+  "ca-thuy-hai-san": "Cá hồi, tôm,…",
+  "trung-whey": "Trứng gà, whey,…",
+  "ngu-coc-hat": "Cơm trắng, yến mạch,…",
+  "gia-vi-mam-dau": "Nước mắm, dầu ăn,…",
 };
 
 const AISLE: Record<string, AisleTheme> = {
@@ -213,15 +219,18 @@ function sortAisleFoods(items: Food[]): Food[] {
   });
 }
 
-async function loadAllFoods(signal?: AbortSignal): Promise<Food[]> {
+async function loadFoodPages(
+  signal: AbortSignal | undefined,
+  params: { category_slug?: string },
+): Promise<Food[]> {
   const pageSize = 100;
-  const first = await api.searchFoods({ page: 1, page_size: pageSize });
+  const first = await api.searchFoods({ page: 1, page_size: pageSize, ...params });
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
   const items = [...first.items];
   if (first.pages <= 1) return items;
   const rest = await Promise.all(
     Array.from({ length: first.pages - 1 }, (_, i) =>
-      api.searchFoods({ page: i + 2, page_size: pageSize }),
+      api.searchFoods({ page: i + 2, page_size: pageSize, ...params }),
     ),
   );
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -234,8 +243,7 @@ function matchesQuery(food: Food, query: string): boolean {
   if (!q) return true;
   const nameVi = (food.name_vi || "").toLowerCase();
   const display = foodDisplayName(food.name_vi).toLowerCase();
-  const nameEn = (food.name_en || "").toLowerCase();
-  return nameVi.includes(q) || display.includes(q) || nameEn.includes(q);
+  return nameVi.includes(q) || display.includes(q);
 }
 
 export default function FoodLibrary() {
@@ -257,18 +265,17 @@ function FoodLibraryInner() {
   const pathname = usePathname() || FOODS_HREF;
   const router = useRouter();
   const searchParams = useSearchParams();
+  const aisleSlug = (searchParams.get("quay") || "").trim();
   const [categories, setCategories] = useState<FoodCategory[]>([]);
   const [foods, setFoods] = useState<Food[]>([]);
   const [remoteHits, setRemoteHits] = useState<Food[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
-  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
-  const [selectedSubgroup, setSelectedSubgroup] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const page = Math.max(1, Number.parseInt(searchParams.get("trang") || "1", 10) || 1);
 
   useEffect(() => {
     const slug = (searchParams.get("slug") || "").trim();
@@ -277,7 +284,6 @@ function FoodLibraryInner() {
     if (!hit) return;
     setSelectedId(hit.id);
     setDetailOpen(true);
-    setSelectedCategoryId(null);
     setQ("");
   }, [searchParams, foods]);
 
@@ -285,7 +291,12 @@ function FoodLibraryInner() {
     const ac = new AbortController();
     setLoading(true);
     setError("");
-    Promise.all([api.foodCategories(), loadAllFoods(ac.signal)])
+    const foodsPromise = !aisleSlug
+      ? loadFoodPages(ac.signal, {})
+      : isHiddenFoodCategorySlug(aisleSlug)
+        ? Promise.resolve([])
+        : loadFoodPages(ac.signal, { category_slug: aisleSlug });
+    Promise.all([api.foodCategories(), foodsPromise])
       .then(([catRes, allFoods]) => {
         if (ac.signal.aborted) return;
         const sorted = [...catRes.items].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
@@ -300,7 +311,7 @@ function FoodLibraryInner() {
         if (!ac.signal.aborted) setLoading(false);
       });
     return () => ac.abort();
-  }, []);
+  }, [aisleSlug]);
 
   useEffect(() => {
     const query = q.trim();
@@ -310,7 +321,12 @@ function FoodLibraryInner() {
     }
     const ac = new AbortController();
     api
-      .searchFoods({ page: 1, page_size: 100, q: query })
+      .searchFoods({
+        page: 1,
+        page_size: 100,
+        q: query,
+        category_slug: aisleSlug || undefined,
+      })
       .then((data) => {
         if (ac.signal.aborted) return;
         setRemoteHits(data.items);
@@ -319,42 +335,64 @@ function FoodLibraryInner() {
         if (!ac.signal.aborted) setRemoteHits(null);
       });
     return () => ac.abort();
-  }, [q]);
+  }, [q, aisleSlug]);
 
+  function hrefWithPage(next: number) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next <= 1) params.delete("trang");
+    else params.set("trang", String(next));
+    const qs = params.toString();
+    return qs ? `${pathname}?${qs}` : pathname;
+  }
+
+  const listResetKey = useRef<string | null>(null);
   useEffect(() => {
-    if (q.trim()) {
-      setSelectedId(null);
-      setSelectedCategoryId(null);
-      setSelectedSubgroup("");
+    if (listResetKey.current == null) {
+      listResetKey.current = q;
+      return;
     }
-    setPage(1);
+    if (listResetKey.current === q) return;
+    listResetKey.current = q;
+    if (searchParams.get("trang")) router.replace(hrefWithPage(1));
+    // hrefWithPage reads the latest query string; q is the reset trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [selectedCategoryId, selectedSubgroup]);
 
   const aisleCategories = useMemo(
     () => categories.filter((c) => !isHiddenFoodCategorySlug(c.slug)),
     [categories],
   );
 
+  const hiddenCategoryIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const category of categories) {
+      if (isHiddenFoodCategorySlug(category.slug)) ids.add(category.id);
+    }
+    return ids;
+  }, [categories]);
+
   const ingredientFoods = useMemo(
-    () => foods.filter(isAisleIngredient),
-    [foods],
+    () =>
+      foods.filter(
+        (food) =>
+          isAisleIngredient(food) &&
+          (food.category_id == null || !hiddenCategoryIds.has(food.category_id)),
+      ),
+    [foods, hiddenCategoryIds],
   );
 
   const filteredFoods = useMemo(() => {
     const source = q.trim().length >= 2 && remoteHits ? remoteHits : ingredientFoods;
-    let list = source.filter(isAisleIngredient);
+    let list = source.filter(
+      (food) =>
+        isAisleIngredient(food) &&
+        (food.category_id == null || !hiddenCategoryIds.has(food.category_id)),
+    );
     if (!(q.trim().length >= 2 && remoteHits)) {
       list = list.filter((f) => matchesQuery(f, q));
     }
-    if (selectedSubgroup) {
-      list = list.filter((f) => foodSubgroup(f)?.slug === selectedSubgroup);
-    }
     return list;
-  }, [ingredientFoods, q, remoteHits, selectedSubgroup]);
+  }, [ingredientFoods, q, remoteHits, hiddenCategoryIds]);
 
   const foodsByCategory = useMemo(() => {
     const map = new Map<number, Food[]>();
@@ -368,37 +406,24 @@ function FoodLibraryInner() {
     return map;
   }, [aisleCategories, filteredFoods]);
 
-  const aisleCounts = useMemo(() => {
-    const counts: Record<number, number> = {};
-    for (const cat of aisleCategories) counts[cat.id] = foodsByCategory.get(cat.id)?.length || 0;
-    return counts;
-  }, [aisleCategories, foodsByCategory]);
-
-  const chipCategories = useMemo(
-    () => (q.trim() ? aisleCategories.filter((c) => (aisleCounts[c.id] || 0) > 0) : aisleCategories),
-    [q, aisleCategories, aisleCounts],
-  );
-
   const selected = useMemo(
     () => foods.find((f) => f.id === selectedId) ?? null,
     [foods, selectedId],
   );
 
   const activeCategory = useMemo(
-    () => aisleCategories.find((c) => c.id === selectedCategoryId) ?? null,
-    [aisleCategories, selectedCategoryId],
+    () => (aisleSlug ? aisleCategories.find((c) => c.slug === aisleSlug) ?? null : null),
+    [aisleCategories, aisleSlug],
   );
 
   const categoryFoods = useMemo(() => {
-    if (selectedCategoryId == null) return [];
-    return foodsByCategory.get(selectedCategoryId) || [];
-  }, [foodsByCategory, selectedCategoryId]);
-
-  const subgroupOptions = useMemo(() => collectSubgroups(categoryFoods), [categoryFoods]);
+    if (!activeCategory) return [];
+    return foodsByCategory.get(activeCategory.id) || [];
+  }, [foodsByCategory, activeCategory]);
 
   const searching = Boolean(q.trim());
 
-  const gridList = searching && selectedCategoryId == null ? filteredFoods : categoryFoods;
+  const gridList = activeCategory ? categoryFoods : filteredFoods;
   const pageCount = Math.max(1, Math.ceil(gridList.length / FOOD_PAGE_SIZE));
   const pagedFoods = useMemo(() => {
     const start = (page - 1) * FOOD_PAGE_SIZE;
@@ -406,11 +431,12 @@ function FoodLibraryInner() {
   }, [gridList, page]);
 
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    if (loading || page <= pageCount) return;
+    router.replace(hrefWithPage(pageCount));
+  }, [loading, page, pageCount, router, searchParams, pathname]);
 
   function goPage(next: number) {
-    setPage(next);
+    router.push(hrefWithPage(next));
     panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -422,9 +448,6 @@ function FoodLibraryInner() {
   function selectFood(food: Food) {
     setSelectedId(food.id);
     setDetailOpen(true);
-    if (food.category_id != null && selectedCategoryId != null) {
-      setSelectedCategoryId(food.category_id);
-    }
   }
 
   function closeFoodDetail() {
@@ -435,89 +458,42 @@ function FoodLibraryInner() {
     }
   }
 
-  function selectCategory(id: number) {
-    setSelectedCategoryId(id);
-    setSelectedSubgroup("");
-    setSelectedId(null);
-    setDetailOpen(false);
-  }
-
-  function showOverview() {
-    setSelectedId(null);
-    setSelectedCategoryId(null);
-    setSelectedSubgroup("");
-    setDetailOpen(false);
-  }
-
-  function onChipSelect(next: number | "") {
-    if (next === "") showOverview();
-    else selectCategory(next);
-  }
-
   return (
     <section>
       <BrandHero title="Kho thực phẩm Việt" className="mb-5" wide>
-        <p className="mt-4 text-sm leading-relaxed text-white/85 lg:whitespace-nowrap lg:text-[13px]">{brandRichText(FOOD_AI_REFERENCE_NOTE)}</p>
+        <p className="mt-4 text-sm leading-relaxed text-white/85 lg:whitespace-nowrap lg:text-[13px]">{brandRichText(FOOD_LIBRARY_REFERENCE_NOTE)}</p>
       </BrandHero>
 
       <FoodBrowseTabs />
 
-      <div className="mb-4 rounded-2xl bg-white p-3 shadow-soft sm:p-4">
-        <div className="relative">
-          <svg
-            className="absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-slate-400"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            aria-hidden
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-3.5-3.5" />
-          </svg>
-          <label className="sr-only" htmlFor="food-search">
-            Tìm thực phẩm
-          </label>
-          <input
-            id="food-search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            type="search"
-            placeholder="Tìm… (vd: ức gà, cơm trắng, chuối, phở)"
-            className="field pl-10"
-          />
-        </div>
-        <div className="lg:hidden">
-          <FoodAisleChips
-            categories={chipCategories}
-            allCount={filteredFoods.length}
-            counts={aisleCounts}
-            selected={selectedCategoryId ?? ""}
-            onSelect={onChipSelect}
-          />
-        </div>
-        {selectedCategoryId != null && subgroupOptions.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedSubgroup("")}
-              className={`chip ${selectedSubgroup === "" ? "chip-active" : ""}`}
+      {aisleSlug ? (
+        <div className="mb-4 rounded-2xl bg-white p-3 shadow-soft sm:p-4">
+          <div className="relative">
+            <svg
+              className="absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-slate-400"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              aria-hidden
             >
-              Tất cả nhóm
-            </button>
-            {subgroupOptions.map((g) => (
-              <button
-                key={g.slug}
-                type="button"
-                onClick={() => setSelectedSubgroup(g.slug)}
-                className={`chip ${selectedSubgroup === g.slug ? "chip-active" : ""}`}
-              >
-                {g.nameVi}
-              </button>
-            ))}
+              <circle cx="11" cy="11" r="7" />
+              <path d="m21 21-3.5-3.5" />
+            </svg>
+            <label className="sr-only" htmlFor="food-search">
+              Tìm thực phẩm
+            </label>
+            <input
+              id="food-search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              type="search"
+              placeholder={AISLE_PLACEHOLDER[aisleSlug] || "Tìm món trong quầy…"}
+              className="field pl-10"
+            />
           </div>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {error && (
         <div className="mb-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
@@ -528,7 +504,14 @@ function FoodLibraryInner() {
 
       {loading ? (
         <div className="min-h-80 animate-pulse rounded-2xl bg-white shadow-soft" />
-      ) : foods.length === 0 ? (
+      ) : aisleSlug && !activeCategory ? (
+        <div className="rounded-2xl bg-white px-5 py-16 text-center text-slate-500 shadow-soft">
+          <p className="font-medium">Không có quầy này.</p>
+          <a href={FOODS_HREF} className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">
+            Về tất cả quầy
+          </a>
+        </div>
+      ) : !aisleSlug && foods.length === 0 ? (
         <div className="py-16 text-center text-slate-400">
           <p className="font-medium">Chưa có thực phẩm trong kho</p>
         </div>
@@ -552,7 +535,6 @@ function FoodLibraryInner() {
                     pages={pageCount}
                     searching={searching}
                     onSelect={selectFood}
-                    onBack={showOverview}
                     onPage={goPage}
                   />
                 ) : filteredFoods.length === 0 ? (
@@ -574,8 +556,6 @@ function FoodLibraryInner() {
                   <OverviewAisles
                     categories={aisleCategories}
                     foodsByCategory={foodsByCategory}
-                    onSelectCategory={selectCategory}
-                    onSelectFood={selectFood}
                   />
                 )}
               </div>
@@ -605,63 +585,80 @@ function FoodLibraryInner() {
   );
 }
 
+function collageFoods(foods: Food[]): Food[] {
+  const photos = foods.filter((food) => mediaUrl(food.image_url));
+  if (photos.length <= 4) return photos;
+  const step = photos.length / 4;
+  return [0, 1, 2, 3].map((i) => photos[Math.min(photos.length - 1, Math.floor(i * step))]);
+}
+
+function AisleCollage({ foods, slug }: { foods: Food[]; slug: string }) {
+  const theme = aisleTheme(slug);
+  const photos = collageFoods(foods);
+  if (photos.length < 2) {
+    return (
+      <span
+        className={`grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br ${theme.tile} ${theme.icon}`}
+      >
+        {photos[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={mediaUrl(photos[0].image_url) || ""} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <AisleIcon slug={slug} className="h-6 w-6" />
+        )}
+      </span>
+    );
+  }
+  return (
+    <span className="grid h-16 w-16 shrink-0 grid-cols-2 grid-rows-2 overflow-hidden rounded-xl">
+      {photos.map((food) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={food.id}
+          src={mediaUrl(food.image_url) || ""}
+          alt=""
+          decoding="async"
+          className="h-full w-full object-cover"
+        />
+      ))}
+    </span>
+  );
+}
+
 function OverviewAisles({
   categories,
   foodsByCategory,
-  onSelectCategory,
-  onSelectFood,
 }: {
   categories: FoodCategory[];
   foodsByCategory: Map<number, Food[]>;
-  onSelectCategory: (id: number) => void;
-  onSelectFood: (food: Food) => void;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="type-title">Tất cả quầy</h2>
-        <p className="mt-2 text-sm text-slate-500">Bấm vào ảnh để xem chi tiết calo.</p>
       </div>
-      {categories.map((cat) => {
-        const items = foodsByCategory.get(cat.id) || [];
-        const withPhoto = items.filter((f) => f.image_url);
-        const preview = (
-          withPhoto.length >= 8 ? withPhoto : [...withPhoto, ...items.filter((f) => !f.image_url)]
-        ).slice(0, 8);
-        const theme = aisleTheme(cat.slug);
-        return (
-          <section key={cat.id} className="rounded-2xl bg-white p-4 shadow-soft sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 items-start gap-3">
-                <span
-                  className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${theme.tile} ${theme.icon}`}
-                >
-                  <AisleIcon slug={cat.slug} className="h-5 w-5" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {categories.map((cat) => {
+          const items = foodsByCategory.get(cat.id) || [];
+          const count = items.length;
+          return (
+            <a
+              key={cat.id}
+              href={foodAisleHref(cat.slug)}
+              className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg"
+            >
+              <AisleCollage foods={items} slug={cat.slug} />
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold tracking-tight text-slate-900">{cat.name_vi}</span>
+                <span className="mt-0.5 block text-sm text-slate-500">
+                  {count.toLocaleString("vi-VN")} món
                 </span>
-                <div className="min-w-0">
-                  <h3 className="font-bold tracking-tight text-slate-900">{cat.name_vi}</h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelectCategory(cat.id)}
-                className="shrink-0 text-sm font-semibold text-brand-600 hover:underline"
-              >
-                Xem hết {items.length.toLocaleString("vi-VN")} món →
-              </button>
-            </div>
-            {preview.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-400">Chưa có món trong quầy này.</p>
-            ) : (
-              <FoodCardGrid
-                foods={preview}
-                slugByCategoryId={{ [cat.id]: cat.slug }}
-                onSelect={onSelectFood}
-              />
-            )}
-          </section>
-        );
-      })}
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-brand-600">Xem hết →</span>
+            </a>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -820,7 +817,6 @@ function CategoryFoodPanel({
   pages,
   searching,
   onSelect,
-  onBack,
   onPage,
 }: {
   category: FoodCategory;
@@ -830,19 +826,14 @@ function CategoryFoodPanel({
   pages: number;
   searching: boolean;
   onSelect: (food: Food) => void;
-  onBack: () => void;
   onPage: (n: number) => void;
 }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-xs font-medium text-brand-600 hover:underline"
-        >
+        <a href={FOODS_HREF} className="text-xs font-medium text-brand-600 hover:underline">
           ← Tất cả quầy
-        </button>
+        </a>
         <span className="text-xs text-slate-400">{total} món</span>
       </div>
       <h2 className="mt-3 type-title">{category.name_vi}</h2>
@@ -899,18 +890,6 @@ function NutrientCol({
           <span className="text-slate-500">Chất béo</span>
           <span className="font-semibold">{viNum(data.fat_g)}g</span>
         </div>
-        {data.sugar_g != null && (
-          <div className="flex justify-between">
-            <span className="text-slate-500">Đường</span>
-            <span className="font-semibold">{viNum(data.sugar_g)}g</span>
-          </div>
-        )}
-        {data.sodium_mg != null && (
-          <div className="flex justify-between">
-            <span className="text-slate-500">Natri</span>
-            <span className="font-semibold">{viNum(data.sodium_mg)}mg</span>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -944,11 +923,7 @@ function FoodDetailPanel({
           </div>
         ) : null}
         <h2 className="type-title">{foodDisplayName(food.name_vi)}</h2>
-        {food.name_en && <p className="mt-0.5 text-sm text-slate-400">{food.name_en}</p>}
         {servingHint && <p className="mt-2 text-sm text-slate-600">Khẩu phần: {servingHint}</p>}
-        {isDish && food.description_vi ? (
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">{food.description_vi}</p>
-        ) : null}
 
         {sameAs100 || !per100 ? (
           <div className="mt-4">

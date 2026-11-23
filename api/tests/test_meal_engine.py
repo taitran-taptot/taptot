@@ -703,11 +703,9 @@ def test_potato_and_corn_are_carb_not_produce():
             self.name_vi = kwargs.get("name_vi")
             self.name_en = kwargs.get("name_en")
 
-    sweet = infer_roles(Food(slug="khoai-lang", name_vi="Khoai lang luộc", name_en="Sweet potato boiled"))
-    corn = infer_roles(Food(slug="bap-ngot", name_vi="Bắp ngọt", name_en="Sweet corn, raw kernels"))
-    cabbage = infer_roles(
-        Food(slug="cai-bap", name_vi="Cải bắp", name_en="Cabbage", tags=["rau"], carbs_g=6)
-    )
+    sweet = infer_roles(Food(slug="khoai-lang", name_vi="Khoai lang luộc"))
+    corn = infer_roles(Food(slug="bap-ngot", name_vi="Bắp ngọt"))
+    cabbage = infer_roles(Food(slug="cai-bap", name_vi="Cải bắp", tags=["rau"], carbs_g=6))
     assert sweet == {"carb"}
     assert corn == {"carb"}
     assert "produce" in cabbage

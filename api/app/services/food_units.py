@@ -1,8 +1,7 @@
 """Convert household amounts to grams. All nutrition math stays in grams.
 
-Volume uses density_g_per_ml when set, otherwise a spoon portion labeled with ml,
-otherwise the known densities below. Piece units (quả, cái, miếng) use that food's
-own portion grams — never a global piece weight.
+Volume uses a spoon portion labeled with ml, otherwise the known densities below.
+Piece units (quả, cái, miếng) use that food's own portion grams.
 """
 
 from __future__ import annotations
@@ -84,11 +83,8 @@ def _portion_grams(portions: list[dict] | None, *needles: str) -> float | None:
 def density_g_per_ml(
     *,
     slug: str = "",
-    density: float | None = None,
     portions: list[dict] | None = None,
 ) -> float | None:
-    if density is not None and float(density) > 0:
-        return float(density)
     tbsp = _portion_grams(portions, "15ml")
     if tbsp:
         return tbsp / TBSP_ML
@@ -111,7 +107,6 @@ def to_grams(
     unit: str,
     *,
     slug: str = "",
-    density: float | None = None,
     portions: list[dict] | None = None,
 ) -> float:
     """Return grams for a household quantity. Raises ValueError when conversion is impossible."""
@@ -123,7 +118,7 @@ def to_grams(
         return qty * _MASS[kind]
 
     if kind in {"ml", "l", "tsp", "tbsp"}:
-        dens = density_g_per_ml(slug=slug, density=density, portions=portions)
+        dens = density_g_per_ml(slug=slug, portions=portions)
         if kind == "tsp":
             piece = _portion_grams(portions, "ca phe")
             if piece:

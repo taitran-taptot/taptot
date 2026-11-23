@@ -10,6 +10,7 @@ from app.services.workout_generation.weekly_volume import fold_lift_name
 _INTERVAL_NEEDLES = (
     ("jumping jack", "nhay dang", "nhay jacks"),
     ("running interval", "chay ngat", "interval run"),
+    ("mountain climber", "leo nui"),
 )
 
 _CONTINUOUS_NEEDLES = (
@@ -30,8 +31,15 @@ def _matches(blob: str, groups: tuple[tuple[str, ...], ...]) -> bool:
 def is_interval_finisher_name(
     name_vi: str | None = None, name_en: str | None = None
 ) -> bool:
-    """Jumping Jack and Running Intervals."""
+    """Jumping Jack, Running Intervals, and Mountain Climber (timed seconds)."""
     return _matches(_blob(name_vi, name_en), _INTERVAL_NEEDLES)
+
+
+def is_mountain_climber_name(
+    name_vi: str | None = None, name_en: str | None = None
+) -> bool:
+    """Mountain Climber stays a second-based interval, including on leg days."""
+    return _matches(_blob(name_vi, name_en), (("mountain climber", "leo nui"),))
 
 
 def is_continuous_finisher_name(
@@ -50,7 +58,7 @@ def is_challenge_cardio_name(
 
 
 def filter_challenge_cardio_items(items: Iterable[Any]) -> list[Any]:
-    """Keep only the 3 allowed challenge cardio names."""
+    """Keep the allowed challenge cardio names."""
     kept: list[Any] = []
     for item in items:
         vi = getattr(item, "name_vi", None)

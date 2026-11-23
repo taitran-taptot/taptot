@@ -1,0 +1,84 @@
+erDiagram
+  ai_generations {
+    integer id PK
+    uuid user_id FK
+    jsonb output_data
+  }
+  exports {
+    integer id PK
+    uuid user_id FK
+    varchar export_type
+  }
+  meal_plan_items {
+    integer id PK
+    integer meal_plan_id FK
+    varchar meal_type
+    integer food_id FK
+    numeric servings
+    integer sort_order
+    text notes_vi
+  }
+  meal_plans {
+    integer id PK
+    uuid user_id FK
+    varchar title_vi
+    integer target_calories
+    jsonb meal_notes_json
+  }
+  user_daily_plan_days {
+    integer id PK
+    integer plan_id FK
+    integer day_number
+    varchar title_vi
+    text notes_vi
+    integer target_calories
+    double target_protein_g
+  }
+  user_daily_plan_exercises {
+    integer id PK
+    integer plan_day_id FK
+    integer sort_order
+    integer sets
+    text reps
+    integer rest_seconds
+    text notes_vi
+    integer exercise_id FK
+  }
+  user_daily_plan_meals {
+    integer id PK
+    integer plan_day_id FK
+    varchar meal_type
+    integer food_id FK
+    numeric servings
+    integer sort_order
+    text notes_vi
+  }
+  user_daily_plans {
+    integer id PK
+    uuid user_id FK
+    varchar title_vi
+    text description_vi
+    date start_date
+    date end_date
+    integer target_calories
+    varchar share_token UK
+    integer ai_generation_id FK
+  }
+  exercises {
+  }
+  foods {
+  }
+  users {
+  }
+  users ||--o{ ai_generations : "user_id"
+  users ||--o{ exports : "user_id"
+  foods ||--o{ meal_plan_items : "food_id"
+  meal_plans ||--o{ meal_plan_items : "meal_plan_id"
+  users ||--o{ meal_plans : "user_id"
+  user_daily_plans ||--o{ user_daily_plan_days : "plan_id"
+  exercises |o--o{ user_daily_plan_exercises : "exercise_id"
+  user_daily_plan_days ||--o{ user_daily_plan_exercises : "plan_day_id"
+  foods ||--o{ user_daily_plan_meals : "food_id"
+  user_daily_plan_days ||--o{ user_daily_plan_meals : "plan_day_id"
+  users |o--o{ user_daily_plans : "user_id"
+  ai_generations |o..o{ user_daily_plans : "ai_generation_id (logic)"

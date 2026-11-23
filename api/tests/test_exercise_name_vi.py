@@ -50,6 +50,14 @@ def test_rewrite_mixed_vietnamese_title():
     assert "thruster" not in out.lower()
 
 
+def test_plain_titles_for_names_the_dictionary_used_to_miss():
+    assert translate_exercise_name_en("Bench Dips") == "Hạ người trên ghế"
+    assert translate_exercise_name_en("Pull Ups") == "Hít xà"
+    assert translate_exercise_name_en("Kettlebell Swing") == "Vung tạ ấm"
+    assert translate_exercise_name_en("Kettlebell Turkish Get-Up") == "Đứng dậy từ sàn với tạ ấm"
+    assert leftover_english_tokens(translate_exercise_name_en("Band Hip Abduction")) == []
+
+
 def test_assault_bike_and_swim_are_vietnamese():
     assert leftover_english_tokens(translate_exercise_name_en("Assault Bike")) == []
     assert leftover_english_tokens(translate_exercise_name_en("Backstroke Swim")) == []

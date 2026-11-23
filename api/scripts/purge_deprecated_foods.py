@@ -21,9 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.models.entities import (
     Food,
-    FoodAlias,
     FoodPortion,
-    MealPlanItem,
     UserDailyPlanMeal,
 )
 
@@ -72,13 +70,9 @@ def purge_deprecated(db: Session) -> list[dict]:
     ids = [r["id"] for r in snapshot]
     slugs = [r["slug"] for r in snapshot]
 
-    db.query(MealPlanItem).filter(MealPlanItem.food_id.in_(ids)).delete(
-        synchronize_session=False
-    )
     db.query(UserDailyPlanMeal).filter(UserDailyPlanMeal.food_id.in_(ids)).delete(
         synchronize_session=False
     )
-    db.query(FoodAlias).filter(FoodAlias.food_id.in_(ids)).delete(synchronize_session=False)
     db.query(FoodPortion).filter(FoodPortion.food_id.in_(ids)).delete(
         synchronize_session=False
     )

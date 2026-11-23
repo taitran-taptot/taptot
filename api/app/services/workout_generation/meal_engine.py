@@ -155,7 +155,6 @@ def infer_roles(food: Food | FoodView, *, protein_g: float | None = None, carbs_
     if is_starchy_vegetable(
         slug=getattr(food, "slug", None),
         name_vi=getattr(food, "name_vi", None),
-        name_en=getattr(food, "name_en", None),
     ):
         roles.discard("produce")
         roles.discard("fruit")

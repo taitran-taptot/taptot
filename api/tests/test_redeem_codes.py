@@ -15,7 +15,6 @@ from app.models.entities import ShopProduct, User, UserDailyPlan
 from app.services.plan_service import PlanService
 from app.services.redeem_code_service import (
     RedeemCodeService,
-    gift_landing_url,
     is_test_code,
     normalize_code,
     new_code,
@@ -62,7 +61,8 @@ def _product(db: Session) -> ShopProduct:
     return row
 
 
-def test_normalize_code_formats():
+def test_normalize_code_formats(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(get_settings(), "app_env", "development")
     assert normalize_code("tt-7k3m-p2qx") == "TT-7K3M-P2QX"
     assert normalize_code("tt7k3mp2qx") == "TT-7K3M-P2QX"
     assert normalize_code("nope") is None
@@ -70,6 +70,14 @@ def test_normalize_code_formats():
     assert normalize_code("1") is None
     assert is_test_code("1") is True
     assert is_test_code("01") is False
+
+
+def test_test_code_rejected_outside_dev(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    assert is_test_code("1") is False
+    hit = RedeemCodeService(_session()).lookup("1")
+    assert hit["valid"] is False
+    assert hit["status"] == "invalid"
 
 
 def test_normalize_generated_roundtrip():
@@ -141,33 +149,6 @@ def test_invalid_code_does_not_redeem():
     service = RedeemCodeService(db)
     assert service.try_redeem("not-a-code", plan_id=9, user_id=None) is False
     assert service.try_redeem("TT-ZZZZ-ZZZZ", plan_id=9, user_id=None) is False
-
-
-def test_print_html_includes_code_and_qr():
-    db = _session()
-    service = RedeemCodeService(db)
-    batch = service.create_batch(admin_user_id=ADMIN_ID, qty=1, note="In thử")
-    code = batch["codes"][0]["code"]
-    html = service.print_html(batch["id"])
-    assert code in html
-    assert "data:image/png;base64," in html
-    assert "dùng 1 lần" in html
-    landing = gift_landing_url(code)
-    assert "nhap-ma=1" in landing
-    assert f"code={code}" in landing
-    assert f"/batdau/{code}" not in landing
-
-
-def test_void_unused_only():
-    db = _session()
-    service = RedeemCodeService(db)
-    batch = service.create_batch(admin_user_id=ADMIN_ID, qty=1)
-    code_id = batch["codes"][0]["id"]
-    code = batch["codes"][0]["code"]
-    voided = service.void_code(code_id)
-    assert voided["status"] == "void"
-    assert service.lookup(code)["valid"] is False
-    assert service.try_redeem(code, plan_id=1, user_id=None) is False
 
 
 def _fake_request(device_id: str | None = "11111111-1111-4111-8111-111111111111"):
@@ -281,7 +262,8 @@ def test_generation_failure_releases_code(monkeypatch: pytest.MonkeyPatch):
     assert service.lookup(code)["valid"] is True
 
 
-def test_lookup_test_code_is_always_valid():
+def test_lookup_test_code_is_always_valid(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(get_settings(), "app_env", "development")
     db = _session()
     service = RedeemCodeService(db)
     hit = service.lookup("1")
@@ -292,6 +274,7 @@ def test_lookup_test_code_is_always_valid():
 
 
 def test_generation_allows_reusable_test_code(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(get_settings(), "app_env", "development")
     monkeypatch.setattr(get_settings(), "require_redeem_code_for_generate", True)
     db = _session()
     monkeypatch.setattr(

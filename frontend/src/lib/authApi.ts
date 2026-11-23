@@ -13,6 +13,40 @@ function persistUser(user: AuthUser) {
   }
 }
 
+export type EmployeeAccount = {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  role: string;
+  is_active: boolean;
+  created_at: string | null;
+};
+
+export type EmployeePage = {
+  items: EmployeeAccount[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+};
+
+export type EmployeeQuery = {
+  page?: number;
+  page_size?: number;
+  q?: string;
+  created_from?: string;
+  created_to?: string;
+  status?: string;
+  sort?: string;
+};
+
+export type EmployeeUpdate = {
+  display_name?: string;
+  email?: string;
+  password?: string;
+  is_active?: boolean;
+};
+
 export const authApi = {
   login: (email: string, password: string) =>
     postPublic<AuthUser>("/auth/login", { email, password }),
@@ -28,14 +62,6 @@ export const authApi = {
       window.dispatchEvent(new CustomEvent(LOGOUT_EVENT));
     }
   },
-
-  forgotPassword: (email: string) =>
-    postPublic<{ message: string; reset_url?: string; reset_token?: string }>("/auth/forgot-password", {
-      email,
-    }),
-
-  resetPassword: (token: string, new_password: string) =>
-    postPublic<{ message: string }>("/auth/reset-password", { token, new_password }),
 
   me: () => apiFetch<AuthUser>("/auth/me", {}, { auth: true, requireAuth: false }),
 
@@ -60,11 +86,41 @@ export const authApi = {
       { auth: true },
     ),
 
+  createEmployee: (email: string, password: string, display_name: string) =>
+    apiFetch<AuthUser>(
+      "/admin/employees",
+      { method: "POST", body: JSON.stringify({ email, password, display_name }) },
+      { auth: true },
+    ),
+
+  listEmployees: (query: EmployeeQuery = {}) => {
+    const u = new URLSearchParams();
+    if (query.page) u.set("page", String(query.page));
+    if (query.page_size) u.set("page_size", String(query.page_size));
+    if (query.q) u.set("q", query.q);
+    if (query.created_from) u.set("created_from", query.created_from);
+    if (query.created_to) u.set("created_to", query.created_to);
+    if (query.status) u.set("status", query.status);
+    if (query.sort) u.set("sort", query.sort);
+    const qs = u.toString();
+    return apiFetch<EmployeePage>(`/admin/employees${qs ? `?${qs}` : ""}`, {}, { auth: true });
+  },
+
+  updateEmployee: (id: string, body: EmployeeUpdate) =>
+    apiFetch<EmployeeAccount>(
+      `/admin/employees/${id}`,
+      { method: "PATCH", body: JSON.stringify(body) },
+      { auth: true },
+    ),
+
+  deleteEmployee: (id: string) =>
+    apiFetch<void>(`/admin/employees/${id}`, { method: "DELETE" }, { auth: true }),
+
   loginAndSave: async (email: string, password: string) => {
     const user = await authApi.login(email, password);
     if (!isAccountRole(user.role)) {
       clearAuth();
-      throw new Error("Chỉ huấn luyện viên, cộng tác viên và quản trị được đăng nhập.");
+      throw new Error("Chỉ huấn luyện viên, cộng tác viên, nhân viên và quản trị được đăng nhập.");
     }
     persistUser(user);
     await claimGuestPlansAfterAuth();
@@ -160,8 +216,6 @@ export interface WorkoutScheduleRequest {
   preferred_weekdays?: number[];
   preferred_start_time?: string | null;
   redeem_code?: string | null;
-  /** Cloudflare Turnstile token — required for free gen when API secret is set */
-  captcha_token?: string | null;
 }
 
 export type FamiliarizationCatalog = {
@@ -185,29 +239,16 @@ export type FamiliarizationCatalog = {
   >;
 };
 
-export type AiUsage = {
-  month: string;
-  generation_count: number;
-  qa_message_count: number;
-  limit: number | null;
-  remaining: number | null;
-  unlimited?: boolean;
-  price_vnd: number;
-};
-
 export type AiWorkoutResult = {
   plan: unknown;
   plan_id?: number | null;
   share_token?: string | null;
   share_url_path?: string | null;
   view_path?: string | null;
-  usage?: AiUsage;
   code_applied?: boolean;
 };
 
 export const aiApi = {
-  /** Public stub; send token if present so logged-in users stay attributed. */
-  usage: () => apiFetch<AiUsage>("/ai/usage", {}, { auth: true, requireAuth: false }),
   familiarizationCatalog: () =>
     apiFetch<FamiliarizationCatalog>("/ai/familiarization-catalog", {}, { auth: false }),
   generateWorkout: (body: WorkoutScheduleRequest) =>

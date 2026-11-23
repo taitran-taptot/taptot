@@ -11,7 +11,7 @@ from typing import Any
 from openpyxl import load_workbook
 from sqlalchemy.orm import Session
 
-from app.models.entities import Food, FoodAlias, FoodCategory, FoodPortion
+from app.models.entities import Food, FoodCategory, FoodPortion
 from app.services.food_picker_roles import roles_from_category_slug
 
 MASTER_SHEET = "Foods_Catalog_Master"
@@ -263,7 +263,6 @@ def _purged_slugs() -> set[str]:
 
 def _apply_master_fields(row: Food, item: PerfectFoodRow) -> None:
     row.name_vi = item.name_vi
-    row.name_en = item.name_en
     row.food_kind = item.food_kind
     row.prep_state = item.prep_state
     row.serving_size = item.serving_size
@@ -364,47 +363,5 @@ def apply_perfect_catalog(
             row.status = "active"
             stats.updated += 1
 
-        if item.aliases:
-            existing = {
-                a.alias.casefold(): a
-                for a in db.query(FoodAlias).filter(FoodAlias.food_id == row.id).all()
-            }
-            for alias in item.aliases:
-                key = alias.casefold()
-                if key in existing:
-                    continue
-                if key == (row.name_vi or "").casefold():
-                    continue
-                db.add(FoodAlias(food_id=row.id, alias=alias))
-                existing[key] = None  # type: ignore[assignment]
-                stats.aliases_added += 1
-
     db.commit()
     return stats
-
-
-def dish_rows_for_seed(rows: list[PerfectFoodRow]) -> list[dict[str, Any]]:
-    """Build traditional-dish seed payloads from Master dish rows (preserve extra keys later)."""
-    dishes: list[dict[str, Any]] = []
-    for item in rows:
-        if item.food_kind != "dish":
-            continue
-        dishes.append(
-            {
-                "slug": item.slug,
-                "name_vi": item.name_vi,
-                "name_en": item.name_en,
-                "serving_size": item.serving_size,
-                "serving_grams": item.serving_grams,
-                "calories": item.calories,
-                "protein_g": item.protein_g,
-                "carbs_g": item.carbs_g,
-                "fat_g": item.fat_g,
-                "prep_state": item.prep_state or "cooked",
-                "is_common": True,
-                "source_ref": item.source_ref or "excel+specialty:viet-nam-dishes",
-                "macro_roles": ["carb", "protein"],
-                "ai_priority": 25,
-            }
-        )
-    return dishes

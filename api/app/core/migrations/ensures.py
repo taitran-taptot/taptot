@@ -302,10 +302,10 @@ def _seed_public_equipment_specs(conn, *, sqlite: bool) -> None:
 
 
 def ensure_equipment_image_columns(engine: Engine) -> None:
-    """Ensure equipment has image columns plus specs_vi for AI programming."""
+    """Ensure equipment has specs_vi for AI programming."""
     dialect = engine.dialect.name
     is_sqlite = dialect == "sqlite"
-    cols = ("image_url", "specs_vi")
+    cols = ("specs_vi",)
     with engine.begin() as conn:
         if not _table_exists(conn, "equipment", sqlite=is_sqlite):
             return
@@ -542,7 +542,9 @@ def ensure_plan_macros_and_meal_templates(engine: Engine) -> None:
                     text(f"ALTER TABLE user_daily_plans ADD COLUMN IF NOT EXISTS {col} {pg_type}")
                 )
 
-        if not _has_column(conn, "meal_plans", "meal_notes_json", sqlite=is_sqlite):
+        if _table_exists(conn, "meal_plans", sqlite=is_sqlite) and not _has_column(
+            conn, "meal_plans", "meal_notes_json", sqlite=is_sqlite
+        ):
             if is_sqlite:
                 conn.execute(
                     text("ALTER TABLE meal_plans ADD COLUMN meal_notes_json TEXT NOT NULL DEFAULT '{}'")
@@ -555,7 +557,9 @@ def ensure_plan_macros_and_meal_templates(engine: Engine) -> None:
                     )
                 )
 
-        if not _has_column(conn, "meal_plan_items", "notes_vi", sqlite=is_sqlite):
+        if _table_exists(conn, "meal_plan_items", sqlite=is_sqlite) and not _has_column(
+            conn, "meal_plan_items", "notes_vi", sqlite=is_sqlite
+        ):
             if is_sqlite:
                 conn.execute(text("ALTER TABLE meal_plan_items ADD COLUMN notes_vi TEXT"))
             else:
@@ -628,6 +632,75 @@ def ensure_drop_food_fiber(engine: Engine) -> None:
                 conn.execute(text(f"ALTER TABLE foods DROP COLUMN IF EXISTS {col}"))
 
 
+def ensure_drop_unused_food_cols(engine: Engine) -> None:
+    """Drop food columns and the alias table that meal generation does not read."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    cols = (
+        "name_en",
+        "sugar_g",
+        "sodium_mg",
+        "sugar_100g",
+        "sodium_100mg",
+        "density_g_per_ml",
+        "description_vi",
+    )
+    with engine.begin() as conn:
+        if _table_exists(conn, "food_aliases", sqlite=is_sqlite):
+            conn.execute(text("DROP TABLE IF EXISTS food_aliases"))
+        if not _table_exists(conn, "foods", sqlite=is_sqlite):
+            return
+        for col in cols:
+            if not _has_column(conn, "foods", col, sqlite=is_sqlite):
+                continue
+            if is_sqlite:
+                conn.execute(text(f"ALTER TABLE foods DROP COLUMN {col}"))
+            else:
+                conn.execute(text(f"ALTER TABLE foods DROP COLUMN IF EXISTS {col}"))
+
+
+def ensure_drop_unused_catalog_cols(engine: Engine) -> None:
+    """Drop catalog columns the public UI and plan generator do not read."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    drops = (
+        ("equipment", "name_en"),
+        ("equipment", "image_url"),
+        ("muscle_groups", "name_en"),
+        ("knowledge_articles", "seo_title"),
+        ("knowledge_articles", "level"),
+    )
+    with engine.begin() as conn:
+        for table, col in drops:
+            if not _table_exists(conn, table, sqlite=is_sqlite):
+                continue
+            if not _has_column(conn, table, col, sqlite=is_sqlite):
+                continue
+            if is_sqlite:
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {col}"))
+            else:
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN IF EXISTS {col}"))
+
+
+def ensure_drop_unused_empty_cols(engine: Engine) -> None:
+    """Drop columns that are empty and unused by the API and the UI."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    drops = (
+        ("oauth_accounts", "provider"),
+        ("oauth_accounts", "provider_user_id"),
+        ("oauth_accounts", "email"),
+        ("exports", "export_type"),
+    )
+    with engine.begin() as conn:
+        for table, col in drops:
+            if not _table_exists(conn, table, sqlite=is_sqlite):
+                continue
+            if not _has_column(conn, table, col, sqlite=is_sqlite):
+                continue
+            if is_sqlite:
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {col}"))
+            else:
+                conn.execute(text(f"ALTER TABLE {table} DROP COLUMN IF EXISTS {col}"))
+
+
 def ensure_food_catalog_v2(engine: Engine) -> None:
     """Food kind / per-100g columns + food_portions table."""
     is_sqlite = engine.dialect.name == "sqlite"
@@ -640,11 +713,8 @@ def ensure_food_catalog_v2(engine: Engine) -> None:
             ("protein_100g", "REAL"),
             ("carbs_100g", "REAL"),
             ("fat_100g", "REAL"),
-            ("sugar_100g", "REAL"),
-            ("sodium_100mg", "REAL"),
             ("source_ref", "TEXT"),
             ("confidence", "TEXT NOT NULL DEFAULT 'estimated'"),
-            ("density_g_per_ml", "REAL"),
         )
         food_cols_pg = (
             ("food_kind", "VARCHAR(20) NOT NULL DEFAULT 'ingredient'"),
@@ -654,11 +724,8 @@ def ensure_food_catalog_v2(engine: Engine) -> None:
             ("protein_100g", "DECIMAL(6,2)"),
             ("carbs_100g", "DECIMAL(6,2)"),
             ("fat_100g", "DECIMAL(6,2)"),
-            ("sugar_100g", "DECIMAL(6,2)"),
-            ("sodium_100mg", "DECIMAL(8,2)"),
             ("source_ref", "VARCHAR(120)"),
             ("confidence", "VARCHAR(10) NOT NULL DEFAULT 'estimated'"),
-            ("density_g_per_ml", "DECIMAL(5,3)"),
         )
         for col, typ in food_cols_sqlite if is_sqlite else food_cols_pg:
             if _has_column(conn, "foods", col, sqlite=is_sqlite):
@@ -745,7 +812,7 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
 
     from sqlalchemy.orm import Session
 
-    from app.models.entities import Food, FoodAlias, FoodCategory, FoodPortion
+    from app.models.entities import Food, FoodCategory, FoodPortion
 
     seed_path = PROJECT_ROOT / "seeds" / "foods_catalog_v2.json"
     if not seed_path.is_file():
@@ -806,7 +873,6 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
             protein_100 = float(item.get("protein_100g") or 0)
             carbs_100 = float(item.get("carbs_100g") or 0)
             fat_100 = float(item.get("fat_100g") or 0)
-            sodium_100 = item.get("sodium_100mg")
             scale = serving_grams / 100.0
             cover = None
             for candidate in (
@@ -819,7 +885,6 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
                     break
             fields = {
                 "name_vi": str(item.get("name_vi") or slug),
-                "name_en": item.get("name_en"),
                 "category_id": cat_ids.get(cat_slug),
                 "serving_size": str(item.get("serving_size") or "100g"),
                 "serving_grams": serving_grams,
@@ -827,7 +892,6 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
                 "protein_g": round(protein_100 * scale, 2),
                 "carbs_g": round(carbs_100 * scale, 2),
                 "fat_g": round(fat_100 * scale, 2),
-                "sodium_mg": None if sodium_100 is None else round(float(sodium_100) * scale, 2),
                 "is_common": bool(item.get("is_common", True)),
                 "tags": item.get("tags") or [],
                 "food_kind": "ingredient",
@@ -837,7 +901,6 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
                 "protein_100g": protein_100,
                 "carbs_100g": carbs_100,
                 "fat_100g": fat_100,
-                "sodium_100mg": None if sodium_100 is None else float(sodium_100),
                 "source_ref": item.get("source_ref") or "usda-vn-table",
                 "confidence": str(item.get("confidence") or "reference"),
                 "macro_roles": item.get("macro_roles") or [],
@@ -870,12 +933,6 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
                         sort_order=int(portion.get("sort_order") or i),
                     )
                 )
-            if item.get("aliases"):
-                db.query(FoodAlias).filter(FoodAlias.food_id == row.id).delete()
-                for alias in item.get("aliases") or []:
-                    text_alias = str(alias).strip()
-                    if text_alias:
-                        db.add(FoodAlias(food_id=row.id, alias=text_alias))
         db.commit()
 
 
@@ -1698,6 +1755,113 @@ def ensure_cooking_posts(engine: Engine) -> None:
     _seed_cooking_posts(engine)
 
 
+def ensure_cooking_recipe_fixes(engine: Engine) -> None:
+    """Keep broth bones out of calories and correct two impossible yields."""
+    from sqlalchemy.orm import Session
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from app.models.entities import CookingPost, Food
+    from app.services.cooking_recipe_fixes import apply_cooking_post_fixes
+    from app.services.recipe_nutrition import (
+        cooked_profile,
+        food_per_100g,
+        nutrition_grams,
+        scale_line,
+        sum_lines,
+    )
+
+    def _food_for(slug: str, foods: dict[str, Food]) -> Food | None:
+        row = foods.get(slug)
+        if row is not None:
+            return row
+        dest = DEPRECATED_FOOD_MERGES.get(slug)
+        return foods.get(dest) if dest else None
+
+    with Session(engine) as db:
+        posts = (
+            db.query(CookingPost)
+            .filter(CookingPost.is_published.is_(True))
+            .all()
+        )
+        changed_slugs: list[str] = []
+        for row in posts:
+            payload = {
+                "slug": row.slug,
+                "content_md": row.content_md,
+                "ingredients": list(row.ingredients or []),
+                "yield_grams": float(row.yield_grams) if row.yield_grams is not None else None,
+                "servings": int(row.servings or 1),
+            }
+            fixed, changes = apply_cooking_post_fixes(payload)
+            if not changes:
+                continue
+            row.ingredients = fixed["ingredients"]
+            flag_modified(row, "ingredients")
+            if fixed.get("yield_grams") is not None:
+                row.yield_grams = float(fixed["yield_grams"])
+            changed_slugs.append(row.slug)
+
+        if not changed_slugs:
+            return
+
+        needed: set[str] = set()
+        changed_rows = [row for row in posts if row.slug in changed_slugs]
+        for row in changed_rows:
+            for item in row.ingredients or []:
+                if isinstance(item, dict) and item.get("food_slug"):
+                    slug = str(item["food_slug"])
+                    needed.add(slug)
+                    dest = DEPRECATED_FOOD_MERGES.get(slug)
+                    if dest:
+                        needed.add(dest)
+            if row.dish_slug:
+                needed.add(row.dish_slug)
+        foods = {
+            food.slug: food
+            for food in db.query(Food).filter(Food.slug.in_(needed)).all()
+        }
+        for row in changed_rows:
+            dish = foods.get(row.dish_slug or "")
+            if dish is None or dish.source_ref != "recipe-bom":
+                continue
+            lines = []
+            for item in row.ingredients or []:
+                if not isinstance(item, dict):
+                    continue
+                eaten = nutrition_grams(item)
+                if not eaten or eaten <= 0:
+                    continue
+                food = _food_for(str(item.get("food_slug") or ""), foods)
+                per100 = food_per_100g(food)
+                if per100 is None:
+                    continue
+                lines.append(scale_line(per100, eaten))
+            yield_grams = float(row.yield_grams or 0)
+            if not lines or yield_grams <= 0:
+                continue
+            profile = cooked_profile(sum_lines(lines), int(row.servings or 1), yield_grams)
+            serving = profile["serving"]
+            per100 = profile["per_100g"]
+            old_grams = float(dish.serving_grams or 0)
+            new_grams = float(serving["grams"])
+            dish.calories = serving["calories"]
+            dish.protein_g = serving["protein_g"]
+            dish.carbs_g = serving["carbs_g"]
+            dish.fat_g = serving["fat_g"]
+            dish.serving_grams = new_grams
+            dish.kcal_100g = per100["kcal_100g"]
+            dish.protein_100g = per100["protein_100g"]
+            dish.carbs_100g = per100["carbs_100g"]
+            dish.fat_100g = per100["fat_100g"]
+            label = dish.serving_size or ""
+            if old_grams and abs(old_grams - new_grams) > 0.1 and f"{old_grams:g}" in label:
+                dish.serving_size = (
+                    label.replace(f"~{old_grams:g}g", f"~{new_grams:g}g")
+                    .replace(", chưa tính sốt", "")
+                )
+        db.commit()
+
+
 def ensure_knowledge_from_markdown(engine: Engine) -> None:
     """Insert knowledge articles whose slug is not in the database yet.
 
@@ -1864,42 +2028,13 @@ def _shop_gallery_blank(raw: object) -> bool:
 
 
 def ensure_shop_product_cost_columns(engine: Engine) -> None:
-    """Retired: product cost columns are dropped in 054. Month costs stay."""
+    """Retired: product cost columns are dropped in 054."""
     return
 
 
 def ensure_shop_month_costs(engine: Engine) -> None:
-    """Per-month operating, marketing, and product unit costs for shop profit."""
-    is_sqlite = engine.dialect.name == "sqlite"
-    with engine.begin() as conn:
-        if not _table_exists(conn, "shop_month_costs", sqlite=is_sqlite):
-            conn.execute(
-                text(
-                    """
-                    CREATE TABLE shop_month_costs (
-                        year INTEGER NOT NULL,
-                        month INTEGER NOT NULL,
-                        operating_vnd INTEGER NOT NULL DEFAULT 0,
-                        marketing_vnd INTEGER NOT NULL DEFAULT 0,
-                        PRIMARY KEY (year, month)
-                    )
-                    """
-                )
-            )
-        if not _table_exists(conn, "shop_month_product_costs", sqlite=is_sqlite):
-            conn.execute(
-                text(
-                    """
-                    CREATE TABLE shop_month_product_costs (
-                        year INTEGER NOT NULL,
-                        month INTEGER NOT NULL,
-                        product_id INTEGER NOT NULL,
-                        cost_vnd INTEGER NOT NULL DEFAULT 0,
-                        PRIMARY KEY (year, month, product_id)
-                    )
-                    """
-                )
-            )
+    """Retired: month cost tables are dropped. The stats screen does not read them."""
+    return
 
 
 def ensure_shop_finance_settings(engine: Engine) -> None:
@@ -2329,19 +2464,15 @@ def ensure_home_equipment_catalog_v2(engine: Engine) -> None:
                     f"""
                     UPDATE equipment
                     SET name_vi = :name_vi,
-                        name_en = :name_en,
                         category = :category,
-                        is_active = {active},
-                        image_url = :image_url
+                        is_active = {active}
                     WHERE slug = :slug
                     """
                 ),
                 {
                     "slug": "gymnastic-rings",
                     "name_vi": "Vòng treo",
-                    "name_en": "Gymnastic Rings",
                     "category": "Body Weight",
-                    "image_url": "equipment/gymnastic-rings/vongtreo.png?v=20261022b",
                 },
             )
         else:
@@ -2349,18 +2480,16 @@ def ensure_home_equipment_catalog_v2(engine: Engine) -> None:
                 text(
                     f"""
                     INSERT INTO equipment
-                        (slug, name_vi, name_en, category, is_active, sort_order, image_url)
+                        (slug, name_vi, category, is_active, sort_order)
                     VALUES
-                        (:slug, :name_vi, :name_en, :category, {active}, :sort_order, :image_url)
+                        (:slug, :name_vi, :category, {active}, :sort_order)
                     """
                 ),
                 {
                     "slug": "gymnastic-rings",
                     "name_vi": "Vòng treo",
-                    "name_en": "Gymnastic Rings",
                     "category": "Body Weight",
                     "sort_order": 35,
-                    "image_url": "equipment/gymnastic-rings/vongtreo.png?v=20261022b",
                 },
             )
 
@@ -2795,13 +2924,10 @@ def ensure_order_redeem_codes(engine: Engine) -> None:
 
 
 def ensure_food_region_metadata(engine: Engine) -> None:
-    """region_slug + description_vi for traditional-dish map on /thuc-an."""
+    """region_slug for traditional dishes."""
     is_sqlite = engine.dialect.name == "sqlite"
     with engine.begin() as conn:
-        cols = (
-            ("region_slug", "TEXT"),
-            ("description_vi", "TEXT"),
-        )
+        cols = (("region_slug", "TEXT"),)
         for col, typ in cols:
             if _has_column(conn, "foods", col, sqlite=is_sqlite):
                 continue
@@ -2877,7 +3003,6 @@ def ensure_traditional_dish_seeds(engine: Engine) -> None:
             fat_100 = item.get("fat_100g")
             fields = {
                 "name_vi": str(item.get("name_vi") or slug),
-                "name_en": item.get("name_en"),
                 "category_id": cat.id,
                 "serving_size": str(item.get("serving_size") or "1 phần"),
                 "serving_grams": serving_grams,
@@ -2905,7 +3030,6 @@ def ensure_traditional_dish_seeds(engine: Engine) -> None:
                 "is_complete_meal": True,
                 "default_for_ai": False,
                 "region_slug": item.get("region_slug"),
-                "description_vi": item.get("description_vi"),
             }
             seed_image = item.get("image_url")
             if seed_image:
@@ -3104,6 +3228,7 @@ DEPRECATED_FOOD_SLUGS = (
     "sua-bo-tuoi-3-5-beo",
     "sua-tach-beo",
     "sua-chua-hy-lap-khong-duong",
+    "ngo-sen",  # Bản sao macro của củ sen (lotus root), không phải ngó sen tươi.
     *NON_MEAL_DISH_SLUGS,
     *DEPRECATED_FOOD_MERGES,
 )
@@ -3513,71 +3638,28 @@ def ensure_ai_meal_food_pool(engine: Engine) -> None:
                 )
         from app.services.food_catalog_audit_cleanup import scale_serving_from_100g
 
-        whey_serving_grams = 20.0
-        whey_protein_g = 20.0
-        whey_protein_100g = round(whey_protein_g / whey_serving_grams * 100.0, 2)
         whey_size = "1 muỗng (~20g)"
+        whey_serving_grams = 20.0
         for slug in ("whey-protein-isolate", "whey-protein-concentrate"):
             row = conn.execute(
-                text(
-                    "SELECT id, kcal_100g, carbs_100g, fat_100g "
-                    "FROM foods WHERE slug = :slug"
-                ),
+                text("SELECT id FROM foods WHERE slug = :slug"),
                 {"slug": slug},
             ).mappings().first()
-            if row is None:
+            if row is None or not _table_exists(conn, "food_portions", sqlite=is_sqlite):
                 continue
-            carbs_100 = float(row["carbs_100g"] or 0)
-            fat_100 = float(row["fat_100g"] or 0)
-            kcal_100 = 4 * whey_protein_100g + 4 * carbs_100 + 9 * fat_100
-            serving = scale_serving_from_100g(
-                kcal_100g=kcal_100,
-                protein_100g=whey_protein_100g,
-                carbs_100g=carbs_100,
-                fat_100g=fat_100,
-                serving_grams=whey_serving_grams,
-            )
             conn.execute(
                 text(
                     """
-                    UPDATE foods SET
-                      protein_100g = :p100,
-                      kcal_100g = :kcal100,
-                      serving_grams = :grams,
-                      serving_size = :size,
-                      calories = :kcal,
-                      protein_g = :p,
-                      carbs_g = :c,
-                      fat_g = :f
-                    WHERE slug = :slug
+                    UPDATE food_portions SET label_vi = :size, grams = :grams
+                    WHERE food_id = :fid
                     """
                 ),
                 {
-                    "p100": whey_protein_100g,
-                    "kcal100": round(kcal_100, 2),
-                    "grams": whey_serving_grams,
                     "size": whey_size,
-                    "kcal": serving["calories"],
-                    "p": serving["protein_g"],
-                    "c": serving["carbs_g"],
-                    "f": serving["fat_g"],
-                    "slug": slug,
+                    "grams": whey_serving_grams,
+                    "fid": row["id"],
                 },
             )
-            if _table_exists(conn, "food_portions", sqlite=is_sqlite):
-                conn.execute(
-                    text(
-                        """
-                        UPDATE food_portions SET label_vi = :size, grams = :grams
-                        WHERE food_id = :fid
-                        """
-                    ),
-                    {
-                        "size": whey_size,
-                        "grams": whey_serving_grams,
-                        "fid": row["id"],
-                    },
-                )
 
         yogurt_size = "1 hũ 100g"
         yogurt_grams = 100.0
@@ -3630,7 +3712,7 @@ def ensure_grain_nut_foods(engine: Engine) -> None:
 
     from sqlalchemy.orm import Session
 
-    from app.models.entities import Food, FoodAlias, FoodCategory, FoodPortion
+    from app.models.entities import Food, FoodCategory, FoodPortion
 
     seed_path = PROJECT_ROOT / "seeds" / "grain_nut_foods.json"
     if not seed_path.is_file():
@@ -3683,14 +3765,12 @@ def ensure_grain_nut_foods(engine: Engine) -> None:
             protein_100 = float(item["protein_100g"])
             carbs_100 = float(item["carbs_100g"])
             fat_100 = float(item["fat_100g"])
-            sodium_100 = item.get("sodium_100mg")
             scale = serving_grams / 100.0
             cover = f"foods/{slug}.jpg"
             if not (media_root / cover).is_file():
                 cover = None
             fields = {
                 "name_vi": str(item["name_vi"]),
-                "name_en": item.get("name_en"),
                 "category_id": cat.id,
                 "serving_size": str(item.get("serving_size") or "100g"),
                 "serving_grams": serving_grams,
@@ -3698,7 +3778,6 @@ def ensure_grain_nut_foods(engine: Engine) -> None:
                 "protein_g": round(protein_100 * scale, 2),
                 "carbs_g": round(carbs_100 * scale, 2),
                 "fat_g": round(fat_100 * scale, 2),
-                "sodium_mg": None if sodium_100 is None else round(float(sodium_100) * scale, 2),
                 "is_common": True,
                 "tags": item.get("tags") or [],
                 "food_kind": "ingredient",
@@ -3708,7 +3787,6 @@ def ensure_grain_nut_foods(engine: Engine) -> None:
                 "protein_100g": protein_100,
                 "carbs_100g": carbs_100,
                 "fat_100g": fat_100,
-                "sodium_100mg": None if sodium_100 is None else float(sodium_100),
                 "source_ref": item.get("source_ref") or "usda",
                 "confidence": "reference",
                 "macro_roles": item.get("macro_roles") or ["carb"],
@@ -3741,11 +3819,6 @@ def ensure_grain_nut_foods(engine: Engine) -> None:
                         sort_order=int(portion.get("sort_order") or i),
                     )
                 )
-            db.query(FoodAlias).filter(FoodAlias.food_id == row.id).delete()
-            for alias in item.get("aliases") or []:
-                text_alias = str(alias).strip()
-                if text_alias:
-                    db.add(FoodAlias(food_id=row.id, alias=text_alias))
         db.commit()
 
 
@@ -3756,7 +3829,7 @@ def ensure_cooking_pantry_foods(engine: Engine) -> None:
 
     from sqlalchemy.orm import Session
 
-    from app.models.entities import Food, FoodAlias, FoodCategory, FoodPortion
+    from app.models.entities import Food, FoodCategory, FoodPortion
 
     seed_path = PROJECT_ROOT / "seeds" / "foods_cooking_pantry.json"
     if not seed_path.is_file():
@@ -3826,7 +3899,6 @@ def ensure_cooking_pantry_foods(engine: Engine) -> None:
             protein_100 = float(item["protein_100g"])
             carbs_100 = float(item["carbs_100g"])
             fat_100 = float(item["fat_100g"])
-            sodium_100 = item.get("sodium_100mg")
             scale = serving_grams / 100.0
             cover = (item.get("image_url") or "").strip().replace("\\", "/").lstrip("/") or f"foods/{slug}.jpg"
             if not (media_root / cover).is_file():
@@ -3834,7 +3906,6 @@ def ensure_cooking_pantry_foods(engine: Engine) -> None:
             cat_slug = cat_slug_item
             fields = {
                 "name_vi": str(item["name_vi"]),
-                "name_en": item.get("name_en"),
                 "category_id": cat_ids.get(cat_slug),
                 "serving_size": str(item.get("serving_size") or "100g"),
                 "serving_grams": serving_grams,
@@ -3842,7 +3913,6 @@ def ensure_cooking_pantry_foods(engine: Engine) -> None:
                 "protein_g": round(protein_100 * scale, 2),
                 "carbs_g": round(carbs_100 * scale, 2),
                 "fat_g": round(fat_100 * scale, 2),
-                "sodium_mg": None if sodium_100 is None else round(float(sodium_100) * scale, 2),
                 "is_common": True,
                 "tags": item.get("tags") or ["gia-vi"],
                 "food_kind": "ingredient",
@@ -3852,12 +3922,6 @@ def ensure_cooking_pantry_foods(engine: Engine) -> None:
                 "protein_100g": protein_100,
                 "carbs_100g": carbs_100,
                 "fat_100g": fat_100,
-                "sodium_100mg": None if sodium_100 is None else float(sodium_100),
-                "density_g_per_ml": (
-                    None
-                    if item.get("density_g_per_ml") is None
-                    else float(item["density_g_per_ml"])
-                ),
                 "source_ref": item.get("source_ref") or "usda-vn-table",
                 "confidence": str(item.get("confidence") or "estimated"),
                 "macro_roles": item.get("macro_roles") or ["produce"],
@@ -3893,11 +3957,6 @@ def ensure_cooking_pantry_foods(engine: Engine) -> None:
                         sort_order=int(portion.get("sort_order") or i),
                     )
                 )
-            db.query(FoodAlias).filter(FoodAlias.food_id == row.id).delete()
-            for alias in item.get("aliases") or []:
-                text_alias = str(alias).strip()
-                if text_alias:
-                    db.add(FoodAlias(food_id=row.id, alias=text_alias))
         db.commit()
 
 
@@ -3911,9 +3970,45 @@ def ensure_pushup_challenge_sessions(engine: Engine) -> None:
         _apply_schema_file(conn, schema_dir / "033_pushup_challenge_sessions.sql")
 
 
-def ensure_challenge_payments(engine: Engine) -> None:
-    """Retired: challenge payment tables are dropped in 054."""
-    return
+def ensure_drop_ui_unreferenced_tables(engine: Engine) -> None:
+    """Drop tables no longer read or written by the UI request path."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    tables = (
+        "meal_plan_items",
+        "meal_plans",
+        "shop_month_product_costs",
+        "shop_month_costs",
+        "oauth_accounts",
+        "exports",
+    )
+    with engine.begin() as conn:
+        for table in tables:
+            if _table_exists(conn, table, sqlite=is_sqlite):
+                conn.execute(text(f"DROP TABLE {table}"))
+
+
+def ensure_drop_password_reset_tokens(engine: Engine) -> None:
+    """Forgot-password tokens are no longer issued."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    with engine.begin() as conn:
+        if _table_exists(conn, "password_reset_tokens", sqlite=is_sqlite):
+            conn.execute(text("DROP TABLE IF EXISTS password_reset_tokens"))
+
+
+def ensure_user_is_active(engine: Engine) -> None:
+    """Staff accounts can be turned off without deleting the row."""
+    sqlite = engine.dialect.name == "sqlite"
+    with engine.begin() as conn:
+        if not _table_exists(conn, "users", sqlite=sqlite):
+            return
+        if _has_column(conn, "users", "is_active", sqlite=sqlite):
+            return
+        ddl = (
+            "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1"
+            if sqlite
+            else "ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT TRUE"
+        )
+        conn.execute(text(ddl))
 
 
 def ensure_user_roles_normalized(engine: Engine) -> None:
@@ -3929,13 +4024,12 @@ def ensure_food_catalog_audit_cleanup(engine: Engine) -> None:
 
     When seeds/foods_catalog_perfect_v1.xlsx is present, skip nutrient patches and
     dish scaling — the perfect catalog ensure that runs after this is authoritative.
-    Still fills prep-state labels, olive-oil category, and merge aliases.
+    Still fills prep-state labels and the olive-oil category.
     """
     from sqlalchemy.orm import Session
 
-    from app.models.entities import Food, FoodAlias, FoodCategory
+    from app.models.entities import Food, FoodCategory
     from app.services.food_catalog_audit_cleanup import (
-        AUDIT_FOOD_MERGES,
         NUTRIENT_100G_PATCHES,
         PREP_STATE_PATCHES,
         correct_inflated_dish_serving,
@@ -3973,6 +4067,8 @@ def ensure_food_catalog_audit_cleanup(engine: Engine) -> None:
                     row.prep_state = str(patch["prep_state"])
                 if patch.get("confidence"):
                     row.confidence = str(patch["confidence"])
+                if patch.get("source_ref"):
+                    row.source_ref = str(patch["source_ref"])
                 serving = scale_serving_from_100g(
                     kcal_100g=kcal,
                     protein_100g=protein,
@@ -4036,38 +4132,6 @@ def ensure_food_catalog_audit_cleanup(engine: Engine) -> None:
             oil.category_id = oil_cat.id
             if oil.prep_state in (None, "raw"):
                 oil.prep_state = "processed"
-
-        # 6) Aliases: keep deprecated display names searchable on canonical rows.
-        merge_map = {**AUDIT_FOOD_MERGES}
-        for src_slug, dest_slug in merge_map.items():
-            src = db.query(Food).filter(Food.slug == src_slug).first()
-            dest = db.query(Food).filter(Food.slug == dest_slug).first()
-            if src is None or dest is None:
-                continue
-            aliases = {
-                a.alias.casefold()
-                for a in db.query(FoodAlias).filter(FoodAlias.food_id == dest.id)
-            }
-            for candidate in (src.name_vi, src.name_en, src.slug.replace("-", " ")):
-                text_alias = (candidate or "").strip()
-                if not text_alias or text_alias.casefold() in aliases:
-                    continue
-                if text_alias.casefold() == (dest.name_vi or "").casefold():
-                    continue
-                db.add(FoodAlias(food_id=dest.id, alias=text_alias))
-                aliases.add(text_alias.casefold())
-
-        if not perfect_present:
-            from app.services.food_energy import apply_energy_alignment_food as _align_food
-
-            cat_slugs = {c.id: c.slug for c in db.query(FoodCategory).all()}
-            for row in (
-                db.query(Food)
-                .filter(Food.owner_user_id.is_(None))
-                .filter(Food.food_kind != "dish")
-                .all()
-            ):
-                _align_food(row, category_slug=cat_slugs.get(row.category_id))
 
         db.commit()
 
@@ -4135,27 +4199,8 @@ def ensure_food_display_names(engine: Engine) -> None:
 
 
 def ensure_food_energy_alignment(engine: Engine) -> None:
-    """Align public raw-ingredient kcal to classic Atwater 4-4-9 (±5%)."""
-    from sqlalchemy.orm import Session
-
-    from app.models.entities import Food, FoodCategory
-    from app.services.food_energy import apply_energy_alignment_food
-
-    is_sqlite = engine.dialect.name == "sqlite"
-    with engine.connect() as conn:
-        if not _foods_table_exists(conn, sqlite=is_sqlite):
-            return
-
-    with Session(engine) as db:
-        cats = {c.id: c.slug for c in db.query(FoodCategory).all()}
-        for row in (
-            db.query(Food)
-            .filter(Food.owner_user_id.is_(None))
-            .filter(Food.food_kind != "dish")
-            .all()
-        ):
-            apply_energy_alignment_food(row, category_slug=cats.get(row.category_id))
-        db.commit()
+    """Published kcal stays. 4P+4C+9F is not written onto foods."""
+    del engine
 
 
 def ensure_fruit_tags(engine: Engine) -> None:
@@ -4163,7 +4208,7 @@ def ensure_fruit_tags(engine: Engine) -> None:
     from sqlalchemy.orm import Session
     from sqlalchemy.orm.attributes import flag_modified
 
-    from app.models.entities import Food, FoodAlias
+    from app.models.entities import Food
     from app.services.food_picker_roles import (
         food_looks_like_fruit,
         fruit_slugs_from_catalog_v2,
@@ -4198,13 +4243,6 @@ def ensure_fruit_tags(engine: Engine) -> None:
             cleaned = strip_fruit_place_name(row.name_vi)
             prev = str(row.name_vi or "").strip()
             if cleaned and cleaned != prev:
-                exists = (
-                    db.query(FoodAlias)
-                    .filter(FoodAlias.food_id == row.id, FoodAlias.alias == prev)
-                    .first()
-                )
-                if exists is None:
-                    db.add(FoodAlias(food_id=row.id, alias=prev))
                 row.name_vi = cleaned
                 changed = True
         if changed:
@@ -4229,7 +4267,7 @@ def ensure_starchy_vegetable_aisle(engine: Engine) -> None:
             return
         changed = False
         for row in db.query(Food).filter(Food.owner_user_id.is_(None)).all():
-            if not is_starchy_vegetable(slug=row.slug, name_vi=row.name_vi, name_en=row.name_en):
+            if not is_starchy_vegetable(slug=row.slug, name_vi=row.name_vi):
                 continue
             if row.category_id != produce.id:
                 row.category_id = produce.id

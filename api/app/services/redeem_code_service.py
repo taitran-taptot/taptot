@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import io
 from urllib.parse import quote
 import re
@@ -15,7 +14,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import BadRequestError, NotFoundError
-from app.core.pagination import PaginatedResponse, PaginationParams
 from app.models.entities import (
     ProductRedeemBatch,
     ProductRedeemCode,
@@ -53,7 +51,10 @@ def compact_alnum(raw: str | None) -> str:
 
 
 def is_test_code(raw: str | None) -> bool:
-    """Fixed reusable QA code. Never stored or consumed."""
+    """Reusable QA code. Only on a local/dev server; never stored or consumed."""
+    env = (get_settings().app_env or "").strip().lower()
+    if env not in {"development", "dev", "local"}:
+        return False
     return compact_alnum(raw) == DEV_TEST_CODE
 
 
@@ -267,23 +268,6 @@ class RedeemCodeService:
         rows.sort(key=lambda r: (rank.get(r.order_id or 0, 10_000), r.id))
         return [self.code_to_dict(r) for r in rows]
 
-    def void_unused_for_order(self, order_id: int) -> int:
-        return (
-            self.db.query(ProductRedeemCode)
-            .filter(
-                ProductRedeemCode.order_id == int(order_id),
-                ProductRedeemCode.status == STATUS_UNUSED,
-            )
-            .update(
-                {
-                    "status": STATUS_VOID,
-                    "reservation_token": None,
-                    "reserved_at": None,
-                },
-                synchronize_session=False,
-            )
-        )
-
     def revoke_for_order(self, order_id: int) -> dict[str, int]:
         """Void all order codes and hard-delete plans created from redeemed codes.
 
@@ -328,66 +312,6 @@ class RedeemCodeService:
             )
         )
         return {"voided": int(voided or 0), "deleted_plans": deleted_plans}
-
-    def list_codes(
-        self,
-        pagination: PaginationParams,
-        *,
-        batch_id: int | None = None,
-        product_id: int | None = None,
-        status: str | None = None,
-        include_qr: bool = False,
-    ) -> PaginatedResponse[dict]:
-        query = self.db.query(ProductRedeemCode)
-        if batch_id is not None:
-            query = query.filter(ProductRedeemCode.batch_id == int(batch_id))
-        if status:
-            query = query.filter(ProductRedeemCode.status == status)
-        if product_id is not None:
-            query = query.join(
-                ProductRedeemBatch,
-                ProductRedeemBatch.id == ProductRedeemCode.batch_id,
-            ).filter(ProductRedeemBatch.product_id == int(product_id))
-        total = query.count()
-        rows = (
-            query.order_by(ProductRedeemCode.id.desc())
-            .offset(pagination.offset)
-            .limit(pagination.page_size)
-            .all()
-        )
-        return PaginatedResponse.create(
-            [self.code_to_dict(r, include_qr=include_qr) for r in rows],
-            total,
-            pagination.page,
-            pagination.page_size,
-        )
-
-    def list_batches(self, pagination: PaginationParams) -> PaginatedResponse[dict]:
-        query = self.db.query(ProductRedeemBatch)
-        total = query.count()
-        rows = (
-            query.order_by(ProductRedeemBatch.id.desc())
-            .offset(pagination.offset)
-            .limit(pagination.page_size)
-            .all()
-        )
-        return PaginatedResponse.create(
-            [self.batch_to_dict(r) for r in rows],
-            total,
-            pagination.page,
-            pagination.page_size,
-        )
-
-    def void_code(self, code_id: int) -> dict[str, Any]:
-        row = self.db.get(ProductRedeemCode, int(code_id))
-        if row is None:
-            raise NotFoundError("ProductRedeemCode", code_id)
-        if row.status != STATUS_UNUSED or _reservation_active(row):
-            raise BadRequestError("Chỉ hủy được mã chưa dùng.")
-        row.status = STATUS_VOID
-        self.db.commit()
-        self.db.refresh(row)
-        return self.code_to_dict(row)
 
     def reserve(self, raw: str | None) -> str | None:
         """Atomically reserve one unused code while a plan is being generated."""
@@ -507,70 +431,6 @@ class RedeemCodeService:
             plan_id=int(plan_id),
             user_id=user_id,
         )
-
-    def print_html(self, batch_id: int) -> str:
-        batch = self.db.get(ProductRedeemBatch, int(batch_id))
-        if batch is None:
-            raise NotFoundError("ProductRedeemBatch", batch_id)
-        rows = (
-            self.db.query(ProductRedeemCode)
-            .filter(ProductRedeemCode.batch_id == batch.id)
-            .order_by(ProductRedeemCode.id.asc())
-            .all()
-        )
-        product_name = ""
-        if batch.product_id:
-            product = self.db.get(ShopProduct, batch.product_id)
-            if product:
-                product_name = product.name_vi or ""
-        cards = []
-        for row in rows:
-            url = gift_landing_url(row.code)
-            uri = qr_png_data_uri(url)
-            name_html = html.escape(product_name) if product_name else "TAPTOT"
-            code_html = html.escape(row.code)
-            cards.append(
-                "<article class='label'>"
-                f"<p class='brand'>TAPTOT</p>"
-                f"<p class='product'>{name_html}</p>"
-                f"<img src='{uri}' alt='QR {code_html}' />"
-                f"<p class='code'>{code_html}</p>"
-                "<p class='hint'>Quét QR hoặc nhập mã · dùng 1 lần</p>"
-                "</article>"
-            )
-        note = html.escape(batch.note or f"Lô #{batch.id}")
-        return f"""<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8" />
-  <title>Tem mã TAPTOT — {note}</title>
-  <style>
-    * {{ box-sizing: border-box; }}
-    body {{ font-family: "Be Vietnam Pro", Arial, sans-serif; margin: 12px; color: #0f172a; }}
-    h1 {{ font-size: 14px; margin: 0 0 12px; }}
-    .sheet {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }}
-    .label {{
-      border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 8px 8px;
-      text-align: center; break-inside: avoid; page-break-inside: avoid;
-    }}
-    .brand {{ font-weight: 800; letter-spacing: 0.08em; margin: 0; font-size: 13px; color: #16a34a; }}
-    .product {{ margin: 2px 0 6px; font-size: 11px; color: #64748b; }}
-    img {{ width: 112px; height: 112px; }}
-    .code {{ font-family: ui-monospace, Consolas, monospace; font-size: 16px; font-weight: 800; margin: 6px 0 2px; }}
-    .hint {{ margin: 0; font-size: 10px; color: #64748b; }}
-    @media print {{
-      body {{ margin: 8mm; }}
-      h1 {{ display: none; }}
-    }}
-  </style>
-</head>
-<body>
-  <h1>Tem mã trên sản phẩm — {note} ({len(rows)} tem)</h1>
-  <div class="sheet">
-    {"".join(cards)}
-  </div>
-</body>
-</html>"""
 
     def batch_to_dict(
         self,

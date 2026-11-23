@@ -53,13 +53,6 @@ class EmailService:
                 server.login(settings.smtp_user, settings.smtp_password)
             server.sendmail(settings.smtp_from, [to], msg.as_string())
 
-    def send_password_reset(self, to: str, reset_url: str) -> None:
-        self.send(
-            to,
-            "Đặt lại mật khẩu TAPTOT",
-            f"<p>Nhấn vào link để đặt lại mật khẩu:</p><p><a href='{reset_url}'>{reset_url}</a></p>",
-        )
-
     def send_verification(self, to: str, verify_url: str) -> None:
         self.send(
             to,

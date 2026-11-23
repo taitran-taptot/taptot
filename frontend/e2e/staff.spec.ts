@@ -10,12 +10,11 @@ async function login(page: Page, email: string) {
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 }
 
-test("public signup redirects to staff login", async ({ page }) => {
+test("public signup page is not found", async ({ page }) => {
   const state: MockState = { user: null, orderPosts: 0 };
   await installApiMocks(page, state);
-  await page.goto("/dang-ky");
-  await expect(page).toHaveURL(/\/dang-nhap/);
-  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+  const response = await page.goto("/dang-ky");
+  expect(response?.status()).toBe(404);
 });
 
 test("admin sees stats and orders", async ({ page }) => {
@@ -24,6 +23,13 @@ test("admin sees stats and orders", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Thống kê" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Quản trị đơn hàng" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Thống kê shop" })).toBeVisible();
+  await page.getByRole("button", { name: "Tài khoản" }).click();
+  await page.getByRole("button", { name: "Nhân viên" }).click();
+  await expect(page.getByText("Lan")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Trạng thái Lan" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lưu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sửa" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xóa" })).toBeVisible();
 });
 
 test("coach sees only own plan tabs", async ({ page }) => {
@@ -34,6 +40,21 @@ test("coach sees only own plan tabs", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Đổi mật khẩu" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Thống kê" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Quản trị đơn hàng" })).toHaveCount(0);
+});
+
+test("employee sees consultation, orders, and limited stats", async ({ page }) => {
+  await login(page, "nv@example.com");
+  await expect(page).toHaveURL(/\/tai-khoan/);
+  await expect(page.getByRole("button", { name: "Thống kê" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quản trị đơn hàng" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng ký tư vấn" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lịch của tôi" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tạo HLV" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Thống kê" }).click();
+  await expect(page.getByRole("heading", { name: "Trạng thái đơn" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kho" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Doanh thu theo tháng" })).toHaveCount(0);
 });
 
 test("collaborator sees only the promo tab", async ({ page }) => {

@@ -126,6 +126,33 @@ export const shopApi = {
       {},
       auth,
     ),
+  adminExportOrders: async (
+    p: {
+      order_status?: string;
+      payment_method?: string;
+      created_from?: string;
+      created_to?: string;
+      product_id?: number;
+      sort?: "asc" | "desc";
+    } = {},
+  ) => {
+    const res = await fetch(
+      `${API_BASE}/admin/shop/orders/export.xlsx${qs({
+        order_status: p.order_status,
+        payment_method: p.payment_method,
+        created_from: p.created_from,
+        created_to: p.created_to,
+        product_id: p.product_id,
+        sort: p.sort,
+      })}`,
+      {
+        credentials: "include",
+        headers: { Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      },
+    );
+    if (!res.ok) throw new Error("Không xuất được đơn hàng.");
+    await _savePdf(res, "don-hang.xlsx");
+  },
   adminUpdateOrderStatus: (id: number, order_status: string) =>
     apiFetch<ShopOrder>(
       `/admin/shop/orders/${id}`,

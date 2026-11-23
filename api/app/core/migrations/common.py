@@ -10,7 +10,7 @@ def _auth_tables_exist(conn) -> bool:
         text(
             "SELECT EXISTS ("
             "SELECT 1 FROM information_schema.tables "
-            "WHERE table_schema = 'public' AND table_name = 'password_reset_tokens'"
+            "WHERE table_schema = 'public' AND table_name = 'email_verification_tokens'"
             ")"
         )
     ).scalar()
@@ -106,6 +106,11 @@ def _normalize_seed_ingredients(raw) -> list[dict]:
                 "note": (str(item.get("note") or "").strip() or None),
             }
         )
+        if "eaten_grams" in item and item.get("eaten_grams") is not None:
+            try:
+                out[-1]["eaten_grams"] = float(item["eaten_grams"])
+            except (TypeError, ValueError):
+                pass
     return out
 
 

@@ -195,39 +195,22 @@ def test_finance_board_month_costs_and_lifetime_profit():
     )
     db.commit()
 
-    service = AdminStatsService(db)
-    service.set_month_costs(
-        2026,
-        1,
-        50000,
-        30000,
-        [{"product_id": band.id, "cost_vnd": 100000}],
-    )
-    service.set_month_costs(
-        2026,
-        2,
-        10000,
-        0,
-        [{"product_id": band.id, "cost_vnd": 0}],
-    )
-    service.set_month_costs(2025, 12, 20000, 0, [])
-
-    board = service.finance_board(2026)
+    board = AdminStatsService(db).finance_board(2026)
     life = board["lifetime"]
     assert life["orders"] == 2
     assert life["revenue_vnd"] == 1400000
-    assert life["operating_vnd"] == 80000
-    assert life["marketing_vnd"] == 30000
-    assert life["profit_vnd"] == 1090000
+    assert "profit_vnd" not in life
+    assert "operating_vnd" not in life
+    assert "marketing_vnd" not in life
 
     january = board["months"][0]
     assert january["revenue_vnd"] == 1000000
     assert january["units_by_product"][0]["units"] == 2
-    assert january["cogs_vnd"] == 200000
-    assert january["profit_vnd"] == 720000
+    assert "cogs_vnd" not in january
+    assert "profit_vnd" not in january
     february_row = board["months"][1]
     assert february_row["revenue_vnd"] == 400000
-    assert february_row["profit_vnd"] == 390000
+    assert "profit_vnd" not in february_row
     product = board["products"][0]
     assert product["months"][0]["units"] == 2
     assert product["months"][0]["revenue_vnd"] == 1000000
@@ -380,18 +363,12 @@ def test_finance_cash_collected_and_product_profit():
         )
     )
     db.commit()
-    AdminStatsService(db).set_month_costs(
-        2026,
-        1,
-        0,
-        0,
-        [{"product_id": band.id, "cost_vnd": 100000}],
-    )
 
     board = AdminStatsService(db).finance_board(2026)
     assert board["lifetime"]["collected_vnd"] == 800000
     assert board["lifetime"]["uncollected_vnd"] == 300000
     january = board["products"][0]["months"][0]
     assert january["revenue_vnd"] == 500000
-    assert january["profit_vnd"] == 400000
-    assert board["months"][0]["profit_vnd"] == 1100000 - 100000
+    assert january["units"] == 1
+    assert "profit_vnd" not in january
+    assert "profit_vnd" not in board["months"][0]

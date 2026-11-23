@@ -230,6 +230,7 @@ def _challenge_catalog():
         "Glute Bridge",
         "Jumping Jack",
         "Running Intervals",
+        "Mountain Climber",
         "Trail Run",
         "Shadow Boxing",
         "Hiking",
@@ -462,9 +463,33 @@ def test_challenge_trail_run_uses_minutes():
     assert len(middle) == 1
     assert middle[0].exercise_id == ids["Running Intervals"]
     assert middle[0].reps == "20-30 giây"
-    # Day 58 is month 2 and prefers trail run.
-    later = PlanDayIn(
+    # Day 58 is month 2 and prefers Mountain Climber, dosed in seconds.
+    climber_day = PlanDayIn(
         day_number=58,
+        split_role="pull",
+        exercises=[
+            PlanExerciseIn(exercise_id=ids["Dumbbell Row Bilateral"], sets=3, reps="8-12", section="main"),
+        ],
+    )
+    apply_kit_mains(
+        climber_day,
+        db,
+        equipment_slugs=["dumbbell"],
+        fitness_baseline={"test_kit": "dumbbell"},
+        experience_level=1,
+        session_minutes=60,
+        meta_by_id={},
+        home_session=True,
+        challenge_session=True,
+    )
+    climber = [ex for ex in climber_day.exercises if ex.section == "cardio"]
+    assert len(climber) == 1
+    assert climber[0].exercise_id == ids["Mountain Climber"]
+    assert climber[0].sets >= 2
+    assert climber[0].reps == "20-30 giây"
+    # Day 85 is month 3 and prefers trail run.
+    later = PlanDayIn(
+        day_number=85,
         split_role="pull",
         exercises=[
             PlanExerciseIn(exercise_id=ids["Dumbbell Row Bilateral"], sets=3, reps="8-12", section="main"),
@@ -486,6 +511,131 @@ def test_challenge_trail_run_uses_minutes():
     assert cardio[0].exercise_id == ids["Trail Run"]
     assert cardio[0].sets == 1
     assert cardio[0].reps == "12 phút"
+    db.close()
+
+
+def _abs_ids_on(day: PlanDayIn) -> list[int]:
+    return [ex.exercise_id for ex in day.exercises if ex.section == "main"]
+
+
+def test_abs_focus_uses_both_moves_at_two_sets():
+    db, ids = _challenge_catalog()
+    day = PlanDayIn(
+        day_number=1,
+        split_role="push",
+        exercises=[
+            PlanExerciseIn(
+                exercise_id=ids["Dumbbell Bench Press"], sets=3, reps="8-12", section="main"
+            ),
+        ],
+    )
+    apply_kit_mains(
+        day,
+        db,
+        equipment_slugs=["dumbbell"],
+        fitness_baseline={"test_kit": "dumbbell"},
+        experience_level=1,
+        session_minutes=60,
+        meta_by_id={},
+        home_session=True,
+        challenge_session=True,
+        focus_keys=["bung"],
+    )
+    mains = [ex for ex in day.exercises if ex.section == "main"]
+    twist = next(ex for ex in mains if ex.exercise_id == ids["Bodyweight Russian Twist"])
+    bug = next(ex for ex in mains if ex.exercise_id == ids["Dead Bug"])
+    plank = next(ex for ex in mains if ex.exercise_id == ids["Front Plank on Elbows"])
+    assert twist.sets == 2 and twist.reps == "12-15"
+    assert bug.sets == 2 and bug.reps == "12-15"
+    assert plank.sets == 1
+    main_ids = [ex.exercise_id for ex in mains]
+    assert ids["Elbow Side Plank"] not in main_ids
+    assert ids["V-Up"] not in main_ids
+
+    aliased = PlanDayIn(
+        day_number=1,
+        split_role="push",
+        exercises=[
+            PlanExerciseIn(
+                exercise_id=ids["Dumbbell Bench Press"], sets=3, reps="8-12", section="main"
+            ),
+        ],
+    )
+    apply_kit_mains(
+        aliased,
+        db,
+        equipment_slugs=["dumbbell"],
+        fitness_baseline={"test_kit": "dumbbell"},
+        experience_level=1,
+        session_minutes=60,
+        meta_by_id={},
+        home_session=True,
+        challenge_session=True,
+        focus_keys=["eo"],
+    )
+    alias_ids = _abs_ids_on(aliased)
+    assert ids["Bodyweight Russian Twist"] in alias_ids
+    assert ids["Dead Bug"] in alias_ids
+
+    plain = _apply_challenge(
+        db, ids, role="push", day_number=1, minutes=60, first="Dumbbell Bench Press"
+    )
+    plain_ids = _abs_ids_on(plain)
+    assert ids["Elbow Side Plank"] in plain_ids
+    assert not (
+        ids["Bodyweight Russian Twist"] in plain_ids and ids["Dead Bug"] in plain_ids
+    )
+
+    short = PlanDayIn(
+        day_number=1,
+        split_role="push",
+        exercises=[
+            PlanExerciseIn(
+                exercise_id=ids["Dumbbell Bench Press"], sets=3, reps="8-12", section="main"
+            ),
+        ],
+    )
+    apply_kit_mains(
+        short,
+        db,
+        equipment_slugs=["dumbbell"],
+        fitness_baseline={"test_kit": "dumbbell"},
+        experience_level=1,
+        session_minutes=45,
+        meta_by_id={},
+        home_session=True,
+        focus_keys=["bung"],
+    )
+    short_ids = _abs_ids_on(short)
+    assert ids["Bodyweight Russian Twist"] not in short_ids
+    assert ids["Dead Bug"] not in short_ids
+    assert ids["Front Plank on Elbows"] not in short_ids
+
+    home = PlanDayIn(
+        day_number=31,
+        split_role="push",
+        exercises=[
+            PlanExerciseIn(
+                exercise_id=ids["Dumbbell Bench Press"], sets=3, reps="8-12", section="main"
+            ),
+        ],
+    )
+    apply_kit_mains(
+        home,
+        db,
+        equipment_slugs=["dumbbell"],
+        fitness_baseline={"test_kit": "dumbbell"},
+        experience_level=1,
+        session_minutes=60,
+        meta_by_id={},
+        home_session=True,
+        focus_keys=["bung"],
+    )
+    home_ids = _abs_ids_on(home)
+    assert ids["Bodyweight Russian Twist"] in home_ids
+    assert ids["Dead Bug"] in home_ids
+    assert ids["Elbow Side Plank"] not in home_ids
+    assert ids["V-Up"] not in home_ids
     db.close()
 
 

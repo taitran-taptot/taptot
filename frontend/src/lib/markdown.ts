@@ -13,16 +13,6 @@ function escAttr(s: string): string {
   return esc(s).replace(/"/g, "&quot;");
 }
 
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
 function inline(s: string): string {
   const linked = esc(s).replace(
     /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
@@ -45,6 +35,48 @@ function isSafeMediaUrl(url: string): boolean {
     }
   }
   return false;
+}
+
+function isTableRow(line: string): boolean {
+  return line.startsWith("|") && line.endsWith("|") && line.length > 2;
+}
+
+function splitCells(line: string): string[] {
+  let text = line.trim();
+  if (text.startsWith("|")) text = text.slice(1);
+  if (text.endsWith("|")) text = text.slice(0, -1);
+  return text.split("|").map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const cells = splitCells(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")));
+}
+
+function renderTable(rows: string[]): string {
+  const hasHeader = rows.length > 1 && isTableSeparator(rows[1]);
+  const header = hasHeader ? splitCells(rows[0]) : [];
+  const bodyRows = (hasHeader ? rows.slice(2) : rows).filter((row) => !isTableSeparator(row));
+  const head = header
+    .map(
+      (cell) =>
+        `<th class="border-b border-slate-200 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-900">${inline(cell)}</th>`,
+    )
+    .join("");
+  const body = bodyRows
+    .map(
+      (row) =>
+        `<tr>${splitCells(row)
+          .map((cell) => `<td class="border-b border-slate-100 px-3 py-2 align-top">${inline(cell)}</td>`)
+          .join("")}</tr>`,
+    )
+    .join("");
+  return (
+    `<div class="my-4 overflow-x-auto">` +
+    `<table class="w-full min-w-[20rem] border-collapse">` +
+    (head ? `<thead><tr>${head}</tr></thead>` : "") +
+    `<tbody>${body}</tbody></table></div>`
+  );
 }
 
 function renderFigure(alt: string, url: string): string {
@@ -84,10 +116,28 @@ export function renderMarkdown(md: string): string {
     }
   };
 
-  for (const raw of lines) {
-    const line = raw.trim();
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
     if (!line) {
       closeList();
+      continue;
+    }
+
+    if (line === "---" || line === "***") {
+      closeList();
+      html.push('<hr class="my-6 border-slate-200" />');
+      continue;
+    }
+
+    if (isTableRow(line)) {
+      closeList();
+      const rows: string[] = [];
+      while (i < lines.length && isTableRow(lines[i].trim())) {
+        rows.push(lines[i].trim());
+        i += 1;
+      }
+      i -= 1;
+      html.push(renderTable(rows));
       continue;
     }
 
@@ -147,61 +197,4 @@ export function renderMarkdown(md: string): string {
   }
   closeList();
   return html.join("");
-}
-
-function stripTags(s: string): string {
-  return decodeEntities(s.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
-}
-
-function inlineHtmlToMd(s: string): string {
-  let out = s.replace(/\u00a0/g, " ");
-  for (let i = 0; i < 8; i += 1) {
-    const next = out
-      .replace(/<(em|i)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, inner) => `_${inner}_`)
-      .replace(/<(strong|b)\b[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, inner) => `**${inner}**`)
-      .replace(
-        /<span\b[^>]*style="[^"]*font-style:\s*italic[^"]*"[^>]*>([\s\S]*?)<\/span>/gi,
-        (_m, inner) => `_${inner}_`,
-      )
-      .replace(
-        /<span\b[^>]*style="[^"]*font-weight:\s*(bold|[6-9]00)[^"]*"[^>]*>([\s\S]*?)<\/span>/gi,
-        (_m, _w, inner) => `**${inner}**`,
-      );
-    if (next === out) break;
-    out = next;
-  }
-  return stripTags(out);
-}
-
-function listItems(inner: string): string[] {
-  return [...inner.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => inlineHtmlToMd(m[1]));
-}
-
-/** Convert contentEditable / pasted HTML to the markdown subset `renderMarkdown` understands. */
-export function htmlToMarkdown(html: string): string {
-  let s = (html || "").replace(/\r\n/g, "\n").replace(/\u00a0/g, " ");
-  s = s.replace(/<ul\b[^>]*>([\s\S]*?)<\/ul>/gi, (_m, inner) => {
-    const items = listItems(inner).filter(Boolean);
-    return items.length ? `${items.map((t) => `- ${t}`).join("\n")}\n` : "";
-  });
-  s = s.replace(/<ol\b[^>]*>([\s\S]*?)<\/ol>/gi, (_m, inner) => {
-    const items = listItems(inner).filter(Boolean);
-    return items.length ? `${items.map((t, i) => `${i + 1}. ${t}`).join("\n")}\n` : "";
-  });
-  s = s.replace(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, n, inner) => {
-    const text = inlineHtmlToMd(inner);
-    return text ? `${"#".repeat(Number(n))} ${text}\n` : "";
-  });
-  s = s.replace(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/gi, (_m, inner) => {
-    const text = inlineHtmlToMd(inner);
-    return text ? `> ${text}\n` : "";
-  });
-  s = s.replace(/<br\s*\/?>/gi, "\n");
-  s = s.replace(/<\/(p|div|h[1-3])>/gi, "\n");
-  s = s.replace(/<(p|div)[^>]*>/gi, "");
-  s = s
-    .split("\n")
-    .map((line) => inlineHtmlToMd(line))
-    .join("\n");
-  return s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }

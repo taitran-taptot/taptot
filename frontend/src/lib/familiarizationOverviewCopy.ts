@@ -1,21 +1,20 @@
 import type { PlanInsights } from "@/lib/plansApi";
 
-export const FAMILIARIZATION_MISSION_VI =
-  "Bạn đang ở cấp 1 — nhập môn.\n" +
-  "Mỗi tuần 3 buổi xen kẽ tập toàn thân.\n" +
-  "Tuần 1–2 học form chống đẩy tường và chèo cặp sách hai tay;\n" +
-  "Tuần 3 chuyển chèo một tay và chống đẩy quỳ; tuần 4 củng cố, buổi cuối giảm tải.";
+export const FAMILIARIZATION_MISSION_TITLE_VI = "Bạn cần làm gì";
 
-export const FAMILIARIZATION_HERO_RECAP_VI =
-  "Lộ trình cho người làm công việc văn phòng, muốn cải thiện sức khỏe cho cuộc sống hàng ngày nhưng lại chưa có kinh nghiệm tập luyện, chưa từng hoặc rất ít vận động";
+export const FAMILIARIZATION_MISSION_VI = [
+  "Hãy cảm nhận cơ thể ở từng bài tập để làm quen với động tác.",
+  "Chú ý hít thở đều, không nín thở hoặc thở dốc.",
+  "Nếu mệt quá hãy giảm số lần hoặc nghỉ thêm 30–60 giây.",
+  "Nạp đủ đạm 1,6–2,0 g/kg cân nặng mỗi ngày từ món quen (trứng, thịt nạc, cá, đậu).",
+  "Uống khoảng 40–45 ml nước/kg, ngủ 7–8,5 tiếng trước 23h.",
+  "Ngày nghỉ đi bộ nhẹ 15–20 phút.",
+]
+  .map((line, i) => `${i + 1}. ${line}`)
+  .join("\n");
 
 const OUTCOME_CLOSING_VI =
   "Đây sẽ là nền tảng để bạn tiếp tục tập luyện lên cao hơn hoặc tham gia các thử thách của TAPTOT.";
-
-export const FAMILIARIZATION_NUTRITION_PRINCIPLES_VI =
-  "Nạp đủ đạm 1,6–2,0 g/kg cân nặng mỗi ngày từ món quen (trứng, thịt nạc, cá, đậu).\n" +
-  "Uống khoảng 40–45 ml nước/kg, ngủ 7–8,5 tiếng trước 23h.\n" +
-  "Ngày nghỉ đi bộ nhẹ 15–20 phút.";
 
 function viInt(value: number): string {
   return Math.round(value).toLocaleString("vi-VN");
@@ -92,9 +91,9 @@ function stripProteinClause(text: string): string {
   return text.replace(/\s*\(đạm [^)]+\)/gi, "");
 }
 
-export function familiarizationNutritionVi(
+export function familiarizationMissionVi(
   weightGoal: PlanInsights["weight_goal"] | null | undefined,
 ): string {
-  if (!weightGoal) return FAMILIARIZATION_NUTRITION_PRINCIPLES_VI;
-  return `${familiarizationWeightGoalCopyVi(weightGoal)}\n${FAMILIARIZATION_NUTRITION_PRINCIPLES_VI}`;
+  if (!weightGoal) return FAMILIARIZATION_MISSION_VI;
+  return `${FAMILIARIZATION_MISSION_VI}\n\n${familiarizationWeightGoalCopyVi(weightGoal)}`;
 }

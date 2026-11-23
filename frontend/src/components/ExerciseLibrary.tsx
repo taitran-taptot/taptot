@@ -171,13 +171,6 @@ export default function ExerciseLibrary() {
   const activeFilters =
     muscleIds.length + (bodyweightOnly ? 1 : 0) + equipSlugs.length;
 
-  const clearAll = () => {
-    setMuscleIds([]);
-    setBodyweightOnly(false);
-    setEquipSlugs([]);
-    syncEquipmentQuery([]);
-  };
-
   const load = useCallback(
     async (nextPage: number, append: boolean) => {
       setLoading(true);
@@ -311,18 +304,10 @@ export default function ExerciseLibrary() {
             )}
           </div>
 
-          <div className="mb-3 flex items-center gap-3">
+          <div className="mb-3">
             <p className="text-sm text-slate-400">
               {total.toLocaleString("vi-VN")} bài tập phù hợp
             </p>
-            {activeFilters > 0 && (
-              <button
-                onClick={clearAll}
-                className="text-sm font-semibold text-brand-600 hover:underline"
-              >
-                Xóa bộ lọc ({activeFilters})
-              </button>
-            )}
           </div>
 
           {error && <div className="py-12 text-center text-rose-500">Lỗi tải dữ liệu: {error}</div>}

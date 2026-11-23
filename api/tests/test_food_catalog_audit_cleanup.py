@@ -17,24 +17,29 @@ def test_zero_macro_fish_patches_exist() -> None:
         assert float(patch["protein_100g"]) > 10
 
 
-def test_whey_isolate_is_per_100g_not_scoop() -> None:
-    patch = NUTRIENT_100G_PATCHES["whey-protein-isolate"]
-    atwater = (
-        4 * float(patch["protein_100g"])
-        + 4 * float(patch["carbs_100g"])
-        + 9 * float(patch["fat_100g"])
-    )
-    assert abs(float(patch["kcal_100g"]) - atwater) / atwater <= 0.05
-    serving = scale_serving_from_100g(
-        kcal_100g=float(patch["kcal_100g"]),
-        protein_100g=float(patch["protein_100g"]),
-        carbs_100g=float(patch["carbs_100g"]),
-        fat_100g=float(patch["fat_100g"]),
-        serving_grams=float(patch["serving_grams"]),
-    )
-    assert float(patch["serving_grams"]) == 20
-    assert 70 <= float(serving["calories"] or 0) <= 95
-    assert float(serving["protein_g"] or 0) == 20.0
+def test_whey_powder_mass_fits_in_100g() -> None:
+    for slug, protein_100, scoop_protein in (
+        ("whey-protein-isolate", 90.0, 18.0),
+        ("whey-protein-concentrate", 80.0, 16.0),
+    ):
+        patch = NUTRIENT_100G_PATCHES[slug]
+        solids = (
+            float(patch["protein_100g"])
+            + float(patch["carbs_100g"])
+            + float(patch["fat_100g"])
+        )
+        assert solids <= 100, slug
+        assert float(patch["protein_100g"]) == protein_100
+        serving = scale_serving_from_100g(
+            kcal_100g=float(patch["kcal_100g"]),
+            protein_100g=float(patch["protein_100g"]),
+            carbs_100g=float(patch["carbs_100g"]),
+            fat_100g=float(patch["fat_100g"]),
+            serving_grams=float(patch["serving_grams"]),
+        )
+        assert float(patch["serving_grams"]) == 20
+        assert 70 <= float(serving["calories"] or 0) <= 95
+        assert float(serving["protein_g"] or 0) == scoop_protein
 
 
 def test_egg_yolk_is_per_100g() -> None:

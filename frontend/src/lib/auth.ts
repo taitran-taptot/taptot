@@ -28,7 +28,7 @@ function localStore(): Storage | null {
   return window.localStorage;
 }
 
-const ACCOUNT_ROLES = new Set(["admin", "hlv", "ctv"]);
+const ACCOUNT_ROLES = new Set(["admin", "hlv", "ctv", "nv"]);
 
 export function isAccountRole(role?: string | null): boolean {
   return ACCOUNT_ROLES.has(role || "");
@@ -71,6 +71,10 @@ export function isHlv(role?: string | null): boolean {
 
 export function isCtv(role?: string | null): boolean {
   return role === "ctv";
+}
+
+export function isNv(role?: string | null): boolean {
+  return role === "nv";
 }
 
 export function isStaff(role?: string | null): boolean {

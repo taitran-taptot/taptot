@@ -72,29 +72,6 @@ class ScheduleCase:
     matrix_week_code: str
     equipment_list: tuple[str, ...] = field(default_factory=tuple)
 
-    def to_payload(self) -> dict:
-        female = self.gender == "female"
-        return {
-            "goal": "maintain",
-            "gender": self.gender,
-            "age": 28,
-            "height_cm": 162.0 if female else 175.0,
-            "weight_kg": 56.0 if female else 75.0,
-            "activity": "moderate",
-            "sessions_per_week": self.sessions_requested,
-            "session_minutes": self.session_minutes,
-            "location": self.location,
-            "focus_areas": [],
-            "extra_goals": [],
-            "equipment_list": list(self.equipment_list),
-            "food_ids": [],
-            "experience_level": self.experience_level,
-            "ai_suggest_equipment": False,
-            "no_equipment": self.no_equipment,
-            "ai_suggest_foods": False,
-            "duration_weeks": 4,
-        }
-
 
 def _expected_split(
     *,

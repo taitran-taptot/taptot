@@ -1,0 +1,38 @@
+flowchart LR
+  hlv(["HLV"])
+  ctv(["CTV"])
+  admin(["Admin"])
+
+  subgraph sys [Khu vực tài khoản TAPTOT]
+    auth(["UC-41..44 Đăng nhập, làm mới phiên,<br/>quên/đổi mật khẩu"])
+    stepup(["UC-45 Xác thực lại (step-up)"])
+    plans(["UC-07..11, 14 Quản lý lịch học viên,<br/>template, nhận lịch khách"])
+    myex(["UC-12, 13 Bài tập riêng,<br/>thực đơn mẫu"])
+    ctvstat(["UC-31 Thống kê mã giảm giá"])
+    orders(["UC-32 Quản lý đơn hàng"])
+    codes(["UC-25..27 Mã kích hoạt, in bìa"])
+    catalog(["UC-33..37 Sản phẩm, bài tập, dụng cụ,<br/>thực phẩm, cách nấu, kiến thức"])
+    fin(["UC-38 Thống kê tài chính"])
+    people(["UC-30, 39 Quản lý CTV, tạo HLV"])
+    leads(["UC-40 Lead tư vấn"])
+    site(["UC-48, 49 Nội dung trang, pháp lý"])
+  end
+
+  hlv --- auth
+  ctv --- auth
+  admin --- auth
+  hlv --- plans
+  hlv --- myex
+  admin --- plans
+  ctv --- ctvstat
+  admin --- orders
+  admin --- codes
+  admin --- catalog
+  admin --- fin
+  admin --- people
+  admin --- leads
+  admin --- site
+  orders -.->|"include"| stepup
+  catalog -.->|"include"| stepup
+  people -.->|"include"| stepup
+  site -.->|"include"| stepup

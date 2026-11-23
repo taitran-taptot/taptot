@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -14,9 +14,11 @@ from app.core.deps import (
     get_current_user_optional,
     require_admin,
     require_admin_write,
+    require_ops,
+    require_ops_write,
 )
 from app.core.security import Role
-from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.pagination import PaginationParams
 from app.services.redeem_code_service import RedeemCodeService
 from app.services.shop_service import ShopService, require_sepay_api_key
@@ -109,12 +111,6 @@ class BulkCoversIn(BaseModel):
 class BulkStatusIn(BaseModel):
     order_ids: list[int] = Field(min_length=1, max_length=100)
     order_status: str = Field(min_length=1, max_length=40)
-
-
-class RedeemBatchIn(BaseModel):
-    product_id: int | None = None
-    qty: int = Field(ge=1, le=200)
-    note: str | None = Field(default=None, max_length=200)
 
 
 @router.get("/shop/products")
@@ -278,7 +274,7 @@ def admin_delete_product(
 def admin_list_orders(
     pagination: Annotated[PaginationParams, Depends()],
     db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
+    _user: CurrentUser = Depends(require_ops),
     order_status: str | None = Query(default=None),
     payment_method: str | None = Query(default=None),
     created_from: date | None = Query(default=None),
@@ -297,16 +293,44 @@ def admin_list_orders(
     )
 
 
+@router.get("/admin/shop/orders/export.xlsx")
+def admin_export_orders(
+    db: Session = Depends(get_db),
+    _admin: CurrentUser = Depends(require_admin),
+    order_status: str | None = Query(default=None),
+    payment_method: str | None = Query(default=None),
+    created_from: date | None = Query(default=None),
+    created_to: date | None = Query(default=None),
+    product_id: int | None = Query(default=None, ge=1),
+    sort: Literal["asc", "desc"] = Query(default="desc"),
+):
+    content = ShopService(db).export_admin_orders_xlsx(
+        order_status=order_status,
+        payment_method=payment_method,
+        created_from=created_from,
+        created_to=created_to,
+        product_id=product_id,
+        sort=sort,
+    )
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="don-hang.xlsx"'},
+    )
+
+
 @router.patch("/admin/shop/orders/{order_id}")
 def admin_update_order(
     order_id: int,
     payload: AdminOrderPatch,
     db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin_write),
+    user: CurrentUser = Depends(require_ops_write),
 ):
     service = ShopService(db)
     if payload.order_status:
-        return service.update_order_status(order_id, payload.order_status)
+        return service.update_order_status(
+            order_id, payload.order_status, strict=user.role == Role.NV
+        )
     raise BadRequestError("Cần order_status")
 
 
@@ -314,9 +338,11 @@ def admin_update_order(
 def admin_bulk_order_status(
     payload: BulkStatusIn,
     db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin_write),
+    user: CurrentUser = Depends(require_ops_write),
 ):
-    return ShopService(db).bulk_update_order_status(payload.order_ids, payload.order_status)
+    return ShopService(db).bulk_update_order_status(
+        payload.order_ids, payload.order_status, strict=user.role == Role.NV
+    )
 
 
 def _order_sheet(order) -> dict:
@@ -409,12 +435,30 @@ def _covers_pdf_response(db: Session, order_ids: list[int], filename: str) -> Re
     )
 
 
+_NV_COVER_STATUSES = frozenset({"awaiting_confirm", "placed"})
+
+
+def _assert_employee_cover_orders(db: Session, user: CurrentUser, order_ids: list[int]) -> None:
+    if user.role != Role.NV:
+        return
+    from app.models.entities import ShopOrder
+
+    rows = db.query(ShopOrder).filter(ShopOrder.id.in_(order_ids)).all()
+    by_id = {row.id: row for row in rows}
+    missing = next((oid for oid in order_ids if oid not in by_id), None)
+    if missing is not None:
+        raise NotFoundError("ShopOrder", missing)
+    if any((by_id[oid].order_status or "") not in _NV_COVER_STATUSES for oid in order_ids):
+        raise ForbiddenError("Nhân viên chỉ in bìa đơn chờ xác nhận.")
+
+
 @router.post("/admin/shop/orders/activation-covers.pdf")
 def admin_bulk_activation_covers(
     payload: BulkCoversIn,
     db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
+    user: CurrentUser = Depends(require_ops),
 ):
+    _assert_employee_cover_orders(db, user, payload.order_ids)
     return _covers_pdf_response(db, payload.order_ids, "bia-hang-loat.pdf")
 
 
@@ -422,96 +466,18 @@ def admin_bulk_activation_covers(
 def admin_order_activation_covers(
     order_id: int,
     db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
+    user: CurrentUser = Depends(require_ops),
 ):
     from app.models.entities import ShopOrder
 
     order = db.get(ShopOrder, order_id)
     if not order:
         raise NotFoundError("ShopOrder", order_id)
+    _assert_employee_cover_orders(db, user, [order_id])
     slug = order.public_code or str(order_id)
     return _covers_pdf_response(db, [order_id], f"bia-{slug}.pdf")
-
-
-@router.get("/admin/shop/redeem-codes/{code_id}/cover.png")
-def admin_redeem_cover(
-    code_id: int,
-    db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
-):
-    from app.models.entities import ProductRedeemCode
-    from app.services.activation_cover import cover_png_bytes
-
-    row = db.get(ProductRedeemCode, code_id)
-    if not row:
-        raise NotFoundError("ProductRedeemCode", code_id)
-    return Response(
-        content=cover_png_bytes(row.code),
-        media_type="image/png",
-        headers={"Content-Disposition": f'inline; filename="bia-{row.code}.png"'},
-    )
 
 
 @router.get("/shop/redeem-codes/lookup")
 def lookup_redeem_code(code: str = Query(min_length=1), db: Session = Depends(get_db)):
     return RedeemCodeService(db).lookup(code)
-
-
-@router.post("/shop/redeem-codes/batches", status_code=201)
-def create_redeem_batch(
-    payload: RedeemBatchIn,
-    db: Session = Depends(get_db),
-    admin: CurrentUser = Depends(require_admin_write),
-):
-    return RedeemCodeService(db).create_batch(
-        admin_user_id=admin.id,
-        qty=payload.qty,
-        product_id=payload.product_id,
-        note=payload.note,
-    )
-
-
-@router.get("/shop/redeem-codes/batches")
-def list_redeem_batches(
-    pagination: Annotated[PaginationParams, Depends()],
-    db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
-):
-    return RedeemCodeService(db).list_batches(pagination)
-
-
-@router.get("/shop/redeem-codes/batches/{batch_id}/print", response_class=HTMLResponse)
-def print_redeem_batch(
-    batch_id: int,
-    db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
-):
-    return HTMLResponse(RedeemCodeService(db).print_html(batch_id))
-
-
-@router.get("/shop/redeem-codes")
-def list_redeem_codes(
-    pagination: Annotated[PaginationParams, Depends()],
-    db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin),
-    batch_id: int | None = Query(default=None),
-    product_id: int | None = Query(default=None),
-    status: str | None = Query(default=None),
-    include_qr: bool = Query(default=False),
-):
-    return RedeemCodeService(db).list_codes(
-        pagination,
-        batch_id=batch_id,
-        product_id=product_id,
-        status=status,
-        include_qr=include_qr,
-    )
-
-
-@router.post("/shop/redeem-codes/{code_id}/void")
-def void_redeem_code(
-    code_id: int,
-    db: Session = Depends(get_db),
-    _admin: CurrentUser = Depends(require_admin_write),
-):
-    return RedeemCodeService(db).void_code(code_id)

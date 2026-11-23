@@ -107,10 +107,6 @@ class VolumeBand:
     target_sets: int
     max_sets: int
 
-    @property
-    def min_sets(self) -> int:
-        return self.recommended_min
-
 
 def volume_family(muscle_slug: str | None, movement_pattern: str | None = None) -> str:
     slug = str(muscle_slug or "").strip().lower()

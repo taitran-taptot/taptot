@@ -90,7 +90,6 @@ import {
   giftCodeFromPathname,
   giftCodeFromQuery,
   giftCodeReady,
-  giftStartHref,
 } from "@/lib/giftCode";
 import { redeemCodeApi, type RedeemLookup } from "@/lib/shopApi";
 import { CONTACT_HREF } from "@/lib/trainers";
@@ -573,10 +572,11 @@ export default function PlanAiBuilder({
     // This effect hydrates state from external URL/sessionStorage sources once.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (code) setGiftCode(code);
-    if (code && !wantGiftGate) {
+    if (code) {
       redeemCodeApi
         .lookup(code)
         .then((d) => {
+          if (cancelled) return;
           if (d.valid) {
             setGiftLookup(d);
             setPathCodeInvalid(false);
@@ -584,15 +584,36 @@ export default function PlanAiBuilder({
             setChallengeOffer("challenge_100");
             setDirectionSelection({ kind: "challenge", offer: "challenge_100" });
             setDurationWeeks(CHALLENGE_WEEKS);
-            if (consumeChallengeGateContinue()) {
+            setAccessGateOpen(false);
+            const fromSticker = wantGiftGate;
+            const continuePersonalization = fromSticker || consumeChallengeGateContinue();
+            if (continuePersonalization) {
+              saveAiBuilderDraft({
+                ...captureDraft(),
+                step: 2,
+                direction: "challenge",
+                challengeOffer: "challenge_100",
+                durationWeeks: CHALLENGE_WEEKS,
+              });
               goToStep(2);
+              if (fromSticker) {
+                markChallengeGateContinue();
+                router.replace(`/batdau?code=${encodeURIComponent(code)}`);
+              }
             }
-          } else if (codeFromPath) {
+          } else if (wantGiftGate || codeFromPath) {
             setGiftLookup(d);
-            setPathCodeInvalid(true);
+            setGateCodeError("Mã không đúng");
+            setAccessGateOpen(true);
+            if (codeFromPath) setPathCodeInvalid(true);
           }
         })
         .catch(() => {
+          if (cancelled) return;
+          if (wantGiftGate || codeFromPath) {
+            setGateCodeError("Mã không đúng");
+            setAccessGateOpen(true);
+          }
           if (codeFromPath) setPathCodeInvalid(true);
         });
     }
@@ -626,11 +647,13 @@ export default function PlanAiBuilder({
       setChallengeOffer("challenge_100");
       setDirectionSelection({ kind: "challenge", offer: "challenge_100" });
       setDurationWeeks(CHALLENGE_WEEKS);
-      setGateCodeError("");
-      setAccessGateOpen(true);
+      if (!code) {
+        setGateCodeError("");
+        setAccessGateOpen(true);
+      }
     }
-    if (wantGiftGate && !wantFresh && !codeFromPath) {
-      if (params.get("nhap-ma") !== "1" || params.has("code")) {
+    if (wantGiftGate && !code && !wantFresh && !codeFromPath) {
+      if (params.get("nhap-ma") !== "1") {
         router.replace("/batdau?nhap-ma=1");
       }
     } else if (wantChallenge && !wantFresh && !codeFromPath) {
@@ -689,14 +712,23 @@ export default function PlanAiBuilder({
       }
       setGiftCode(formatted);
       setAccessGateOpen(false);
+      setDirectionMode("challenge_100");
+      setChallengeOffer("challenge_100");
+      setDirectionSelection({ kind: "challenge", offer: "challenge_100" });
+      setDurationWeeks(CHALLENGE_WEEKS);
       markChallengeGateContinue();
-      saveAiBuilderDraft(captureDraft());
-      const nextHref = giftStartHref(formatted);
-      if (pathname !== nextHref && pathname !== decodeURIComponent(nextHref)) {
-        router.push(nextHref);
-        return;
-      }
+      saveAiBuilderDraft({
+        ...captureDraft(),
+        step: 2,
+        direction: "challenge",
+        challengeOffer: "challenge_100",
+        durationWeeks: CHALLENGE_WEEKS,
+      });
       goToStep(2);
+      const next = `/batdau?code=${encodeURIComponent(formatted)}`;
+      if (`${pathname}${window.location.search}` !== next) {
+        router.replace(next);
+      }
     } catch {
       setGiftLookup({ valid: false, status: "invalid" });
       setGateCodeError("Mã không đúng");
@@ -1369,10 +1401,7 @@ export default function PlanAiBuilder({
         {familiarization && step === 2 && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-5">
-              <p className="type-kicker text-brand-700">
-                {FOUNDATION_WIZARD_INTRO[familiarizationPath].kicker}
-              </p>
-              <h2 className="mt-2 type-title text-slate-900">
+              <h2 className="type-title text-slate-900">
                 {brandRichText(FOUNDATION_WIZARD_INTRO[familiarizationPath].title)}
               </h2>
               <ul className="mt-4 space-y-3 text-sm leading-relaxed text-slate-700">
@@ -1956,14 +1985,17 @@ export default function PlanAiBuilder({
               <p className="type-kicker text-slate-900">
                 <BrandWordmark />
               </p>
-              <h2 className="mt-2 type-display text-slate-900">Nhập mã trên tem</h2>
+              <h2 className="mt-2 type-display text-slate-900">MÃ KÍCH HOẠT</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-500">
-                Dùng mã trên tem sản phẩm để tạo lịch tập và lịch ăn 100 ngày.
+                Dùng mã kích hoạt đính kèm theo dụng cụ để tạo lịch tập và lịch ăn 100 ngày. Nếu bạn chưa có mã, xem cách nhận mã miễn phí tại{" "}
+                <Link href="/mua-dung-cu" className="font-semibold text-brand-700 underline">
+                  đây
+                </Link>.
               </p>
             </div>
 
             <label className="mt-6 block text-sm font-bold text-slate-700" htmlFor="challenge-gift-code">
-              Mã trên tem sản phẩm
+              Nhập mã kích hoạt lịch tập
             </label>
             <div className="relative mt-2">
               <input

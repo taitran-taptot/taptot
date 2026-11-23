@@ -1,0 +1,14 @@
+stateDiagram-v2
+  direction LR
+  state "Mới<br/>new" as new
+  state "Đã liên hệ<br/>contacted" as contacted
+  state "Chốt<br/>won" as won
+  state "Không chốt<br/>lost" as lost
+
+  [*] --> new: Khách gửi form /lien-he
+  new --> contacted: Admin gọi / nhắn Zalo
+  contacted --> won: Khách đồng ý dịch vụ
+  contacted --> lost: Khách từ chối
+  new --> lost: Không liên lạc được
+  won --> [*]
+  lost --> [*]

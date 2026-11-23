@@ -8,11 +8,13 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.core.pagination import PaginatedResponse, PaginationParams
 from app.models.entities import CookingPost, Food
+from app.services.recipe_method import estimate_annotations
 from app.services.recipe_nutrition import (
     DEFAULT_SOURCE_TITLE,
     cooked_profile,
     display_macros,
     food_per_100g,
+    nutrition_grams,
     scale_line,
     sum_lines,
 )
@@ -70,8 +72,12 @@ def _ingredient_rows(raw: Any, foods_by_slug: dict[str, Food] | None) -> tuple[l
         except (TypeError, ValueError):
             grams_f = None
         food = foods_by_slug.get(food_slug) if foods_by_slug and food_slug else None
-        per100 = food_per_100g(food) if food is not None and grams_f and grams_f > 0 else None
-        line = scale_line(per100, grams_f) if per100 is not None and grams_f else None
+        eaten = nutrition_grams(item)
+        if eaten is not None and eaten <= 0:
+            line = {key: 0.0 for key in ("kcal", "protein_g", "carbs_g", "fat_g")}
+        else:
+            per100 = food_per_100g(food) if food is not None and eaten and eaten > 0 else None
+            line = scale_line(per100, eaten) if per100 is not None and eaten else None
         shown = display_macros(line) if line else None
         if line:
             raw_lines.append(line)
@@ -79,6 +85,7 @@ def _ingredient_rows(raw: Any, foods_by_slug: dict[str, Food] | None) -> tuple[l
             {
                 "food_slug": food_slug or None,
                 "grams": grams_f,
+                "eaten_grams": eaten,
                 "amount_label": (str(item.get("amount_label") or "").strip() or None),
                 "note": (str(item.get("note") or "").strip() or None),
                 "name_vi": food.name_vi if food else (str(item.get("name_vi") or "").strip() or food_slug or None),
@@ -163,6 +170,21 @@ def post_to_dict(
         payload["cooked_per_100g"] = None
         payload["yield_portions"] = []
         payload["nutrition_note"] = None
+    notes = estimate_annotations(
+        {
+            "slug": row.slug,
+            "content_md": row.content_md,
+            "ingredients": _as_list(row.ingredients),
+        }
+    )
+    extra = notes["nutrition_extra"]
+    if extra:
+        base = payload.get("nutrition_note") or ""
+        payload["nutrition_note"] = f"{base} {extra}".strip()
+    yield_extra = notes["yield_note_extra"]
+    if yield_extra and yield_extra not in str(payload.get("yield_note") or ""):
+        payload["yield_note"] = f"{payload.get('yield_note') or ''} {yield_extra}".strip()
+    payload["yield_is_ingredient_sum"] = notes["yield_is_ingredient_sum"]
     return payload
 
 

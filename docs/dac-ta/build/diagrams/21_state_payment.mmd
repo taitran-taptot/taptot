@@ -1,0 +1,15 @@
+stateDiagram-v2
+  direction LR
+  state "COD<br/>thu khi giao" as cod
+  state "Chờ chuyển khoản<br/>awaiting_transfer" as awaiting_transfer
+  state "Đã thanh toán<br/>paid" as paid
+
+  [*] --> cod: Chọn COD
+  [*] --> awaiting_transfer: Chọn chuyển khoản
+  awaiting_transfer --> paid: Webhook SePay khớp mã đơn và số tiền
+  cod --> [*]: Được tính đã thu khi đơn completed
+  paid --> [*]
+  note right of awaiting_transfer
+    Không tự hết hạn.
+    Sai số tiền: Admin xử lý thủ công.
+  end note

@@ -1,0 +1,16 @@
+stateDiagram-v2
+  direction LR
+  state "Chưa dùng<br/>unused" as unused
+  state "Đang giữ chỗ<br/>processing (hiển thị)" as processing
+  state "Đã dùng<br/>redeemed" as redeemed
+  state "Đã hủy<br/>void" as void
+
+  [*] --> unused: Đặt hàng (1 mã / đơn vị) hoặc Admin tạo lô
+  unused --> processing: Bắt đầu sinh lịch (reserve)
+  processing --> redeemed: Sinh lịch thành công (complete)
+  processing --> unused: Sinh lịch lỗi (release) hoặc quá 30 phút
+  unused --> void: Admin hủy mã
+  unused --> void: Đơn bị hủy / trả
+  redeemed --> void: Đơn bị hủy / trả (xóa lịch)
+  redeemed --> [*]
+  void --> [*]

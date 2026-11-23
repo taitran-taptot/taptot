@@ -5,7 +5,7 @@ import { viNum } from "@/lib/labels";
 import type { CookedMacros, YieldPortion } from "@/lib/types";
 
 export const COOKED_NUTRITION_NOTE =
-  "Số liệu tính từ khối lượng nguyên liệu sống. Nước thêm vào hoặc nước bốc hơi làm thành phẩm nặng hơn hoặc nhẹ hơn, nên calo trên 100g sau khi nấu khác định lượng, nhưng tổng calo và macro cả mẻ giữ nguyên.";
+  "Số liệu tính từ khối lượng nguyên liệu sống được ăn. Nước thêm vào hoặc nước bốc hơi làm thành phẩm nặng hơn hoặc nhẹ hơn, nên calo trên 100g sau khi nấu khác định lượng, nhưng tổng calo và macro cả mẻ giữ nguyên. Xương ninh nước dùng không được cộng vào calo vì phần xương không ăn. Mỡ và tủy tan vào nước dùng chưa được ước lượng.";
 
 const GENERIC_SOURCE_TITLE =
   "Định lượng theo công thức trong bài. Dinh dưỡng lấy từ bảng per 100g của nguyên liệu sống, không ước lượng thêm sau khi nấu.";

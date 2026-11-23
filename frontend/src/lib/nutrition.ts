@@ -26,9 +26,6 @@ export const GOAL_LABEL: Record<Goal, string> = {
 /** TDEE lifestyle — nghề / đi lại hằng ngày, không phải số buổi gym. */
 export const ACTIVITY_FIELD_LABEL = "Công việc / ngày thường";
 
-export const ACTIVITY_HINT =
-  "Chọn theo nghề và đi lại hằng ngày (ngồi máy tính hay đứng bán hàng), không phải số buổi tập gym.";
-
 export const ACTIVITY_OPTS: { value: Activity; label: string }[] = [
   { value: "sedentary", label: "Ngồi nhiều — văn phòng, học, lái xe" },
   { value: "light", label: "Đứng / đi nhẹ — giáo viên, bán hàng, nội trợ" },
@@ -71,10 +68,6 @@ export const LOSS_WEEKLY_KG_ABS_MAX = 1.5;
 
 export const LOSS_WEEKLY_HINT =
   "Hợp lý khoảng 0,5–1% cân hiện tại mỗi tuần. Người nhẹ hơn thì số kg nhỏ hơn — tránh giảm quá nhanh, dễ ảnh hưởng đến sức khỏe.";
-
-/** Máy tính calo: giải thích vì sao dùng % cân, không dùng một số kg cố định. */
-export const CALCULATOR_LOSS_HINT =
-  "Mỗi tuần chỉ giảm 0,5% · 0,75% · 1% cân nặng hiện tại. Ví dụ 80 kg thì 0,5% ≈ 0,4 kg/tuần; 50 kg thì 0,5% ≈ 0,25 kg/tuần. Giảm theo % an toàn hơn một mức kg cố định — quá 1%/tuần dễ mất cơ và thiếu năng lượng.";
 
 const LOSS_WEEKLY_PACES = [
   { pct: LOSS_WEEKLY_PCT_MIN, hint: "Ổn định", recommended: false },
@@ -241,11 +234,6 @@ export function lossWeeklyKgOpts(weightKg: number): LossWeeklyKgOpt[] {
   });
 }
 
-export function snapToWeeklyKg(kg: number, allowed: number[]): number {
-  if (!allowed.length) return kg;
-  return allowed.reduce((best, v) => (Math.abs(v - kg) < Math.abs(best - kg) ? v : best));
-}
-
 export function defaultLossKgPerWeek(weightKg: number): number {
   const opts = lossWeeklyKgOpts(weightKg);
   return opts.find((o) => o.recommended)?.value ?? opts[0]?.value ?? 0.5;
@@ -257,13 +245,6 @@ export const GAIN_WEEKLY_PCT_DEFAULT = 0.005;
 export const GAIN_WEEKLY_PCT_MAX = 0.0075;
 export const GAIN_WEEKLY_KG_ABS_MIN = 0.1;
 export const GAIN_WEEKLY_KG_ABS_MAX = 1.5;
-
-export const GAIN_WEEKLY_HINT =
-  "Hợp lý khoảng 0,25–0,75% cân hiện tại mỗi tuần. Tăng chậm hơn thì ít mỡ hơn.";
-
-/** Máy tính calo: giải thích tốc độ tăng theo % cân. */
-export const CALCULATOR_GAIN_HINT =
-  "Mỗi tuần chỉ tăng 0,25% · 0,5% · 0,75% cân nặng hiện tại. Ví dụ 80 kg thì 0,25% ≈ 0,2 kg/tuần; 50 kg thì 0,25% ≈ 0,15 kg/tuần. Tăng theo % giúp hạn chế mỡ — 0,25% chắc, ít mỡ; 0,75% nhanh hơn nhưng dễ lên mỡ hơn.";
 
 const GAIN_WEEKLY_PACES = [
   { pct: GAIN_WEEKLY_PCT_MIN, hint: "Chắc, ít mỡ", recommended: false },
@@ -374,19 +355,6 @@ export function bmiCategory(b: number): BmiCategory {
     cls: "text-rose-700",
     bg: "bg-rose-50",
   };
-}
-
-export function foundationBmiHint(band: BmiBand): string {
-  if (band === "underweight") {
-    return "Lịch sẽ ưu tiên tăng tải balo và rút ngắn cardio để hỗ trợ tăng cân.";
-  }
-  if (band === "overweight") {
-    return "Lịch ưu tiên đi bộ/jog nhẹ, chống đẩy ghế, không nhảy plyo sớm.";
-  }
-  if (band === "obese_1" || band === "obese_2") {
-    return "Lịch ưu tiên đi bộ, chống đẩy ghế/tường, kéo ngang — tránh nhảy và chạy nhanh.";
-  }
-  return "";
 }
 
 export function foundationNutritionRecap(band: BmiBand): { title: string; body: string } {

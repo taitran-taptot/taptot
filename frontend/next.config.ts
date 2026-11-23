@@ -68,8 +68,9 @@ const nextConfig: NextConfig = {
           destination: "/batdau?code=:ma",
         },
         // `/mua-dung-cu/[slug]` 404s in the turbopack route manifest.
+        // `dumbbell` is not a public path; only `/mua-dung-cu/ta-don` is.
         {
-          source: "/mua-dung-cu/:slug",
+          source: "/mua-dung-cu/:slug((?!dumbbell$).+)",
           destination: "/mua-dung-cu?san-pham=:slug",
         },
         // Same turbopack issue: `/lich/[token]` 404s after generate.
@@ -96,7 +97,6 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/ve-chung-toi", destination: "/ve-taptot", permanent: true },
-      { source: "/reset-password", destination: "/dat-lai-mat-khau", permanent: false },
       { source: "/verify-email", destination: "/xac-thuc-email", permanent: false },
       { source: "/bat-dau", destination: "/batdau", permanent: false },
       { source: "/tao-lich-tap", destination: "/batdau", permanent: false },
@@ -115,7 +115,6 @@ const nextConfig: NextConfig = {
       { source: "/dung-cu", destination: "/mua-dung-cu", permanent: false },
       { source: "/sukien/giam-gia", destination: "/sukien/chongday-giamgia", permanent: true },
       { source: "/sukien/plank", destination: "/sukien/plank-giamgia", permanent: true },
-      { source: "/mua-dung-cu/dumbbell", destination: "/mua-dung-cu/ta-don", permanent: true },
       { source: "/mua-dung-cu/resistance-band", destination: "/mua-dung-cu/day-khang-luc", permanent: true },
       { source: "/mua-dung-cu/bar-and-rings", destination: "/mua-dung-cu/xa-don-va-vong-treo", permanent: true },
       { source: "/mua-dung-cu/pull-up-bar", destination: "/mua-dung-cu/xa-don-va-vong-treo", permanent: true },

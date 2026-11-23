@@ -9,8 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import BadRequestError
 from app.models.entities import (
-    ShopMonthCost,
-    ShopMonthProductCost,
     ShopOrder,
     ShopOrderItem,
     ShopProduct,
@@ -62,6 +60,23 @@ class AdminStatsService:
             "finance": self.finance_board(y),
             "inventory": self.inventory(),
         }
+
+    def ops_stats(self) -> dict[str, Any]:
+        """Order counts and warehouse only. No revenue or collected amounts."""
+        return {
+            "order_status": self.order_status_counts(),
+            "inventory": self.inventory(),
+        }
+
+    def order_status_counts(self) -> dict[str, int]:
+        status_counts = {status: 0 for status in ORDER_STATUSES}
+        for order in self.db.query(ShopOrder).all():
+            status = str(order.order_status or "")
+            if status == "placed":
+                status = ORDER_AWAITING
+            if status in status_counts:
+                status_counts[status] += 1
+        return status_counts
 
     def inventory(self) -> dict[str, Any]:
         products = sorted(
@@ -129,35 +144,12 @@ class AdminStatsService:
         )
         product_ids = [int(product.id) for product in catalog]
         sales = self._finance_sales(set(product_ids))
-        month_costs = {
-            (int(row.year), int(row.month)): row for row in self.db.query(ShopMonthCost).all()
-        }
-        unit_costs: dict[tuple[int, int, int], int] = {}
-        for row in self.db.query(ShopMonthProductCost).all():
-            unit_costs[(int(row.year), int(row.month), int(row.product_id))] = int(row.cost_vnd or 0)
 
         lifetime_revenue = 0
         lifetime_orders = 0
-        lifetime_operating = 0
-        lifetime_marketing = 0
-        lifetime_profit = 0
-        keys = set(sales) | set(month_costs)
-        for key in keys:
-            bucket = sales.get(key)
-            revenue = int(bucket["revenue_vnd"]) if bucket else 0
-            orders = int(bucket["orders"]) if bucket else 0
-            cogs = 0
-            if bucket is not None:
-                for product_id in product_ids:
-                    cogs += int(bucket["units"].get(product_id, 0)) * int(unit_costs.get((*key, product_id), 0))
-            stored = month_costs.get(key)
-            operating = int(stored.operating_vnd or 0) if stored is not None else 0
-            marketing = int(stored.marketing_vnd or 0) if stored is not None else 0
-            lifetime_revenue += revenue
-            lifetime_orders += orders
-            lifetime_operating += operating
-            lifetime_marketing += marketing
-            lifetime_profit += revenue - cogs - operating - marketing
+        for bucket in sales.values():
+            lifetime_revenue += int(bucket["revenue_vnd"])
+            lifetime_orders += int(bucket["orders"])
 
         products_out: list[dict[str, Any]] = []
         for product in catalog:
@@ -166,13 +158,11 @@ class AdminStatsService:
                 bucket = sales.get((y, month))
                 units = int(bucket["units"].get(product.id, 0)) if bucket else 0
                 revenue = int(bucket["revenue"].get(product.id, 0)) if bucket else 0
-                unit_cost = int(unit_costs.get((y, month, int(product.id)), 0))
                 months_out.append(
                     {
                         "month": month,
                         "units": units,
                         "revenue_vnd": revenue,
-                        "profit_vnd": revenue - units * unit_cost,
                     }
                 )
             products_out.append(
@@ -189,30 +179,15 @@ class AdminStatsService:
             key = (y, month)
             bucket = sales.get(key)
             revenue = int(bucket["revenue_vnd"]) if bucket else 0
-            stored = month_costs.get(key)
-            operating = int(stored.operating_vnd or 0) if stored is not None else 0
-            marketing = int(stored.marketing_vnd or 0) if stored is not None else 0
             units_by_product = []
-            product_costs = []
-            cogs = 0
             for product in catalog:
                 units = int(bucket["units"].get(product.id, 0)) if bucket else 0
-                cost = int(unit_costs.get((y, month, int(product.id)), 0))
                 units_by_product.append({"product_id": int(product.id), "units": units})
-                product_costs.append({"product_id": int(product.id), "cost_vnd": cost})
-                cogs += units * cost
             months_payload.append(
                 {
                     "month": month,
                     "revenue_vnd": revenue,
                     "units_by_product": units_by_product,
-                    "costs": {
-                        "operating_vnd": operating,
-                        "marketing_vnd": marketing,
-                        "product_costs": product_costs,
-                    },
-                    "cogs_vnd": cogs,
-                    "profit_vnd": revenue - cogs - operating - marketing,
                 }
             )
 
@@ -238,9 +213,6 @@ class AdminStatsService:
         return {
             "lifetime": {
                 "revenue_vnd": lifetime_revenue,
-                "profit_vnd": lifetime_profit,
-                "operating_vnd": lifetime_operating,
-                "marketing_vnd": lifetime_marketing,
                 "orders": lifetime_orders,
                 "collected_vnd": collected_vnd,
                 "uncollected_vnd": uncollected_vnd,
@@ -248,70 +220,6 @@ class AdminStatsService:
             "order_status": status_counts,
             "products": products_out,
             "months": months_payload,
-        }
-
-    def set_month_costs(
-        self,
-        year: int,
-        month: int,
-        operating_vnd: int,
-        marketing_vnd: int,
-        product_costs: list[dict[str, int]],
-    ) -> dict[str, Any]:
-        y = int(year)
-        m = int(month)
-        if y < 2000 or y > 2100:
-            raise BadRequestError("Năm không hợp lệ")
-        if m < 1 or m > 12:
-            raise BadRequestError("Tháng không hợp lệ")
-        operating = int(operating_vnd)
-        marketing = int(marketing_vnd)
-        if operating < 0 or marketing < 0:
-            raise BadRequestError("Chi phí phải ≥ 0")
-
-        active_ids = {
-            int(product.id)
-            for product in self.db.query(ShopProduct).all()
-            if product.slug and bool(product.is_active)
-        }
-        cleaned: list[tuple[int, int]] = []
-        seen: set[int] = set()
-        for row in product_costs:
-            product_id = int(row["product_id"])
-            cost = int(row["cost_vnd"])
-            if cost < 0:
-                raise BadRequestError("Giá nhập phải ≥ 0")
-            if product_id not in active_ids:
-                raise BadRequestError("Sản phẩm không hợp lệ")
-            if product_id in seen:
-                raise BadRequestError("Sản phẩm bị lặp")
-            seen.add(product_id)
-            cleaned.append((product_id, cost))
-
-        stored = self.db.get(ShopMonthCost, (y, m))
-        if stored is None:
-            stored = ShopMonthCost(year=y, month=m, operating_vnd=operating, marketing_vnd=marketing)
-            self.db.add(stored)
-        else:
-            stored.operating_vnd = operating
-            stored.marketing_vnd = marketing
-        for product_id, cost in cleaned:
-            unit = self.db.get(ShopMonthProductCost, (y, m, product_id))
-            if unit is None:
-                self.db.add(
-                    ShopMonthProductCost(year=y, month=m, product_id=product_id, cost_vnd=cost)
-                )
-            else:
-                unit.cost_vnd = cost
-        self.db.commit()
-        return {
-            "year": y,
-            "month": m,
-            "operating_vnd": operating,
-            "marketing_vnd": marketing,
-            "product_costs": [
-                {"product_id": product_id, "cost_vnd": cost} for product_id, cost in cleaned
-            ],
         }
 
     def _finance_sales(self, product_ids: set[int]) -> dict[tuple[int, int], dict[str, Any]]:

@@ -1,0 +1,32 @@
+sequenceDiagram
+  autonumber
+  actor U as HLV / CTV / Admin
+  participant W as Website
+  participant A as API FastAPI
+  participant D as PostgreSQL
+
+  U->>W: /dang-nhap: email, mật khẩu
+  W->>A: POST /auth/login
+  A->>D: Kiểm tra users (bcrypt), role ∈ admin/hlv/ctv
+  A->>D: Tạo auth_sessions (hash refresh, 7 ngày)
+  A-->>W: Set-Cookie taptot_access (30 phút), taptot_refresh
+  W->>A: POST /my-plans/claim, POST /shop/cart/merge
+  W-->>U: Chuyển tới /tai-khoan hoặc /tai-khoan/quan-tri
+
+  Note over W,A: Khi access hết hạn
+  W->>A: Request bất kỳ
+  A-->>W: 401
+  W->>A: POST /auth/refresh (cookie refresh)
+  A->>D: Thu hồi phiên cũ, tạo phiên mới
+  A-->>W: Cookie mới, thử lại request
+
+  Note over U,A: Admin ghi dữ liệu (step-up)
+  U->>W: Lưu thay đổi trong quản trị
+  W->>A: PATCH /admin/...
+  A-->>W: 403 code=admin_step_up
+  W-->>U: Hộp thoại nhập lại mật khẩu
+  U->>W: Mật khẩu
+  W->>A: POST /auth/confirm-password
+  A-->>W: Set-Cookie taptot_admin (10 phút)
+  W->>A: Gửi lại PATCH /admin/...
+  A-->>W: 200

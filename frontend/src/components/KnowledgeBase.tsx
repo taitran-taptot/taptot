@@ -11,7 +11,6 @@ import { canonicalizeKnowledgeSlug } from "@/lib/knowledgeSlugAliases";
 import {
   KNOWLEDGE_PATHS,
   articleTitleWithoutCode,
-  knowledgeReadBadge,
   pathForSlug,
   type KnowledgePath,
 } from "@/lib/knowledgePath";
@@ -267,26 +266,24 @@ export default function KnowledgeBase({ initialSlug = "" }: { initialSlug?: stri
       </div>
     );
   } else if (selected) {
-    const path = pathForSlug(selected.slug);
     main = (
       <>
         <div className="flex flex-wrap items-center gap-3">
-          {path && (
-            <span className={`badge ${knowledgeReadBadge(path.readWhen)}`}>{path.readLabel}</span>
-          )}
           {selected.read_time_min != null && (
-            <span className="text-xs text-slate-400">{selected.read_time_min} phút đọc</span>
+            <span className="text-sm text-slate-500">{selected.read_time_min} phút đọc</span>
           )}
           <div className="ml-auto">
             <BackLink />
           </div>
         </div>
-        <h2 className="mt-4 type-title">{articleLabel(selected.title_vi)}</h2>
+        <h2 className="mt-4 font-serif text-2xl font-bold leading-snug tracking-tight text-slate-900 sm:text-3xl">
+          {articleLabel(selected.title_vi)}
+        </h2>
         {articleLoading && !(selected.content_md && selected.content_md.length > 80) ? (
-          <p className="mt-5 text-sm text-slate-400">Đang tải bài…</p>
+          <p className="mt-5 text-base text-slate-400">Đang tải bài…</p>
         ) : (
           <article
-            className="type-body mt-5 text-[15px]"
+            className="knowledge-article mt-6"
             dangerouslySetInnerHTML={{
               __html: renderMarkdown((selected.content_md || "").replace(/^#\s+[^\n]+\n+/, "")),
             }}
@@ -312,14 +309,13 @@ export default function KnowledgeBase({ initialSlug = "" }: { initialSlug?: stri
     main = (
       <div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className={`badge ${knowledgeReadBadge(selectedPath.readWhen)}`}>
-            {selectedPath.readLabel}
-          </span>
           <div className="ml-auto">
             <BackLink />
           </div>
         </div>
-        <h2 className="mt-4 type-title">{selectedPath.title}</h2>
+        <h2 className="mt-4 font-serif text-2xl font-bold leading-snug tracking-tight text-slate-900 sm:text-3xl">
+          {selectedPath.title}
+        </h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-500">{selectedPath.subtitle}</p>
         <ul className="mt-6 space-y-2 lg:space-y-0.5">
           {selectedPath.stages.flatMap((stage) =>

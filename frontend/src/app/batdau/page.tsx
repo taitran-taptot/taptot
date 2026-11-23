@@ -6,7 +6,7 @@ export const metadata = { title: `Bắt đầu với ${BRAND_NAME}` };
 export default async function PlanTaptotPage({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string; paid?: string; "nhap-ma"?: string }>;
+  searchParams: Promise<{ code?: string; "nhap-ma"?: string }>;
 }) {
   const params = await searchParams;
   const code = (params.code || "").trim();
@@ -14,7 +14,7 @@ export default async function PlanTaptotPage({
   if (openGiftPopup) {
     return <PlanAiBuilder initialGiftCode={code} />;
   }
-  if (code && !params.paid) {
+  if (code) {
     return <PlanAiBuilder initialGiftCode={code} codeFromPath />;
   }
   return <PlanAiBuilder />;

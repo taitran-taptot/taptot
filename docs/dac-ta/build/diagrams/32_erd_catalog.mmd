@@ -1,0 +1,93 @@
+erDiagram
+  equipment {
+    integer id PK
+    varchar slug UK
+    varchar name_vi
+    varchar name_en
+    varchar category
+    boolean is_active
+    integer sort_order
+  }
+  exercise_equipment {
+    integer exercise_id PK,FK
+    integer equipment_id PK,FK
+  }
+  exercise_prescription_defaults {
+    integer id PK
+    smallint experience_level
+    varchar movement_role
+    smallint default_sets
+    smallint default_reps
+  }
+  exercises {
+    integer id PK
+    varchar name_vi
+    varchar name_en
+    integer muscle_group_id FK
+    varchar exercise_type
+    smallint difficulty
+    text difficulty_label
+    uuid created_by FK
+    uuid owner_user_id FK
+  }
+  food_aliases {
+    integer id PK
+    integer food_id FK
+    varchar alias
+  }
+  food_categories {
+    integer id PK
+    varchar slug UK
+    varchar name_vi
+    integer sort_order
+  }
+  food_portions {
+    integer id PK
+    integer food_id FK
+    varchar label_vi
+    numeric grams
+    boolean is_default
+    integer sort_order
+  }
+  foods {
+    integer id PK
+    varchar slug UK
+    varchar name_vi
+    varchar name_en
+    integer category_id FK
+    varchar serving_size
+    numeric serving_grams
+    numeric calories
+    uuid owner_user_id FK
+    uuid created_by FK
+  }
+  muscle_groups {
+    integer id PK
+    varchar slug UK
+    varchar name_vi
+    varchar name_en
+    integer sort_order
+    integer parent_id FK
+    boolean is_filter_only
+  }
+  session_block_templates {
+    integer id PK
+    smallint experience_level
+    integer sort_order
+    varchar block_key
+    varchar label_vi
+    varchar plan_section
+  }
+  users {
+  }
+  equipment ||--o{ exercise_equipment : "equipment_id"
+  exercises ||--o{ exercise_equipment : "exercise_id"
+  users |o--o{ exercises : "created_by"
+  muscle_groups ||--o{ exercises : "muscle_group_id"
+  users |o--o{ exercises : "owner_user_id"
+  foods ||--o{ food_aliases : "food_id"
+  foods ||--o{ food_portions : "food_id"
+  food_categories |o--o{ foods : "category_id"
+  users |o--o{ foods : "created_by"
+  users |o--o{ foods : "owner_user_id"
+  muscle_groups |o--o{ muscle_groups : "parent_id"

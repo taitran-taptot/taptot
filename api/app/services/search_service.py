@@ -8,7 +8,6 @@ from app.models.entities import (
     Exercise,
     ExerciseEquipment,
     Food,
-    FoodAlias,
     FoodCategory,
     MuscleGroup,
 )
@@ -270,8 +269,6 @@ class SearchService:
     def _serialize_exercise(self, ex: Exercise, mg: MuscleGroup, *, detail: bool = False) -> dict:
         eq_names = self._equipment_names(ex.id)
         muscle_label = mg.name_vi
-        if mg.name_en:
-            muscle_label = f"{mg.name_vi} - {mg.name_en}"
         item = {
             "id": ex.id,
             "name_en": ex.name_en or "",
@@ -374,13 +371,23 @@ class SearchService:
             expanded = expand_muscle_group_ids(self.db, [int(muscle_group_id)])
             query = query.filter(Exercise.muscle_group_id.in_(expanded or [muscle_group_id]))
         elif body_part:
-            # accept slug or Vietnamese label
-            query = query.filter(
-                or_(
-                    MuscleGroup.slug == body_part,
-                    MuscleGroup.name_vi == body_part,
+            # Parent slug or label includes its detailed parts.
+            matched = (
+                self.db.query(MuscleGroup.id)
+                .filter(
+                    or_(
+                        MuscleGroup.slug == body_part,
+                        MuscleGroup.name_vi == body_part,
+                    )
                 )
+                .all()
             )
+            matched_ids = [int(row[0]) for row in matched]
+            expanded = expand_muscle_group_ids(self.db, matched_ids) if matched_ids else []
+            if expanded:
+                query = query.filter(Exercise.muscle_group_id.in_(expanded))
+            else:
+                query = query.filter(MuscleGroup.id == -1)
 
         if equipment:
             keys, has_band, has_gym = expand_search_equipment_keys(
@@ -620,7 +627,6 @@ class SearchService:
                     "key": r.slug,
                     "label_vi": r.name_vi,
                     "id": r.id,
-                    "name_en": r.name_en,
                     "parent_id": r.parent_id,
                     "parent_slug": parent_slug,
                     "is_filter_only": bool(getattr(r, "is_filter_only", False)),
@@ -642,7 +648,6 @@ class SearchService:
                 "key": mg.slug,
                 "label_vi": mg.name_vi,
                 "id": mg.id,
-                "name_en": mg.name_en,
                 "is_filter_only": bool(getattr(mg, "is_filter_only", False)),
                 "children": [node(c) for c in kids if not getattr(c, "is_filter_only", False)],
             }
@@ -659,7 +664,6 @@ class SearchService:
                         "key": root.slug,
                         "label_vi": root.name_vi,
                         "id": root.id,
-                        "name_en": root.name_en,
                         "is_filter_only": False,
                         "children": [],
                     }
@@ -670,14 +674,12 @@ class SearchService:
                     "key": root.slug,
                     "label_vi": root.name_vi,
                     "id": root.id,
-                    "name_en": root.name_en,
                     "is_filter_only": bool(getattr(root, "is_filter_only", False)),
                     "children": [
                         {
                             "key": c.slug,
                             "label_vi": c.name_vi,
                             "id": c.id,
-                            "name_en": c.name_en,
                             "is_filter_only": False,
                         }
                         for c in children
@@ -720,10 +722,7 @@ class SearchService:
 
         if q:
             pattern = f"%{q}%"
-            alias_ids = (
-                self.db.query(FoodAlias.food_id).filter(FoodAlias.alias.ilike(pattern)).subquery()
-            )
-            query = query.filter(or_(Food.name_vi.ilike(pattern), Food.id.in_(alias_ids)))
+            query = query.filter(Food.name_vi.ilike(pattern))
         if category_id is not None:
             query = query.filter(Food.category_id == category_id)
         if is_common is not None:

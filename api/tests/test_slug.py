@@ -22,4 +22,5 @@ def test_knowledge_slug_from_title_strips_chapter_and_diacritics():
 
 def test_knowledge_slug_aliases_include_user_example():
     assert KNOWLEDGE_SLUG_ALIASES["10-xc-nh-mc-tiu-tp-luyn"] == "xac-dinh-muc-tieu-tap-luyen"
-    assert len(KNOWLEDGE_SLUG_ALIASES) == len(set(KNOWLEDGE_SLUG_ALIASES.values()))
+    assert KNOWLEDGE_SLUG_ALIASES["cach-tinh-tdee-theo-muc-van-dong-thuc-te"] == "cach-uoc-luong-calo-co-the-dot-moi-ngay"
+    assert not (set(KNOWLEDGE_SLUG_ALIASES) & set(KNOWLEDGE_SLUG_ALIASES.values()))

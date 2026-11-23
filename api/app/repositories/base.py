@@ -19,6 +19,10 @@ class ResourceConfig:
     owner_field: str | None = None
     pk_fields: tuple[str, ...] = ("id",)
     read_only: bool = False
+    allow_detail: bool = True
+    allow_create: bool = True
+    allow_update: bool = True
+    allow_delete: bool = True
     filterable_fields: tuple[str, ...] = ()
     ownership_hops: tuple[tuple[str, Type], ...] = ()
     parent_owner_field: str = "user_id"

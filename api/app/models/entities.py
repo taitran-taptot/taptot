@@ -27,7 +27,6 @@ class MuscleGroup(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     name_vi: Mapped[str] = mapped_column(Text, nullable=False)
-    name_en: Mapped[str | None] = mapped_column(Text)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     parent_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("muscle_groups.id", ondelete="SET NULL"), nullable=True
@@ -41,11 +40,9 @@ class Equipment(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     name_vi: Mapped[str] = mapped_column(Text, nullable=False)
-    name_en: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    image_url: Mapped[str | None] = mapped_column(Text)
     specs_vi: Mapped[str | None] = mapped_column(Text)
 
 
@@ -110,7 +107,6 @@ class Food(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     name_vi: Mapped[str] = mapped_column(Text, nullable=False)
-    name_en: Mapped[str | None] = mapped_column(Text)
     category_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("food_categories.id"))
     serving_size: Mapped[str] = mapped_column(Text, nullable=False)
     serving_grams: Mapped[float | None] = mapped_column(Float)
@@ -118,8 +114,6 @@ class Food(Base):
     protein_g: Mapped[float] = mapped_column(Float, nullable=False)
     carbs_g: Mapped[float] = mapped_column(Float, nullable=False)
     fat_g: Mapped[float] = mapped_column(Float, nullable=False)
-    sugar_g: Mapped[float | None] = mapped_column(Float)
-    sodium_mg: Mapped[float | None] = mapped_column(Float)
     is_common: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     tags: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     image_url: Mapped[str | None] = mapped_column(Text)
@@ -136,11 +130,8 @@ class Food(Base):
     protein_100g: Mapped[float | None] = mapped_column(Float)
     carbs_100g: Mapped[float | None] = mapped_column(Float)
     fat_100g: Mapped[float | None] = mapped_column(Float)
-    sugar_100g: Mapped[float | None] = mapped_column(Float)
-    sodium_100mg: Mapped[float | None] = mapped_column(Float)
     source_ref: Mapped[str | None] = mapped_column(Text)
     confidence: Mapped[str] = mapped_column(Text, nullable=False, default="estimated")
-    density_g_per_ml: Mapped[float | None] = mapped_column(Float)
     macro_roles: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     meal_slots: Mapped[Any] = mapped_column(JSON, nullable=False, default=list)
     ai_eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -148,7 +139,6 @@ class Food(Base):
     is_complete_meal: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     default_for_ai: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     region_slug: Mapped[str | None] = mapped_column(Text)
-    description_vi: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
@@ -165,16 +155,6 @@ class FoodPortion(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
-class FoodAlias(Base):
-    __tablename__ = "food_aliases"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    food_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("foods.id", ondelete="CASCADE"), nullable=False
-    )
-    alias: Mapped[str] = mapped_column(Text, nullable=False)
-
-
 class User(Base):
     __tablename__ = "users"
 
@@ -183,6 +163,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(Text)
     display_name: Mapped[str | None] = mapped_column(Text)
     role: Mapped[str] = mapped_column(Text, nullable=False, default="user")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -196,46 +177,6 @@ class UserProfile(Base):
     )
     experience_level: Mapped[str] = mapped_column(Text, nullable=False, default="beginner")
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-
-
-class MealPlan(Base):
-    """Day-level meal template (reused when building / assigning plans)."""
-
-    __tablename__ = "meal_plans"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(
-        UserId, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    title_vi: Mapped[str | None] = mapped_column(Text)
-    target_calories: Mapped[int | None] = mapped_column(Integer)
-    meal_notes_json: Mapped[Any] = mapped_column(JSON, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-
-
-class MealPlanItem(Base):
-    __tablename__ = "meal_plan_items"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    meal_plan_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("meal_plans.id", ondelete="CASCADE"), nullable=False
-    )
-    meal_type: Mapped[str] = mapped_column(Text, nullable=False)
-    food_id: Mapped[int] = mapped_column(Integer, ForeignKey("foods.id"), nullable=False)
-    servings: Mapped[float] = mapped_column(Float, nullable=False, default=1)
-    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    notes_vi: Mapped[str | None] = mapped_column(Text)
-
-
-class Export(Base):
-    __tablename__ = "exports"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(
-        UserId, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    export_type: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class AiGeneration(Base):
@@ -287,11 +228,9 @@ class KnowledgeArticle(Base):
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     title_vi: Mapped[str] = mapped_column(Text, nullable=False)
     content_md: Mapped[str] = mapped_column(Text, nullable=False)
-    level: Mapped[str] = mapped_column(Text, nullable=False)
     read_time_min: Mapped[int | None] = mapped_column(Integer)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    seo_title: Mapped[str | None] = mapped_column(Text)
     seo_description: Mapped[str | None] = mapped_column(Text)
 
 
@@ -385,19 +324,6 @@ class AuthSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
-class PasswordResetToken(Base):
-    __tablename__ = "password_reset_tokens"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(
-        UserId, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-
-
 class EmailVerificationToken(Base):
     __tablename__ = "email_verification_tokens"
 
@@ -408,19 +334,6 @@ class EmailVerificationToken(Base):
     token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-
-
-class OAuthAccount(Base):
-    __tablename__ = "oauth_accounts"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(
-        UserId, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    provider: Mapped[str] = mapped_column(Text, nullable=False)
-    provider_user_id: Mapped[str] = mapped_column(Text, nullable=False)
-    email: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
@@ -497,30 +410,6 @@ class ShopProduct(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-
-
-class ShopMonthCost(Base):
-    """Operating and marketing spend entered for one calendar month."""
-
-    __tablename__ = "shop_month_costs"
-
-    year: Mapped[int] = mapped_column(Integer, primary_key=True)
-    month: Mapped[int] = mapped_column(Integer, primary_key=True)
-    operating_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    marketing_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-
-
-class ShopMonthProductCost(Base):
-    """Unit cost (giá nhập) of one product for one calendar month."""
-
-    __tablename__ = "shop_month_product_costs"
-
-    year: Mapped[int] = mapped_column(Integer, primary_key=True)
-    month: Mapped[int] = mapped_column(Integer, primary_key=True)
-    product_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("shop_products.id", ondelete="CASCADE"), primary_key=True
-    )
-    cost_vnd: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class ShopCartItem(Base):

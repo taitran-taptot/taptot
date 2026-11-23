@@ -11,7 +11,6 @@ import type { FoodCategory } from "@/lib/types";
 
 type FormState = {
   name_vi: string;
-  name_en: string;
   category_id: number | "";
   serving_size: string;
   serving_grams: string;
@@ -19,8 +18,6 @@ type FormState = {
   protein_100g: string;
   carbs_100g: string;
   fat_100g: string;
-  sugar_100g: string;
-  sodium_100mg: string;
   image_url: string;
   is_common: boolean;
   prep_state: string;
@@ -30,7 +27,6 @@ type FormState = {
 
 const emptyForm: FormState = {
   name_vi: "",
-  name_en: "",
   category_id: "",
   serving_size: "100g",
   serving_grams: "100",
@@ -38,8 +34,6 @@ const emptyForm: FormState = {
   protein_100g: "",
   carbs_100g: "",
   fat_100g: "",
-  sugar_100g: "",
-  sodium_100mg: "",
   image_url: "",
   is_common: false,
   prep_state: "",
@@ -134,7 +128,6 @@ export default function CatalogFoodAdmin() {
     setEditingCreatedBy(row.created_by ?? null);
     setForm({
       name_vi: row.name_vi,
-      name_en: row.name_en || "",
       category_id: row.category_id ?? "",
       serving_size: row.serving_size || "100g",
       serving_grams: row.serving_grams != null ? String(row.serving_grams) : "100",
@@ -142,8 +135,6 @@ export default function CatalogFoodAdmin() {
       protein_100g: row.protein_100g != null ? String(row.protein_100g) : "",
       carbs_100g: row.carbs_100g != null ? String(row.carbs_100g) : "",
       fat_100g: row.fat_100g != null ? String(row.fat_100g) : "",
-      sugar_100g: row.sugar_100g != null ? String(row.sugar_100g) : "",
-      sodium_100mg: row.sodium_100mg != null ? String(row.sodium_100mg) : "",
       image_url: row.image_url || "",
       is_common: !!row.is_common,
       prep_state: row.prep_state || "",
@@ -168,7 +159,6 @@ export default function CatalogFoodAdmin() {
   function payloadFromForm(): AdminFoodPayload {
     return {
       name_vi: form.name_vi.trim(),
-      name_en: form.name_en.trim() || null,
       category_id: form.category_id === "" ? null : form.category_id,
       serving_size: form.serving_size.trim() || "100g",
       serving_grams: numOrZero(form.serving_grams) || 100,
@@ -176,8 +166,6 @@ export default function CatalogFoodAdmin() {
       protein_100g: numOrZero(form.protein_100g),
       carbs_100g: numOrZero(form.carbs_100g),
       fat_100g: numOrZero(form.fat_100g),
-      sugar_100g: numOrNull(form.sugar_100g),
-      sodium_100mg: numOrNull(form.sodium_100mg),
       image_url: form.image_url.trim() || null,
       is_common: form.is_common,
       prep_state: form.prep_state || null,
@@ -369,14 +357,6 @@ export default function CatalogFoodAdmin() {
             />
           </label>
           <label className="block text-sm">
-            Tên tiếng Anh
-            <input
-              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
-              value={form.name_en}
-              onChange={(e) => setForm({ ...form, name_en: e.target.value })}
-            />
-          </label>
-          <label className="block text-sm">
             Quầy
             <select
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
@@ -463,28 +443,6 @@ export default function CatalogFoodAdmin() {
                 className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
                 value={form.fat_100g}
                 onChange={(e) => setForm({ ...form, fat_100g: e.target.value })}
-              />
-            </label>
-            <label className="block text-sm">
-              Đường (g)
-              <input
-                type="number"
-                min={0}
-                step="any"
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
-                value={form.sugar_100g}
-                onChange={(e) => setForm({ ...form, sugar_100g: e.target.value })}
-              />
-            </label>
-            <label className="col-span-2 block text-sm">
-              Natri (mg)
-              <input
-                type="number"
-                min={0}
-                step="any"
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
-                value={form.sodium_100mg}
-                onChange={(e) => setForm({ ...form, sodium_100mg: e.target.value })}
               />
             </label>
           </div>

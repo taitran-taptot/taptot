@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Cookie, Depends, Header, Request
@@ -155,24 +154,6 @@ class WorkoutScheduleRequest(BaseModel):
         return self
 
 
-def _usage_payload() -> dict[str, Any]:
-    return {
-        "month": date.today().strftime("%Y-%m"),
-        "generation_count": 0,
-        "qa_message_count": 0,
-        "limit": None,
-        "remaining": None,
-        "unlimited": True,
-        "price_vnd": 0,
-    }
-
-
-@router.get("/usage")
-def ai_usage() -> dict[str, Any]:
-    """Public usage stub — guests can load the AI builder without auth."""
-    return _usage_payload()
-
-
 @router.get("/familiarization-catalog")
 def get_familiarization_catalog() -> dict[str, Any]:
     """Public, deterministic programme metadata for the builder."""
@@ -283,8 +264,6 @@ def generate_workout_schedule(
         if share_token:
             view_path = f"/lich/{share_token}"
 
-    # Always attach fresh usage stub
-    result["usage"] = _usage_payload()
     result["code_applied"] = code_applied
     result["view_path"] = view_path
     result["share_url_path"] = view_path

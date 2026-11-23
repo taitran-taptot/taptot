@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  actor K as Khách
+  participant W as Website (/sukien)
+  participant M as MediaPipe (trên trình duyệt)
+  participant A as API FastAPI
+  participant D as PostgreSQL
+
+  K->>W: Mở sự kiện chống đẩy / plank, cho phép camera
+  W->>A: POST /pushup-challenge/sessions
+  A->>D: Tạo pushup_challenge_sessions (started_at)
+  A-->>W: session_id
+  W->>W: Đếm ngược 15 giây
+  loop 60 giây
+    W->>M: Khung hình camera
+    M-->>W: Điểm khớp cơ thể
+    W->>W: Đếm lần hợp lệ / kiểm tra giữ tư thế plank
+  end
+  W->>A: POST /sessions/{id}/finish {reps, kind}
+  A->>A: Kiểm tra phiên ≤ 30 phút, reps ≤ giây×100/75, plank ≥ 55 giây
+  A->>A: Tính %: chống đẩy 0,2%/lần (tối đa 20%), plank 10%
+  A->>D: Lưu ticket_jti, finished_at
+  A-->>W: Vé JWT (hạn 1 ngày) và %
+  W->>W: Lưu vé vào sessionStorage
+  W-->>K: Popup kết quả, liên kết /mua-dung-cu?uu-dai=1
+  Note over W,A: Khi đặt hàng, vé được gửi kèm và đánh dấu entry_used_at

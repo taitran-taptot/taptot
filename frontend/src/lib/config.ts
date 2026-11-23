@@ -27,8 +27,3 @@ export const AUTH_UI_ENABLED = false;
  */
 export const REQUIRE_REDEEM_CODE =
   (process.env.NEXT_PUBLIC_REQUIRE_REDEEM_CODE || "true").toLowerCase() !== "false";
-
-/** Cloudflare Turnstile site key - empty skips widget (local/dev). */
-export const TURNSTILE_SITE_KEY = (
-  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""
-).trim();

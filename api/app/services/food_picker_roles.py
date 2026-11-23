@@ -359,13 +359,7 @@ def starchy_vegetable_sql():
 
     from app.models.entities import Food
 
-    blob = (
-        func.coalesce(Food.name_vi, "")
-        + " "
-        + func.coalesce(Food.name_en, "")
-        + " "
-        + func.coalesce(Food.slug, "")
-    )
+    blob = func.coalesce(Food.name_vi, "") + " " + func.coalesce(Food.slug, "")
     needles = _STARCHY_NEEDLES + _STARCHY_SLUG_PARTS
     positive = or_(*(blob.ilike(f"%{needle}%") for needle in needles))
     negative = or_(*(blob.ilike(f"%{needle}%") for needle in _NOT_STARCHY_NEEDLES))
@@ -376,10 +370,9 @@ def is_starchy_vegetable(
     *,
     slug: str | None = None,
     name_vi: str | None = None,
-    name_en: str | None = None,
 ) -> bool:
     """Potatoes and corn count as starch in meals, even on the produce aisle."""
-    blob = f"{name_vi or ''} {name_en or ''} {slug or ''}".lower()
+    blob = f"{name_vi or ''} {slug or ''}".lower()
     if any(needle in blob for needle in _NOT_STARCHY_NEEDLES):
         return False
     if any(needle in blob for needle in _STARCHY_NEEDLES):

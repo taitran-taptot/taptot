@@ -1,0 +1,8 @@
+---
+description: Gọi Codex CLI review độc lập khi người dùng yêu cầu kiểm thử, review, hoặc phản biện QA. Không gọi cho câu hỏi thông thường.
+alwaysApply: false
+---
+
+# Codex nằm trong MAWS
+
+Yêu cầu kiểm thử hoặc review dùng `AGENTS.md` và `.ai-review/scripts/invoke-reviewer.ps1`. Nếu người dùng chỉ định Codex, chỉ gọi Codex, model `gpt-6-luna`, sandbox `read-only`. Không gọi thêm Claude hay Antigravity. Không dùng API key.

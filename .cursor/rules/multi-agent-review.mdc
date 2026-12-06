@@ -1,0 +1,8 @@
+---
+description: Điều phối Codex, Claude và Antigravity qua CLI khi người dùng yêu cầu kiểm thử, review, phản biện hoặc workflow đa AI. Không gọi cho câu hỏi thường.
+alwaysApply: false
+---
+
+# Đã gộp vào MAWS
+
+Dùng `.cursor/rules/multi-agent.mdc` và `AGENTS.md`. Không có workflow review thứ hai.

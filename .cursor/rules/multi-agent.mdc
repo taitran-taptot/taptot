@@ -1,0 +1,14 @@
+---
+description: Phân loại task theo MAWS. CLASS S đi FAST PATH và không gọi reviewer. Review hoặc CLASS M H R thì đọc AGENTS.md và gọi CLI.
+alwaysApply: true
+---
+
+# MAWS
+
+Nguồn quy tắc là `AGENTS.md` (`rule_version: 1.0.0`). File này chỉ để Cursor phân loại trước khi làm. Không chép lại master rule.
+
+CLASS S là chữ, CSS, icon, ảnh, spacing hoặc layout nhỏ, và không đụng nghiệp vụ, database, API, auth, thanh toán, fitness, dinh dưỡng, giá, điều khoản, cảnh báo sức khỏe hay quyền khách hàng. Chỉ Cursor sửa và kiểm tra. Không gọi Codex, Claude, Antigravity. Không tạo thư mục task QA.
+
+CLASS M, H, R, hoặc khi người dùng nói review, kiểm thử, MULTI_AGENT, FULL_REVIEW: đọc `AGENTS.md` và `.ai-review/config.yaml`, rồi gọi `.ai-review/scripts/invoke-reviewer.ps1`. Mặc định REVIEW_ONLY. Không tự nâng FULL_AUTO. Không tắt sandbox, không đổi model, không dùng API key.
+
+`CURSOR_ONLY` và `FAST_PATH` không bỏ qua bảo mật. Nếu CLASS S lộ rủi ro, dừng phần vượt phạm vi và nâng class.

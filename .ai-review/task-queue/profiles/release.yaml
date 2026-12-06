@@ -1,0 +1,10 @@
+id: "release"
+class: "R"
+config_route: "release"
+default_touches_source: "true"
+agents:
+  - "cursor"
+  - "codex"
+  - "antigravity"
+  - "claude"
+optional_agents: []

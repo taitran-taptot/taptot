@@ -1,0 +1,16 @@
+---
+description: Chỉ dùng khi người dùng giao nhiều task trong một tin nhắn để chạy lần lượt, nói Task Queue, hoặc gõ RESUME_TASK_QUEUE. Bỏ qua nếu tin nhắn là một task MAWS đơn lẻ, kho bài tập, hoặc kho kiến thức.
+alwaysApply: false
+---
+
+# Task Queue
+
+Nguồn nghiệp vụ vẫn là `AGENTS.md`. File này không chép Master Rule. Cách chạy nằm ở `.ai-review/task-queue/spec.md`. Script là `.ai-review/scripts/task-queue.ps1`.
+
+Khi rule này áp dụng, Cursor là Project Manager và orchestrator của danh sách. Làm đúng thứ tự người dùng đưa. Không gộp task. Không đổi thứ tự. Không mở rộng phạm vi.
+
+`RESUME_TASK_QUEUE` chỉ tiếp tục item chưa `COMPLETED`. Không chạy lại item `COMPLETED` nếu không có yêu cầu hoặc lý do regression được ghi bằng `-Action rerun`.
+
+Không gọi Codex, Claude, Antigravity để cài đặt hoặc kiểm tra chính cơ chế queue. Reviewer chỉ được gọi qua `.ai-review/scripts/invoke-reviewer.ps1` khi một item trong queue đã tới phase review và profile của item yêu cầu reviewer đó.
+
+Không sửa `AGENTS.md` khi `.ai-review/scripts/integrate-task-queue.ps1` từ chối. Không ghi vào `.ai-review/tasks/` của task không do item hiện tại tạo. Không ghi đè checkpoint, trạng thái hoặc báo cáo của task khác.

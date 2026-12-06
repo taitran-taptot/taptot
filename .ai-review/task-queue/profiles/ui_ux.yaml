@@ -1,0 +1,10 @@
+id: "ui_ux"
+class: "M"
+config_route: "functional_test"
+default_touches_source: "true"
+agents:
+  - "cursor"
+  - "codex"
+optional_agents:
+  - "claude"
+  - "antigravity"

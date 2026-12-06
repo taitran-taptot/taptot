@@ -1,0 +1,15 @@
+id: TASK-000
+title: ""
+class: S
+mode: REVIEW_ONLY
+state: CREATED
+rule_version: "1.0.0"
+git_revision: ""
+phase: REQUIREMENT_ANALYSIS
+agents: []
+rounds_used: 0
+max_review_rounds: 3
+max_fix_rounds: 2
+phases_done: []
+phases_skipped: []
+acceptance: []

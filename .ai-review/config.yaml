@@ -1,0 +1,132 @@
+version: 1
+rule_version: "1.0.0"
+rule_file: AGENTS.md
+rule_token: MAWS-1.0.0-TAPTOT
+default_mode: REVIEW_ONLY
+modes:
+  - REVIEW_ONLY
+  - SEMI_AUTO
+  - FULL_AUTO
+classes:
+  - S
+  - M
+  - H
+  - R
+fast_path: S
+max_review_rounds: 3
+max_fix_rounds: 2
+max_rounds_default: 3
+max_rounds_cap: 5
+timeout_sec: 1200
+orchestrator: cursor
+business_code_editor: cursor
+
+forbid:
+  - production_database
+  - production_deploy
+  - merge_main
+  - paid_api_fallback
+  - disable_sandbox
+  - extract_oauth
+  - reviewer_direct_calls
+  - overwrite_uncommitted_user_changes
+  - secrets_in_reports
+  - auto_mode_upgrade
+
+routing:
+  simple: [cursor]
+  functional_test: [cursor, codex]
+  workout_algorithm: [cursor, codex, antigravity]
+  nutrition_algorithm: [cursor, codex, antigravity]
+  architecture: [cursor, claude]
+  security: [cursor, claude, codex]
+  release: [cursor, codex, antigravity, claude]
+
+reviewers:
+  codex:
+    bin: codex
+    model: gpt-6-luna
+    model_locked: true
+    sandbox: read-only
+    role: .ai-review/roles/codex-qa.md
+    verified_cli: "0.174.0"
+    instruction: AGENTS.md at repo root, plus the prompt
+  claude:
+    bin: claude
+    model: default
+    model_locked: true
+    permission_mode: plan
+    disallowed_tools: [Edit, Write, NotebookEdit, Bash, PowerShell]
+    role: .ai-review/roles/claude-architect.md
+    verified_cli: "2.1.337"
+    instruction: CLAUDE.md imports AGENTS.md
+  antigravity:
+    bin: agy
+    bin_fallback: "%LOCALAPPDATA%\\agy\\bin\\agy.exe"
+    model: default
+    model_locked: true
+    mode: plan
+    sandbox: true
+    role: .ai-review/roles/antigravity-fitness.md
+    verified_cli: "1.5.25"
+    instruction: prompt must include the AGENTS.md path
+
+task_root: .ai-review/tasks
+task_files:
+  - requirement.md
+  - scope.md
+  - acceptance-criteria.md
+  - task-state.yaml
+  - "{reviewer}-review-round-{nn}.md"
+  - cursor-response-round-{nn}.md
+  - confirmed-bugs.json
+  - test-results.md
+  - final-report.md
+
+states:
+  - CREATED
+  - ANALYZING
+  - DESIGNING
+  - REVIEWING
+  - VERIFYING
+  - WAITING_APPROVAL
+  - IMPLEMENTING
+  - TESTING
+  - RETESTING
+  - COMPLETED
+  - BLOCKED
+  - RATE_LIMITED
+  - FAILED
+  - CANCELLED
+
+classification:
+  - CONFIRMED_BUG
+  - POTENTIAL_ISSUE
+  - IMPROVEMENT
+
+verdict:
+  - GO
+  - CONDITIONAL_GO
+  - NO_GO
+
+stop_when:
+  - acceptance_met
+  - no_confirmed_bugs_left
+  - max_rounds_reached
+  - no_new_evidence
+  - repeated_argument
+  - quota_exhausted
+  - cli_timeout
+  - auth_failed
+  - business_decision_needed
+  - permission_not_granted
+
+invocation:
+  script: .ai-review/scripts/invoke-reviewer.ps1
+  validator: .ai-review/scripts/validate-maws.ps1
+  notes:
+    - Codex uses stdin and -o. Resume has no --sandbox flag in 0.174.0. A resumed read-only session stayed read-only in the 2026-12-06 check.
+    - Claude print mode uses --permission-mode plan. Do not pass --model.
+    - Antigravity puts every flag before -p. Do not pass --model. The script prepends %LOCALAPPDATA%\agy\bin.
+    - Do not switch Antigravity onto its Claude or GPT model ids.
+    - Empty reviewer stdout is exit 2. Timeout is exit 124.

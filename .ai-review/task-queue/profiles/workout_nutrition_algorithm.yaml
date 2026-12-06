@@ -1,0 +1,10 @@
+id: "workout_nutrition_algorithm"
+class: "H"
+config_route: "workout_algorithm"
+default_touches_source: "true"
+agents:
+  - "cursor"
+  - "codex"
+  - "antigravity"
+optional_agents:
+  - "claude"

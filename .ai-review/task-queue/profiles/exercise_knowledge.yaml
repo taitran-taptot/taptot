@@ -1,0 +1,9 @@
+id: "exercise_knowledge"
+class: "H"
+config_route: ""
+default_touches_source: "true"
+agents:
+  - "cursor"
+  - "antigravity"
+  - "codex"
+optional_agents: []

@@ -1,0 +1,24 @@
+# Finding
+
+- Bug ID:
+- Title:
+- Classification: CONFIRMED_BUG | POTENTIAL_ISSUE | IMPROVEMENT
+- Module:
+- Preconditions:
+- Input Data:
+- Steps to Reproduce:
+- Actual Result:
+- Expected Result:
+- Expected Result Basis:
+- Source File:
+- Function:
+- Line Number:
+- Evidence:
+- Root Cause: hoặc UNKNOWN hoặc HYPOTHESIS
+- Impact:
+- Severity:
+- Priority:
+- Recommended Fix:
+- Regression Cases:
+- Confidence:
+- Status:

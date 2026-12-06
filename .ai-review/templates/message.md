@@ -1,0 +1,20 @@
+# Message
+
+- task_id:
+- message_id:
+- round:
+- phase:
+- from_agent:
+- to_agent:
+- rule_version:
+- rule_token:
+- git_revision:
+- message_type:
+- summary:
+- findings:
+- evidence:
+- questions:
+- requested_actions:
+- unresolved_issues:
+- next_action:
+- status:

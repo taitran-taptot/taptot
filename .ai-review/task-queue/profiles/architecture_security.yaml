@@ -1,0 +1,9 @@
+id: "architecture_security"
+class: "H"
+config_route: "security"
+default_touches_source: "true"
+agents:
+  - "cursor"
+  - "claude"
+  - "codex"
+optional_agents: []

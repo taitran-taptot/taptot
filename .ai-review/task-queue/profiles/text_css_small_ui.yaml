@@ -1,0 +1,7 @@
+id: "text_css_small_ui"
+class: "S"
+config_route: "simple"
+default_touches_source: "true"
+agents:
+  - "cursor"
+optional_agents: []

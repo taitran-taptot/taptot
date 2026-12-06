@@ -242,9 +242,7 @@ def generate_workout_schedule(
         if reservation_token:
             redeem_service.release(body.redeem_code, reservation_token)
         logger.exception("generate-workout-schedule failed for user=%s: %s", user_id, exc)
-        cause = getattr(exc, "orig", None) or exc
-        detail = str(cause).strip().splitlines()[0].strip() if str(cause).strip() else ""
-        raise BadRequestError(detail or type(exc).__name__) from exc
+        raise BadRequestError("Không tạo được lịch tập. Vui lòng thử lại.") from exc
 
     plan_id = result.get("plan_id")
     if free_mode and plan_id and device_id:

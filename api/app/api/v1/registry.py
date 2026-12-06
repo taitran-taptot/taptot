@@ -51,6 +51,7 @@ RESOURCE_CONFIGS: list[ResourceConfig] = [
         allow_create=False,
         allow_delete=False,
         list_omit_fields=("content_md",),
+        public_equals=(("is_published", True),),
     ),
 ]
 

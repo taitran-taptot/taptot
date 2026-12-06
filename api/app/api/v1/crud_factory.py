@@ -12,11 +12,29 @@ from app.core.deps import (
     get_current_user_optional,
     require_admin_write,
 )
-from app.core.exceptions import ForbiddenError
+from app.core.exceptions import ForbiddenError, NotFoundError
+from app.core.security import Role
 from app.core.pagination import PaginatedResponse, PaginationParams
 from app.core.permissions import AccessPolicy
 from app.repositories.base import BaseRepository, ResourceConfig
 from app.schemas.dynamic import build_schemas, model_to_dict
+
+
+def _public_required(config: ResourceConfig, user: CurrentUser | None) -> dict[str, Any] | None:
+    if not config.public_equals:
+        return None
+    if user is not None and user.role == Role.ADMIN:
+        return None
+    return dict(config.public_equals)
+
+
+def _reject_hidden(config: ResourceConfig, user: CurrentUser | None, instance: Any) -> None:
+    required = _public_required(config, user)
+    if not required:
+        return
+    for key, value in required.items():
+        if bool(getattr(instance, key)) != bool(value):
+            raise NotFoundError(config.name, getattr(instance, config.pk_fields[0], ""))
 
 
 def _can_read(policy: AccessPolicy, user: CurrentUser | None) -> bool:
@@ -101,7 +119,12 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
             repository = BaseRepository(db, config)
             owner_id = _owner_id_for_list(policy, config, user)
             filters = parse_list_filters(request, config)
-            items, total = repository.list(pagination, owner_id, filters)
+            items, total = repository.list(
+                pagination,
+                owner_id,
+                filters,
+                required=_public_required(config, user),
+            )
             payload = [read_schema.model_validate(_read_dict(item, list_view=True)) for item in items]
             return PaginatedResponse.create(
                 payload,
@@ -123,6 +146,7 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
                 pk_value = request.path_params[pk_name]
                 repository = BaseRepository(db, config)
                 instance = repository.get_or_404({pk_name: _cast_pk(pk_value, config.model, pk_name)})
+                _reject_hidden(config, user, instance)
                 if user and policy in (
                     AccessPolicy.OWNER,
                     AccessPolicy.AUTH_READ,
@@ -211,7 +235,10 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
             if not _can_read(policy, user):
                 raise ForbiddenError()
             repository = BaseRepository(db, config)
-            items, total = repository.list(pagination)
+            items, total = repository.list(
+                pagination,
+                required=_public_required(config, user),
+            )
             return PaginatedResponse.create(
                 [read_schema.model_validate(_read_dict(i, list_view=True)) for i in items],
                 total,
@@ -233,6 +260,7 @@ def create_crud_router(config: ResourceConfig) -> APIRouter:
                 pk2: _cast_pk(request.path_params[pk2], config.model, pk2),
             }
             instance = repository.get_or_404(pk)
+            _reject_hidden(config, user, instance)
             return read_schema.model_validate(_read_dict(instance))
 
         if not config.read_only and config.allow_create:

@@ -2603,13 +2603,36 @@ SHOP_THREE_KITS = (
 )
 
 
+def _referenced_shop_product_sql(conn, *, sqlite: bool) -> str | None:
+    """Product ids that must survive catalog cleanup. None when those tables are absent."""
+    parts: list[str] = []
+    if _table_exists(conn, "shop_order_items", sqlite=sqlite):
+        parts.append("SELECT product_id FROM shop_order_items WHERE product_id IS NOT NULL")
+    if _table_exists(conn, "product_redeem_batches", sqlite=sqlite):
+        parts.append(
+            "SELECT product_id FROM product_redeem_batches WHERE product_id IS NOT NULL"
+        )
+    if not parts:
+        return None
+    return " UNION ".join(parts)
+
+
 def ensure_shop_three_kits(engine: Engine) -> None:
-    """Shop catalog: only the three wizard kits, each 500_000 VND."""
+    """Insert a missing wizard kit at 500_000 VND.
+
+    Stored price, name, and is_active of a kit that already exists are left
+    alone. A product outside the three kits is removed only when no order
+    line and no redeem batch still point at it. shop_order_items.product_id
+    is ON DELETE SET NULL, so a delete would otherwise drop that link.
+    """
     is_sqlite = engine.dialect.name == "sqlite"
     active = "1" if is_sqlite else "TRUE"
+    slug_list = ", ".join(f"'{slug}'" for slug in SHOP_THREE_KIT_SLUGS)
     with engine.begin() as conn:
         if not _table_exists(conn, "shop_products", sqlite=is_sqlite):
             return
+        protected = _referenced_shop_product_sql(conn, sqlite=is_sqlite)
+        keep = f" AND id NOT IN ({protected})" if protected else ""
         for old, new in SHOP_SLUG_RENAMES:
             old_row = conn.execute(
                 text("SELECT 1 FROM shop_products WHERE slug = :slug LIMIT 1"),
@@ -2625,53 +2648,35 @@ def ensure_shop_three_kits(engine: Engine) -> None:
                     {"old": old, "new": new},
                 )
             elif old_row and new_row:
-                conn.execute(text("DELETE FROM shop_products WHERE slug = :old"), {"old": old})
+                conn.execute(
+                    text(f"DELETE FROM shop_products WHERE slug = :old{keep}"),
+                    {"old": old},
+                )
         conn.execute(
-            text(
-                "DELETE FROM shop_products WHERE slug NOT IN "
-                "('day-khang-luc', 'ta-don', 'xa-don-va-vong-treo')"
-            )
+            text(f"DELETE FROM shop_products WHERE slug NOT IN ({slug_list}){keep}")
         )
         for kit in SHOP_THREE_KITS:
             exists = conn.execute(
                 text("SELECT 1 FROM shop_products WHERE slug = :slug LIMIT 1"),
                 {"slug": kit["slug"]},
             ).fetchone()
-            payload = {**kit, "price_vnd": 500_000}
             if exists:
-                conn.execute(
-                    text(
-                        f"""
-                        UPDATE shop_products
-                        SET name_vi = :name_vi,
-                            description_vi = CASE
-                                WHEN description_vi IS NULL OR description_vi = ''
-                                THEN :description_vi ELSE description_vi END,
-                            image_url = CASE
-                                WHEN image_url IS NULL OR image_url = ''
-                                THEN :image_url ELSE image_url END,
-                            price_vnd = :price_vnd,
-                            is_active = {active},
-                            updated_at = CURRENT_TIMESTAMP
-                        WHERE slug = :slug
-                        """
-                    ),
-                    payload,
-                )
-            else:
-                conn.execute(
-                    text(
-                        f"""
-                        INSERT INTO shop_products
-                            (slug, name_vi, description_vi, price_vnd, stock_qty,
-                             image_url, is_active, created_at, updated_at)
-                        VALUES
-                            (:slug, :name_vi, :description_vi, :price_vnd, 30,
-                             :image_url, {active}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                        """
-                    ),
-                    payload,
-                )
+                continue
+            payload = {**kit, "price_vnd": 500_000}
+            conn.execute(
+                text(
+                    f"""
+                    INSERT INTO shop_products
+                        (slug, name_vi, description_vi, price_vnd, stock_qty,
+                         image_url, is_active, created_at, updated_at)
+                    VALUES
+                        (:slug, :name_vi, :description_vi, :price_vnd, 30,
+                         :image_url, {active}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    ON CONFLICT (slug) DO NOTHING
+                    """
+                ),
+                payload,
+            )
 
 
 def ensure_gymnastic_rings_exercises(engine: Engine) -> None:

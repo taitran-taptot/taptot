@@ -28,6 +28,7 @@ class ResourceConfig:
     parent_owner_field: str = "user_id"
     list_omit_fields: tuple[str, ...] = ()
     omit_fields: tuple[str, ...] = ()
+    public_equals: tuple[tuple[str, Any], ...] = ()
 
 
 class BaseRepository:
@@ -51,6 +52,7 @@ class BaseRepository:
         pagination: PaginationParams,
         owner_id: str | None = None,
         filters: dict[str, Any] | None = None,
+        required: dict[str, Any] | None = None,
     ) -> tuple[list[Any], int]:
         query = self.db.query(self.model)
         if self.config.list_omit_fields:
@@ -74,6 +76,9 @@ class BaseRepository:
             for key, value in filters.items():
                 if key in self.config.filterable_fields and value is not None:
                     query = query.filter(getattr(self.model, key) == value)
+        if required:
+            for key, value in required.items():
+                query = query.filter(getattr(self.model, key) == value)
 
         total = query.count()
         items = query.offset(pagination.offset).limit(pagination.page_size).all()

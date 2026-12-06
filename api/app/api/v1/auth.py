@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.auth_cookies import (
-    clear_admin_cookie,
     clear_auth_cookies,
     read_refresh_token,
     set_admin_cookie,

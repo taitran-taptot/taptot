@@ -1,10 +1,8 @@
 from app.schemas.plans import PlanDayIn, PlanExerciseIn
 from app.services.workout_generation.assemble import inject_main_primer_warmup
 from app.services.workout_generation.dose_bounds import (
-    apply_no_equip_fitness_doses,
     clamp_challenge_rest_seconds,
     clamp_dose_to_bounds,
-    collapse_rep_range_to_lo,
     snap_rep_to_five_band,
     default_reps_label,
     dose_bounds_for_item,
@@ -57,14 +55,6 @@ def test_out_of_range_ai_dose_falls_back():
     assert clamp_challenge_rest_seconds(12, 90, movement_role="compound") == 120
     assert clamp_challenge_rest_seconds(200, 90) == 180
     assert clamp_challenge_rest_seconds("90", 60) == 90
-
-
-def test_collapse_working_rep_range_keeps_full_band():
-    assert collapse_rep_range_to_lo("8-12") == "8-12"
-    assert collapse_rep_range_to_lo("12–15") == "12–15"
-    assert collapse_rep_range_to_lo("10") == "10"
-    assert collapse_rep_range_to_lo("30 giây") == "30 giây"
-    assert collapse_rep_range_to_lo("10 phút") == "10 phút"
 
 
 def test_snap_rep_to_five_band():
@@ -267,7 +257,7 @@ def test_no_equip_legs_scale_from_squats_max():
         fitness_baseline={"squats_max": 40},
         no_equipment=True,
     )
-    assert (compound["reps_min"], compound["reps_max"]) == (6, 10)
+    assert (compound["reps_min"], compound["reps_max"]) == (22, 26)
 
     iso = dose_bounds_for_item(
         {
@@ -508,7 +498,37 @@ def test_box_squat_and_glute_bridge_use_squats_max():
         fitness_baseline=base,
         no_equipment=True,
     )
-    assert (bridge["reps_min"], bridge["reps_max"]) == (28, 32)
+    assert (bridge["reps_min"], bridge["reps_max"]) == (22, 26)
+
+
+def test_squat_34_leg_windows():
+    base = {"squats_max": 34}
+    common = dict(experience_level=1, fitness_baseline=base, home_session=True)
+
+    def window(name_en: str, name_vi: str, role: str, pattern: str) -> tuple[int, int]:
+        bounds = dose_bounds_for_item(
+            {
+                "name_en": name_en,
+                "name_vi": name_vi,
+                "movement_role": role,
+                "movement_pattern": pattern,
+            },
+            **common,
+        )
+        return bounds["reps_min"], bounds["reps_max"]
+
+    assert window("Bodyweight Squat", "Không tạ ngồi xổm", "compound", "squat") == (16, 20)
+    assert window("Pause Squat", "Ngồi xổm dừng dưới", "compound", "squat") == (16, 20)
+    assert window("Bulgarian Split Squat", "Ngồi xổm chân sau kê ghế", "compound", "squat") == (
+        16,
+        20,
+    )
+    assert window("Glute Bridge", "Cầu mông", "isolation", "hinge") == (18, 22)
+    assert window("Frog Pump", "Bơm mông tư thế ếch", "isolation", "hinge") == (18, 22)
+    assert window("Bulgarian Ring Squat", "Ngồi xổm chân sau kê ghế vòng treo", "compound", "squat") == (
+        12,
+        16,
+    )
 
 
 def test_prompt_dict_muscle_key_is_read():
@@ -573,90 +593,11 @@ def test_warmup_timed_default_is_not_converted_to_repetitions():
     ) == (2, "30 giây")
 
 
-def test_apply_no_equip_fitness_doses_overwrites_prescription_seeds():
-    day = PlanDayIn(
-        day_number=1,
-        title_vi="Lower",
-        exercises=[
-            PlanExerciseIn(
-                exercise_id=1, section="main", sets=3, reps="8-12", notes_vi="old"
-            ),
-            PlanExerciseIn(
-                exercise_id=2, section="main", sets=3, reps="12-20", notes_vi="old"
-            ),
-            PlanExerciseIn(
-                exercise_id=3, section="main", sets=3, reps="12-20", notes_vi="old"
-            ),
-            PlanExerciseIn(
-                exercise_id=4, section="main", sets=3, reps="12-20", notes_vi="old"
-            ),
-            PlanExerciseIn(
-                exercise_id=5, section="warmup", sets=2, reps="30 giây"
-            ),
-        ],
+def test_is_unilateral_name_matches_single_leg():
+    assert is_unilateral_name(
+        {"name_vi": "Cầu mông một chân", "name_en": "Single Leg Glute Bridge"}
     )
-    meta = {
-        1: {
-            "name_vi": "Ngồi xổm xuống hộp",
-            "name_en": "Bodyweight Box Squat",
-            "movement_role": "resistance",
-            "movement_pattern": "squat",
-        },
-        2: {
-            "name_vi": "Bơm mông tư thế ếch",
-            "name_en": "Frog Pump",
-            "movement_role": "isolation",
-            "movement_pattern": "hinge",
-        },
-        3: {
-            "name_vi": "Cầu mông một chân",
-            "name_en": "Single Leg Glute Bridge",
-            "movement_role": "isolation",
-            "movement_pattern": "hinge",
-        },
-        4: {
-            "name_vi": "Cầu mông",
-            "name_en": "Glute Bridge",
-            "movement_role": "isolation",
-            "movement_pattern": "hinge",
-        },
-    }
-    apply_no_equip_fitness_doses(
-        [day],
-        fitness_baseline={"squats_max": 40},
-        meta_by_id=meta,
-        experience_level=1,
-        no_equipment=True,
-    )
-    by_id = {ex.exercise_id: ex for ex in day.exercises}
-    assert by_id[1].reps == "8-12"
-    assert by_id[2].reps == "12-20"
-    assert by_id[5].reps == "30 giây"
-    assert is_unilateral_name(meta[3])
-    assert not is_unilateral_name(meta[4])
-
-
-def test_apply_no_equip_skips_when_equipment_allowed():
-    day = PlanDayIn(
-        day_number=1,
-        exercises=[
-            PlanExerciseIn(exercise_id=1, section="main", sets=3, reps="8-12"),
-        ],
-    )
-    apply_no_equip_fitness_doses(
-        [day],
-        fitness_baseline={"squats_max": 40},
-        meta_by_id={
-            1: {
-                "name_vi": "Ngồi xổm xuống hộp",
-                "name_en": "Bodyweight Box Squat",
-                "movement_role": "resistance",
-            }
-        },
-        experience_level=1,
-        no_equipment=False,
-    )
-    assert day.exercises[0].reps == "8-12"
+    assert not is_unilateral_name({"name_vi": "Cầu mông", "name_en": "Glute Bridge"})
 
 
 def test_home_ring_dip_scales_above_default_from_pushups():
@@ -958,12 +899,12 @@ def test_isolation_uses_load_hint_not_pushup_amrap():
     ) == (3, "14-18")
 
 
-def test_challenge_pullup_no_test_stays_6_12():
+def test_challenge_pullup_no_test_uses_narrow_window():
     item = {"name_vi": "Hít xà", "name_en": "Pull-up", "movement_role": "compound"}
     assert is_skill_bw_item(item)
     assert not is_hard_bw_skill_item(item)
     bounds = dose_bounds_for_item(item, experience_level=2, challenge=True, home_session=True)
-    assert (bounds["reps_min"], bounds["reps_max"]) == (5, 30)
+    assert (bounds["reps_min"], bounds["reps_max"]) == (8, 12)
 
 
 def test_gym_ring_dip_maps_pushups_without_home_session():
@@ -1030,16 +971,16 @@ def test_bar_rings_persona_weak_knee_and_row_identity():
     assert _hint_pair(_bar_rings_bounds(_RING_ROW, base)) == (4, 8)
     assert (_bar_rings_bounds(_RING_DIP, base)["reps_min"], _bar_rings_bounds(_RING_DIP, base)["reps_max"]) == (2, 6)
     assert _hint_pair(_bar_rings_bounds(_PULLUP, base)) == (2, 6)
-    assert _hint_pair(_bar_rings_bounds(_BULGARIAN, base)) == (4, 8)
+    assert _hint_pair(_bar_rings_bounds(_BULGARIAN, base)) == (4, 6)
     assert (_bar_rings_bounds(_RING_PU, base)["reps_min"], _bar_rings_bounds(_RING_PU, base)["reps_max"]) == (4, 6)
     hang = _bar_rings_bounds(_DEAD_HANG, base)
     assert hang["work_mode"] == "hold"
     assert hang["seconds_max"] <= 20
 
 
-def test_bar_rings_amrap_16_compounds_use_eight_twelve():
+def test_bar_rings_amrap_16_compounds_use_scaled_windows():
     base = {"pushups_max": 16, "pullups_max": 16, "squats_max": 16}
-    assert _hint_pair(_bar_rings_bounds(_RING_PU, base)) == (8, 12)
+    assert _hint_pair(_bar_rings_bounds(_RING_PU, base)) == (6, 10)
     assert _hint_pair(_bar_rings_bounds(_PULLUP, base)) == (8, 12)
 
 
@@ -1050,11 +991,11 @@ def test_bar_rings_persona_mid():
         "plank_seconds": 60,
         "squats_max": 40,
     }
-    assert _hint_pair(_bar_rings_bounds(_RING_PU, base)) == (18, 20)
+    assert _hint_pair(_bar_rings_bounds(_RING_PU, base)) == (14, 16)
     assert (_bar_rings_bounds(_RING_DIP, base)["reps_min"], _bar_rings_bounds(_RING_DIP, base)["reps_max"]) == (12, 16)
-    assert _hint_pair(_bar_rings_bounds(_RING_ROW, base)) == (4, 6)
+    assert _hint_pair(_bar_rings_bounds(_RING_ROW, base)) == (8, 12)
     assert _hint_pair(_bar_rings_bounds(_PULLUP, base)) == (4, 6)
-    assert _hint_pair(_bar_rings_bounds(_BULGARIAN, base)) == (20, 24)
+    assert _hint_pair(_bar_rings_bounds(_BULGARIAN, base)) == (18, 20)
     hang = _bar_rings_bounds(_DEAD_HANG, base)
     assert hang["work_mode"] == "hold"
     assert hang["seconds_max"] <= 45
@@ -1069,8 +1010,8 @@ def test_bar_rings_persona_high_tracks_test_not_capped():
         "squats_max": 80,
     }
     pu = _bar_rings_bounds(_RING_PU, base)
-    assert _hint_pair(pu) == (62, 64)
-    assert (pu["reps_min"], pu["reps_max"]) == (62, 64)
+    assert _hint_pair(pu) == (52, 54)
+    assert (pu["reps_min"], pu["reps_max"]) == (52, 54)
     dip = _bar_rings_bounds(_RING_DIP, base)
     assert (dip["reps_min"], dip["reps_max"]) == (42, 46)
     fly = _bar_rings_bounds(

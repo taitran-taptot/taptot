@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    CheckConstraint,
     Integer,
     JSON,
     Numeric,
@@ -396,6 +397,9 @@ class CookingPost(Base):
 
 class ShopProduct(Base):
     __tablename__ = "shop_products"
+    __table_args__ = (
+        CheckConstraint("stock_qty >= 0", name="ck_shop_products_stock_qty_nonnegative"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     slug: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
@@ -565,6 +569,8 @@ class SitePageMedia(Base):
     footer_email_href: Mapped[str | None] = mapped_column(Text)
     footer_facebook_href: Mapped[str | None] = mapped_column(Text)
     footer_tiktok_href: Mapped[str | None] = mapped_column(Text)
+    page_headers: Mapped[str | None] = mapped_column(Text)
+    site_copy: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
 
@@ -575,6 +581,21 @@ class SiteLegalDocument(Base):
 
     slug: Mapped[str] = mapped_column(Text, primary_key=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+
+
+class SiteFaq(Base):
+    """Public FAQ row. Chatbot uses the rows marked show_in_chat."""
+
+    __tablename__ = "site_faqs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    href: Mapped[str | None] = mapped_column(Text)
+    show_in_chat: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    action: Mapped[str | None] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
 
 

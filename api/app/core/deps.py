@@ -38,7 +38,7 @@ def _user_from_access_token(token: str, db: Session) -> CurrentUser | None:
         raise UnauthorizedError("User not found")
     if not is_account_role(user.role):
         return None
-    if user.role == Role.NV.value and user.is_active is False:
+    if parse_role(user.role) in (Role.NV, Role.CTV) and user.is_active is False:
         raise UnauthorizedError("Tài khoản đã ngừng hoạt động.")
     return CurrentUser(id=str(user.id), role=_role_from_db(user.role), email=user.email)
 
@@ -72,7 +72,7 @@ def require_admin(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
 
 def require_staff(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
     if not is_staff_role(user.role):
-        raise ForbiddenError("Chỉ HLV và Admin được dùng chức năng này.")
+        raise ForbiddenError("Chỉ cộng tác viên và Admin được dùng chức năng này.")
     return user
 
 

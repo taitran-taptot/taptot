@@ -1,4 +1,4 @@
-"""Staff-only login (HLV/Admin) and staff plan CRUD."""
+"""Collaborator login and plan CRUD."""
 
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -68,46 +68,152 @@ def test_user_login_is_forbidden():
     assert res.status_code == 403, res.text
 
 
-def test_hlv_login_succeeds():
+def _collaborator(email: str, display_name: str) -> dict:
+    return {
+        "email": email,
+        "password": "Coach123",
+        "display_name": display_name,
+        "discount_percent": 10,
+    }
+
+
+def test_ctv_login_succeeds():
     client, Session = _app_client()
-    _add_user(Session, email="hlv@example.com", role=Role.HLV.value)
+    _add_user(Session, email="ctv@example.com", role=Role.CTV.value)
     res = client.post(
         "/api/v1/auth/login",
-        json={"email": "hlv@example.com", "password": "Secret12"},
+        json={"email": "ctv@example.com", "password": "Secret12"},
     )
     assert res.status_code == 200, res.text
-    assert res.json()["role"] == "hlv"
+    assert res.json()["role"] == "ctv"
 
 
-def test_admin_creates_hlv_and_hlv_logs_in():
+def test_admin_creates_ctv_and_ctv_logs_in():
     client, Session = _app_client()
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
+    headers = _bearer(admin_id, Role.ADMIN.value)
     res = client.post(
-        "/api/v1/admin/staff",
-        json={
-            "email": "coach@example.com",
-            "password": "Coach123",
-            "display_name": "Coach",
-            "role": "hlv",
-        },
-        headers=_bearer(admin_id, Role.ADMIN.value),
+        "/api/v1/admin/collaborators",
+        json=_collaborator("coach@example.com", "Coach"),
+        headers=headers,
     )
     assert res.status_code == 201, res.text
-    assert res.json()["role"] == "hlv"
+    assert res.json()["role"] == "ctv"
+    ctv_id = res.json()["id"]
 
     login = client.post(
         "/api/v1/auth/login",
         json={"email": "coach@example.com", "password": "Coach123"},
     )
     assert login.status_code == 200, login.text
-    assert login.json()["role"] == "hlv"
+    assert login.json()["role"] == "ctv"
+
+    client.cookies.clear()
+    ctv_headers = _bearer(ctv_id, Role.CTV.value)
+    plans = client.get("/api/v1/my-plans", headers=ctv_headers)
+    assert plans.status_code == 200, plans.text
+    promo = client.get("/api/v1/collaborator/promo", headers=ctv_headers)
+    assert promo.status_code == 200, promo.text
+    assert promo.json()["discount_percent"] == 10
+
+
+def test_admin_lists_and_deletes_ctv_only():
+    client, Session = _app_client()
+    admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
+    nv_id = _add_user(Session, email="nv@example.com", role=Role.NV.value)
+    headers = _bearer(admin_id, Role.ADMIN.value)
+    created = client.post(
+        "/api/v1/admin/collaborators",
+        json=_collaborator("coach@example.com", "Coach"),
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    ctv_id = created.json()["id"]
+
+    listed = client.get("/api/v1/admin/collaborators", headers=headers)
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    assert len(body["items"]) == 1
+    assert body["items"][0]["email"] == "coach@example.com"
+    assert body["items"][0]["display_name"] == "Coach"
+    assert body["items"][0]["id"] == ctv_id
+
+    wrong = client.delete(f"/api/v1/admin/collaborators/{nv_id}", headers=headers)
+    assert wrong.status_code == 404, wrong.text
+
+    removed = client.delete(f"/api/v1/admin/collaborators/{ctv_id}", headers=headers)
+    assert removed.status_code == 204, removed.text
+    left = client.get("/api/v1/admin/collaborators", headers=headers)
+    assert left.json()["items"] == []
+    gone = client.post(
+        "/api/v1/auth/login",
+        json={"email": "coach@example.com", "password": "Coach123"},
+    )
+    assert gone.status_code == 401
+
+
+def test_admin_toggles_ctv_status():
+    client, Session = _app_client()
+    admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
+    nv_id = _add_user(Session, email="nv@example.com", role=Role.NV.value)
+    headers = _bearer(admin_id, Role.ADMIN.value)
+    first = client.post(
+        "/api/v1/admin/collaborators",
+        json=_collaborator("an.ctv@example.com", "An CTV"),
+        headers=headers,
+    )
+    second = client.post(
+        "/api/v1/admin/collaborators",
+        json=_collaborator("binh.ctv@example.com", "Binh CTV"),
+        headers=headers,
+    )
+    assert first.status_code == 201 and second.status_code == 201
+    an_id = first.json()["id"]
+
+    off = client.patch(
+        f"/api/v1/admin/collaborators/{an_id}",
+        json={"is_active": False},
+        headers=headers,
+    )
+    assert off.status_code == 200, off.text
+    assert off.json()["is_active"] is False
+    blocked = client.post(
+        "/api/v1/auth/login",
+        json={"email": "an.ctv@example.com", "password": "Coach123"},
+    )
+    assert blocked.status_code == 403, blocked.text
+
+    listed = client.get("/api/v1/admin/collaborators", headers=headers)
+    an = next(row for row in listed.json()["items"] if row["id"] == an_id)
+    assert an["is_active"] is False
+
+    on = client.patch(
+        f"/api/v1/admin/collaborators/{an_id}",
+        json={"is_active": True},
+        headers=headers,
+    )
+    assert on.status_code == 200, on.text
+    assert on.json()["is_active"] is True
+    back = client.post(
+        "/api/v1/auth/login",
+        json={"email": "an.ctv@example.com", "password": "Coach123"},
+    )
+    assert back.status_code == 200, back.text
+
+    client.cookies.clear()
+    wrong = client.patch(
+        f"/api/v1/admin/collaborators/{nv_id}",
+        json={"is_active": False},
+        headers=headers,
+    )
+    assert wrong.status_code == 404, wrong.text
 
 
 def test_hlv_blank_plan_crud_and_public_share():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="a@example.com", role=Role.HLV.value)
-    other_id = _add_user(Session, email="b@example.com", role=Role.HLV.value)
-    headers = _bearer(hlv_id, Role.HLV.value)
+    hlv_id = _add_user(Session, email="a@example.com", role=Role.CTV.value)
+    other_id = _add_user(Session, email="b@example.com", role=Role.CTV.value)
+    headers = _bearer(hlv_id, Role.CTV.value)
 
     created = client.post(
         "/api/v1/my-plans",
@@ -154,11 +260,11 @@ def test_hlv_blank_plan_crud_and_public_share():
 
     other = client.get(
         f"/api/v1/my-plans/{plan_id}",
-        headers=_bearer(other_id, Role.HLV.value),
+        headers=_bearer(other_id, Role.CTV.value),
     )
     assert other.status_code == 403, other.text
 
-    listed = client.get("/api/v1/my-plans", headers=_bearer(other_id, Role.HLV.value))
+    listed = client.get("/api/v1/my-plans", headers=_bearer(other_id, Role.CTV.value))
     assert listed.status_code == 200
     assert listed.json() == []
 
@@ -166,9 +272,9 @@ def test_hlv_blank_plan_crud_and_public_share():
 
 def test_hlv_client_plan_title_must_be_unique():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="title-owner@example.com", role=Role.HLV.value)
-    other_id = _add_user(Session, email="title-other@example.com", role=Role.HLV.value)
-    headers = _bearer(hlv_id, Role.HLV.value)
+    hlv_id = _add_user(Session, email="title-owner@example.com", role=Role.CTV.value)
+    other_id = _add_user(Session, email="title-other@example.com", role=Role.CTV.value)
+    headers = _bearer(hlv_id, Role.CTV.value)
 
     first = client.post(
         "/api/v1/my-plans",
@@ -190,7 +296,7 @@ def test_hlv_client_plan_title_must_be_unique():
     other = client.post(
         "/api/v1/my-plans",
         json={"title_vi": "Lịch khách A", "source": "manual", "day_count": 3, "days": []},
-        headers=_bearer(other_id, Role.HLV.value),
+        headers=_bearer(other_id, Role.CTV.value),
     )
     assert other.status_code == 201, other.text
 
@@ -235,13 +341,13 @@ def test_hlv_client_plan_title_must_be_unique():
 
 def test_admin_sees_other_staff_plans():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="hlv2@example.com", role=Role.HLV.value)
+    hlv_id = _add_user(Session, email="hlv2@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="boss@example.com", role=Role.ADMIN.value)
 
     created = client.post(
         "/api/v1/my-plans",
         json={"title_vi": "Của HLV", "source": "manual", "day_count": 3, "days": []},
-        headers=_bearer(hlv_id, Role.HLV.value),
+        headers=_bearer(hlv_id, Role.CTV.value),
     )
     assert created.status_code == 201, created.text
     plan_id = created.json()["id"]
@@ -260,10 +366,10 @@ def test_admin_sees_other_staff_plans():
 
 def test_hlv_plan_template_lifecycle_and_copy_independence():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="template-owner@example.com", role=Role.HLV.value)
-    other_id = _add_user(Session, email="template-other@example.com", role=Role.HLV.value)
-    headers = _bearer(hlv_id, Role.HLV.value)
-    other_headers = _bearer(other_id, Role.HLV.value)
+    hlv_id = _add_user(Session, email="template-owner@example.com", role=Role.CTV.value)
+    other_id = _add_user(Session, email="template-other@example.com", role=Role.CTV.value)
+    headers = _bearer(hlv_id, Role.CTV.value)
+    other_headers = _bearer(other_id, Role.CTV.value)
     now = datetime.now(UTC)
 
     from app.models.entities import Exercise, Food, MuscleGroup
@@ -420,8 +526,8 @@ def test_hlv_plan_template_lifecycle_and_copy_independence():
 
 def test_hlv_share_slug_duration_and_content_update():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="coach-slug@example.com", role=Role.HLV.value)
-    headers = _bearer(hlv_id, Role.HLV.value)
+    hlv_id = _add_user(Session, email="coach-slug@example.com", role=Role.CTV.value)
+    headers = _bearer(hlv_id, Role.CTV.value)
     now = datetime.now(UTC)
 
     db = Session()
@@ -604,8 +710,8 @@ def test_admin_auth_sessions_crud_is_unmounted():
 
 def test_user_profiles_crud_is_unmounted():
     client, Session = _app_client()
-    user_id = _add_user(Session, email="hlv@example.com", role=Role.HLV.value)
-    headers = _bearer(user_id, Role.HLV.value)
+    user_id = _add_user(Session, email="hlv@example.com", role=Role.CTV.value)
+    headers = _bearer(user_id, Role.CTV.value)
     res = client.get("/api/v1/user-profiles", headers=headers)
     assert res.status_code == 404
     created = client.post(

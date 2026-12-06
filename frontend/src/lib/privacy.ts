@@ -8,8 +8,8 @@ import {
 import type { LegalSection } from "@/lib/legalMeta";
 
 export const PRIVACY_TITLE = "Chính sách bảo mật và bảo vệ dữ liệu cá nhân";
-export const PRIVACY_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 15 tháng 11 năm 2026.";
-export const PRIVACY_VERSION = "2026-11-15";
+export const PRIVACY_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 05 tháng 12 năm 2026.";
+export const PRIVACY_VERSION = "2026-12-05";
 
 export const PRIVACY_INTRO =
   `Chính sách này mô tả cách ${LEGAL_BRAND} thu thập, sử dụng, lưu trữ và bảo vệ dữ liệu cá nhân khi bạn dùng website. Nội dung căn cứ Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, có hiệu lực từ ngày 01 tháng 01 năm 2026. Đây là bản công khai để bạn đọc trước khi dùng dịch vụ, không thay thế ý kiến luật sư.`;
@@ -20,9 +20,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     title: "Bên xử lý dữ liệu",
     paragraphs: [
       `Dữ liệu được xử lý bởi đơn vị vận hành thương hiệu ${LEGAL_BRAND}.`,
-      `Tên pháp nhân / đơn vị: ${LEGAL_ENTITY_NAME}.`,
-      `Mã số thuế: ${LEGAL_TAX_ID}.`,
-      `Địa chỉ liên hệ: ${LEGAL_ADDRESS}.`,
+      `Hộ kinh doanh: ${LEGAL_ENTITY_NAME}.`,
+      `Mã số hộ kinh doanh: ${LEGAL_TAX_ID}.`,
+      `Địa chỉ trụ sở: ${LEGAL_ADDRESS}.`,
       `Email về dữ liệu cá nhân: ${LEGAL_CONTACT_EMAIL}.`,
     ],
   },
@@ -78,14 +78,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     id: "7",
-    title: "Bên xử lý hộ và dữ liệu ra ngoài Việt Nam",
+    title: "Nơi lưu trữ",
     paragraphs: [
-      "Tùy cách bạn dùng và cách hệ thống được cấu hình, dữ liệu có thể đi qua:",
-    ],
-    bullets: [
-      "Dịch vụ gửi email giao dịch hoặc email xác minh.",
-      "Google Sheets, khi góp ý hoặc đơn hàng được cấu hình để đồng bộ sang bảng tính.",
-      "Thư viện nhận diện chuyển động tải về trình duyệt, ví dụ MediaPipe. Thư viện này chạy trên máy bạn.",
+      "Đơn hàng, lịch tập và dữ liệu thể trạng được lưu trên hạ tầng đặt tại Việt Nam.",
+      "Nhận diện chuyển động của thử thách chạy trên thiết bị của bạn. Chúng tôi không tải khung hình hay video camera lên máy chủ.",
     ],
   },
   {
@@ -98,29 +94,21 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
   {
     id: "9",
-    title: "Chuyển dữ liệu ra nước ngoài",
-    paragraphs: [
-      "Google Sheets có thể xử lý dữ liệu trên máy chủ ngoài Việt Nam khi góp ý hoặc đơn hàng được đồng bộ sang bảng tính. Chúng tôi không khẳng định đã nộp hồ sơ đánh giá tác động chuyển dữ liệu xuyên biên giới.",
-      "Đơn hàng và lịch tập được lưu trên hạ tầng Chúng tôi đang dùng để vận hành website. Nếu hạ tầng đó đặt ngoài Việt Nam, việc lưu trữ cũng là chuyển dữ liệu ra nước ngoài trong phạm vi cần để cung cấp dịch vụ.",
-    ],
-  },
-  {
-    id: "10",
     title: "Liên kết chia sẻ lịch",
     paragraphs: [
       "Ai có liên kết chia sẻ đều xem được nội dung lịch, gồm các chỉ số thể trạng đang hiện trên lịch đó. Hãy coi liên kết là thông tin riêng và chỉ gửi cho người bạn tin.",
     ],
   },
   {
-    id: "11",
+    id: "10",
     title: "Thời gian lưu và xóa",
     paragraphs: [
-      "Dữ liệu đơn hàng, lịch tập và tài khoản nội bộ được giữ trong thời gian cần để giao hàng, đối soát, giải quyết khiếu nại và lưu chứng từ theo pháp luật. Chúng tôi không ấn định một số năm cố định trên trang này khi chưa có căn cứ lưu trữ riêng.",
+      "Dữ liệu đơn hàng và hóa đơn được giữ 10 năm để đối soát, giải quyết khiếu nại và lưu chứng từ. Lịch tập và tài khoản nội bộ được giữ trong thời gian cần để cung cấp dịch vụ và giải quyết khiếu nại.",
       `Bạn có thể yêu cầu xóa hoặc xem dữ liệu bằng email tới ${LEGAL_CONTACT_EMAIL}. Chúng tôi trả lời trong thời gian hợp lý. Phần dữ liệu pháp luật yêu cầu giữ lại sẽ không bị xóa hết.`,
     ],
   },
   {
-    id: "12",
+    id: "11",
     title: "Quyền của bạn",
     paragraphs: [
       "Theo Luật Bảo vệ dữ liệu cá nhân, bạn có thể yêu cầu:",
@@ -134,17 +122,18 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     ],
   },
   {
-    id: "13",
+    id: "12",
     title: "Trẻ em",
     paragraphs: [
-      "Dịch vụ không dành cho người dưới 16 tuổi. Chúng tôi không cố ý thu thập dữ liệu của trẻ dưới 16 tuổi. Nếu phát hiện, chúng tôi sẽ xóa hoặc hạn chế xử lý khi có thể.",
+      "Người dưới 18 tuổi chỉ được dùng dịch vụ khi có sự cho phép của cha, mẹ hoặc người giám hộ hợp pháp. Nếu dữ liệu của trẻ được cung cấp mà không có sự cho phép này, chúng tôi sẽ xóa hoặc hạn chế xử lý khi có thể.",
     ],
   },
   {
-    id: "14",
+    id: "13",
     title: "Liên hệ và bản cập nhật",
     paragraphs: [
       `Yêu cầu về dữ liệu cá nhân: ${LEGAL_CONTACT_EMAIL}.`,
+      "Nếu một thay đổi làm phát sinh mục đích xử lý dữ liệu cần sự đồng ý mới, TAPTOT xin đồng ý lại. Đồng ý cũ không bị suy diễn cho mục đích mới.",
       `Phiên bản hiện hành: ${PRIVACY_VERSION}. Ngày cập nhật ghi ở đầu trang. Bạn tiếp tục dùng dịch vụ sau khi chính sách đổi nghĩa là bạn đã biết nội dung mới, trừ khi pháp luật yêu cầu cách thông báo khác.`,
     ],
   },

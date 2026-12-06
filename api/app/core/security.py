@@ -14,21 +14,20 @@ settings = get_settings()
 class Role(str, Enum):
     USER = "user"
     ADMIN = "admin"
-    HLV = "hlv"
     CTV = "ctv"
     NV = "nv"
 
 
-STAFF_ROLES = frozenset({Role.ADMIN, Role.HLV})
-ACCOUNT_ROLES = frozenset({Role.ADMIN, Role.HLV, Role.CTV, Role.NV})
+STAFF_ROLES = frozenset({Role.ADMIN, Role.CTV})
+ACCOUNT_ROLES = frozenset({Role.ADMIN, Role.CTV, Role.NV})
 
 
 def parse_role(value: str | Role | None) -> Role:
     if isinstance(value, Role):
         return value
     raw = (value or "").strip().lower()
-    if raw == "trainer":
-        return Role.HLV
+    if raw in ("trainer", "hlv"):
+        return Role.CTV
     try:
         return Role(raw or Role.USER.value)
     except ValueError:

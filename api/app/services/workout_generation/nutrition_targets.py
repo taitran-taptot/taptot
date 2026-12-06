@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 KCAL_PER_KG = 7700.0
-GAIN_MUSCLE_SURPLUS = 300
+GAIN_MUSCLE_MIN_SURPLUS = 150
 
 SessionKind = Literal["strength", "fullbody", "cardio", "rest"]
 
@@ -47,8 +47,8 @@ MIN_DAILY_KCAL = {"female": 1200, "male": 1500}
 BLOCK_SIZE_WEEKS = 2
 CURRICULUM_BLOCK_SIZE_WEEKS = 4
 
-# Compendium resistance training. Added on top of the job PAL, as a daily average.
-TRAINING_MET = 5.0
+# Net MET: light-moderate lifting is 3.5, minus 1 because those minutes already sit in BMR×PAL.
+TRAINING_MET = 2.5
 
 
 def exercise_kcal_per_day(weight_kg: float, sessions: Any, minutes: Any) -> int:
@@ -125,7 +125,7 @@ def projected_weight_kg(
     goal_n = (goal or "maintain").lower()
     if goal_n == "lose_weight":
         return max(30.0, initial_weight - delta)
-    if goal_n == "gain_weight":
+    if goal_n in {"gain_weight", "gain_muscle"}:
         return initial_weight + delta
     return initial_weight
 
@@ -167,21 +167,22 @@ def phase_calorie_target(
 ) -> int:
     """Use the UI calorie target every block (no ±100/±50 phase bump).
 
-    Still clamp a cut to [BMR floor, TDEE] and a surplus to [TDEE, TDEE+500].
+    A cut stays in [floor, TDEE]. A surplus stays in [floor, TDEE+500].
+    Maintenance is TDEE, then every goal is lifted to the safety floor.
     """
     goal_n = (goal or "maintain").lower()
     tdee_i = int(tdee)
     full = int(full_target)
     floor = _kcal_floor(gender, bmr)
 
-    if goal_n not in {"lose_weight", "gain_weight", "gain_muscle"}:
-        return tdee_i
-
     if goal_n == "lose_weight":
-        return max(floor, min(tdee_i, full))
-
-    ceiling = tdee_i + MAX_SURPLUS_KCAL
-    return min(ceiling, max(tdee_i, full))
+        raw = min(tdee_i, full)
+    elif goal_n in {"gain_weight", "gain_muscle"}:
+        ceiling = tdee_i + MAX_SURPLUS_KCAL
+        raw = min(ceiling, max(tdee_i, full))
+    else:
+        raw = tdee_i
+    return max(floor, raw)
 
 
 def build_nutrition_blocks(
@@ -203,11 +204,6 @@ def build_nutrition_blocks(
     if payload.get("weight_kg") in (None, ""):
         return []
     initial_weight = float(payload.get("weight_kg") or 65)
-    kg_rate = (
-        parse_kg_per_week(payload, goal=goal_n)
-        if goal_n in {"lose_weight", "gain_weight"}
-        else 0.0
-    )
     weeks = max(1, int(duration_weeks or 1))
     gender = (payload.get("gender") or "male").lower()
     if gender not in {"male", "female"}:
@@ -227,7 +223,11 @@ def build_nutrition_blocks(
     step = (
         max_block_calorie_delta
         if max_block_calorie_delta is not None
-        else (PHASE_CALORIE_STEP_MONTHLY if use_monthly_delta else PHASE_CALORIE_STEP)
+        else (
+            MAX_BLOCK_CALORIE_DELTA_MONTHLY
+            if use_monthly_delta
+            else MAX_BLOCK_CALORIE_DELTA
+        )
     )
 
     base_nt = estimate_targets({**payload, "weight_kg": initial_weight})
@@ -235,30 +235,39 @@ def build_nutrition_blocks(
         return []
 
     blocks: list[NutritionBlock] = []
+    prev_avg: int | None = None
 
+    pw = initial_weight
     for bi, (week_from, week_to) in enumerate(ranges):
-        # Project weight using weeks elapsed before this block (not fixed block_size).
-        weeks_before = max(0, week_from - 1)
-        if goal_n == "lose_weight":
-            pw = max(30.0, initial_weight - kg_rate * weeks_before)
-        elif goal_n == "gain_weight":
-            pw = initial_weight + kg_rate * weeks_before
-        else:
-            pw = initial_weight
-        block_payload = {**payload, "weight_kg": pw}
+        block_weight = pw
+        block_payload = {**payload, "weight_kg": block_weight, "goal": goal_n}
         nt = estimate_targets(block_payload) or base_nt
         avg = phase_calorie_target(
-            tdee=base_nt.tdee,
-            full_target=base_nt.target_calories,
+            tdee=nt.tdee,
+            full_target=nt.target_calories,
             block_index=bi,
             goal=goal_n,
-            bmr=float(base_nt.bmr),
+            bmr=float(nt.bmr),
             gender=gender,
             step=step,
             n_phases=len(ranges),
         )
+        if prev_avg is not None:
+            avg = clamp_block_avg_target(avg, prev_avg, goal_n, max_delta=step)
+            avg = phase_calorie_target(
+                tdee=nt.tdee,
+                full_target=avg,
+                block_index=bi,
+                goal=goal_n,
+                bmr=float(nt.bmr),
+                gender=gender,
+                n_phases=len(ranges),
+            )
+        prev_avg = avg
+        signed_kg_week = (int(avg) - int(nt.tdee)) * 7.0 / KCAL_PER_KG
+        span = max(1, week_to - week_from + 1)
         nt = targets_for_calories(
-            nt, goal=goal_n, weight_kg=pw, target_calories=avg
+            nt, goal=goal_n, weight_kg=block_weight, target_calories=avg
         )
         flags = None
         if week_ranges and experience_level is not None:
@@ -270,7 +279,7 @@ def build_nutrition_blocks(
             avg_target=avg,
             split_roles=split_roles,
             gender=gender,
-            weight_kg=pw,
+            weight_kg=block_weight,
             bmr=float(nt.bmr),
             base=nt,
             carb_cycle=bool(flags and flags.want_carb_cycle),
@@ -285,11 +294,12 @@ def build_nutrition_blocks(
                 block_index=bi,
                 week_from=week_from,
                 week_to=week_to,
-                projected_weight_kg=round(pw, 1),
+                projected_weight_kg=round(block_weight, 1),
                 targets=nt,
                 schedule=schedule,
             )
         )
+        pw = max(30.0, block_weight + signed_kg_week * span)
     return blocks
 
 
@@ -328,6 +338,11 @@ def targets_for_calories(
 ) -> NutritionTargets:
     protein, carbs, fat = _macros_for(goal, weight_kg, int(target_calories))
     meals = 4 if target_calories >= 1800 else 3
+    goal_n = (goal or "maintain").lower()
+    if goal_n in {"lose_weight", "gain_weight", "gain_muscle"}:
+        kg = round((int(target_calories) - int(base.tdee)) * 7.0 / KCAL_PER_KG, 3)
+    else:
+        kg = base.kg_per_week
     return NutritionTargets(
         bmr=base.bmr,
         tdee=base.tdee,
@@ -336,28 +351,39 @@ def targets_for_calories(
         carbs_g=carbs,
         fat_g=fat,
         meals_per_day=meals,
-        kg_per_week=base.kg_per_week,
+        kg_per_week=kg,
         delta_kcal=int(target_calories) - base.tdee,
         clamped=base.clamped,
         notes_vi=base.notes_vi,
     )
 
 
-def _shift_carbs(nt: NutritionTargets, *, carb_mult: float) -> NutritionTargets:
-    carbs = max(40.0, round(nt.carbs_g * carb_mult, 1))
+def _fat_bounds(weight_kg: float, target: int) -> tuple[float, float]:
+    """Hard fat floor and 30% cap. The cap wins when both cannot fit."""
+    safe_target = max(int(target), 1)
+    cap = 0.30 * safe_target / 9.0
+    floor = max(0.6 * float(weight_kg), 0.20 * safe_target / 9.0)
+    if floor > cap:
+        floor = cap
+    return floor, cap
+
+
+def _shift_carbs(nt: NutritionTargets, *, carb_mult: float, weight_kg: float) -> NutritionTargets:
+    """Move carbs, then put fat back inside the same floor and cap as _macros_for."""
     protein = nt.protein_g
+    fat_floor, fat_cap = _fat_bounds(weight_kg, nt.target_calories)
+    carbs = max(0.0, nt.carbs_g * carb_mult)
     remain = float(nt.target_calories) - protein * 4 - carbs * 4
-    fat = max(30.0, round(remain / 9, 1))
-    overflow = protein * 4 + carbs * 4 + fat * 9 - nt.target_calories
-    if overflow > 4:
-        fat = max(30.0, round(fat - overflow / 9, 1))
+    fat = remain / 9.0
+    fat = min(fat_cap, max(fat_floor, fat))
+    carbs = max(0.0, (float(nt.target_calories) - protein * 4 - fat * 9) / 4)
     return NutritionTargets(
         bmr=nt.bmr,
         tdee=nt.tdee,
         target_calories=nt.target_calories,
         protein_g=protein,
-        carbs_g=carbs,
-        fat_g=fat,
+        carbs_g=round(carbs, 1),
+        fat_g=round(fat, 1),
         meals_per_day=nt.meals_per_day,
         kg_per_week=nt.kg_per_week,
         delta_kcal=nt.delta_kcal,
@@ -366,14 +392,58 @@ def _shift_carbs(nt: NutritionTargets, *, carb_mult: float) -> NutritionTargets:
     )
 
 
+def _refeed_day_calories(
+    train_kcals: list[int],
+    rest_kcal: int,
+    rest_days: int,
+    *,
+    avg_target: int,
+    tdee: int,
+    floor: int,
+) -> tuple[list[int], int]:
+    """Raise one training day by at most +250, and take that surplus from the other days."""
+    if not train_kcals:
+        return train_kcals, rest_kcal
+    current = train_kcals[0]
+    desired = max(current, min(int(tdee), int(avg_target) + 250))
+    others = 6
+    if others <= 0:
+        return train_kcals, rest_kcal
+    lowest_others = 7 * int(avg_target) - int(floor) * others
+    desired = min(desired, max(current, lowest_others))
+    desired = max(int(floor), desired)
+    budget = 7 * int(avg_target) - desired
+    each = budget // others
+    rem = budget - each * others
+    new_train = list(train_kcals)
+    new_train[0] = desired
+    for i in range(1, len(new_train)):
+        new_train[i] = each
+    new_rest = each if rest_days > 0 else rest_kcal
+    if len(new_train) > 1:
+        new_train[-1] += rem
+    elif rest_days > 0:
+        # One rest calorie applies to every rest day, so the remainder stays on the refeed day.
+        capped = min(int(tdee), int(avg_target) + 250)
+        if desired + rem <= capped:
+            new_train[0] = desired + rem
+        else:
+            each_up = (budget + rest_days - 1) // rest_days
+            new_rest = max(int(floor), each_up)
+            new_train[0] = 7 * int(avg_target) - rest_days * new_rest
+    else:
+        new_train[0] += rem
+    return new_train, new_rest
+
+
 def build_weekly_calorie_schedule(
     *,
     goal: str,
     avg_target: int,
     split_roles: list[str | None],
-    gender: str,  # noqa: ARG001 — kept for callers
-    weight_kg: float,  # noqa: ARG001
-    bmr: float,  # noqa: ARG001
+    gender: str,
+    weight_kg: float,
+    bmr: float,
     base: NutritionTargets,
     carb_cycle: bool = False,
     refeed: bool = False,
@@ -402,6 +472,16 @@ def build_weekly_calorie_schedule(
         if total != target_total and rest_days > 0:
             rest_kcal = max(1, rest_kcal + (target_total - total) // rest_days)
 
+    if refeed and train_kcals:
+        train_kcals, rest_kcal = _refeed_day_calories(
+            train_kcals,
+            rest_kcal,
+            rest_days,
+            avg_target=int(avg_target),
+            tdee=int(base.tdee),
+            floor=_kcal_floor(gender, bmr),
+        )
+
     training: list[DayCalorieTarget] = []
     for role, kind, kcal in zip(split_roles, kinds, train_kcals):
         training.append(
@@ -424,18 +504,14 @@ def build_weekly_calorie_schedule(
             DayCalorieTarget(
                 split_role=row.split_role,
                 session_kind=row.session_kind,
-                targets=_shift_carbs(row.targets, carb_mult=train_mult),
+                targets=_shift_carbs(row.targets, carb_mult=train_mult, weight_kg=weight_kg),
             )
             for row in training
         ]
-        rest_targets = _shift_carbs(rest_targets, carb_mult=rest_mult)
+        rest_targets = _shift_carbs(rest_targets, carb_mult=rest_mult, weight_kg=weight_kg)
     if refeed and training:
-        tdee_kcal = max(int(training[0].targets.target_calories), min(int(base.tdee), avg_target + 250))
         first = training[0]
-        bumped = targets_for_calories(
-            base, goal=goal_n, weight_kg=weight_kg, target_calories=tdee_kcal
-        )
-        bumped = _shift_carbs(bumped, carb_mult=1.20)
+        bumped = _shift_carbs(first.targets, carb_mult=1.20, weight_kg=weight_kg)
         training[0] = DayCalorieTarget(
             split_role=first.split_role,
             session_kind=first.session_kind,
@@ -494,16 +570,17 @@ def parse_kg_per_week(payload: dict[str, Any], *, goal: str) -> float:
         else:
             # Không có cân nặng: giữ khung kg cũ để tương thích test / payload thiếu.
             default, lo, hi = 0.5, 0.5, 1.0
-    elif goal == "gain_weight":
+    elif goal in {"gain_weight", "gain_muscle"}:
         weight = _payload_weight_kg(payload)
+        default_pct = GAIN_WEEKLY_PCT_MIN if goal == "gain_muscle" else GAIN_WEEKLY_PCT_DEFAULT
         if weight is not None:
             lo = max(GAIN_WEEKLY_KG_ABS_MIN, _round_weekly_kg(weight * GAIN_WEEKLY_PCT_MIN))
             hi = min(GAIN_WEEKLY_KG_ABS_MAX, _round_weekly_kg(weight * GAIN_WEEKLY_PCT_MAX))
             if hi < lo:
                 hi = lo
-            default = max(lo, min(hi, _round_weekly_kg(weight * GAIN_WEEKLY_PCT_DEFAULT)))
+            default = max(lo, min(hi, _round_weekly_kg(weight * default_pct)))
         else:
-            default, lo, hi = 0.5, 0.25, 0.75
+            default, lo, hi = (0.25, 0.25, 0.75) if goal == "gain_muscle" else (0.5, 0.25, 0.75)
     else:
         return 0.0
     try:
@@ -513,52 +590,51 @@ def parse_kg_per_week(payload: dict[str, Any], *, goal: str) -> float:
     return max(lo, min(hi, rate))
 
 
-def desired_calorie_adjustment(goal: str, payload: dict[str, Any]) -> int:
+def _kg_adjustment(goal: str, payload: dict[str, Any]) -> int:
+    """Signed kcal/day from the chosen weekly rate, before surplus floor and cap."""
     if goal == "lose_weight":
         return -int(round(parse_kg_per_week(payload, goal=goal) * KCAL_PER_KG / 7))
-    if goal == "gain_weight":
+    if goal in {"gain_weight", "gain_muscle"}:
         return int(round(parse_kg_per_week(payload, goal=goal) * KCAL_PER_KG / 7))
-    return {"maintain": 0, "gain_muscle": GAIN_MUSCLE_SURPLUS}.get(goal, 0)
+    return 0
+
+
+def desired_calorie_adjustment(goal: str, payload: dict[str, Any]) -> int:
+    raw = _kg_adjustment(goal, payload)
+    if goal == "gain_muscle":
+        raw = max(GAIN_MUSCLE_MIN_SURPLUS, raw)
+    if goal in {"gain_weight", "gain_muscle"}:
+        raw = min(MAX_SURPLUS_KCAL, raw)
+    return raw
 
 
 def _macros_for(goal: str, weight: float, target: int) -> tuple[float, float, float]:
-    """Protein/fat by goal; always leave a carb floor so cuts do not go to ~0g carbs."""
+    """Protein and fat by goal. Carbs take the remainder. Fat cap wins over the fat floor."""
     goal_n = (goal or "maintain").lower()
-    if goal_n == "lose_weight":
-        protein = weight * 1.8
-        fat = max(weight * 0.7, 0.20 * target / 9, 35.0)
-    elif goal_n in {"gain_weight", "gain_muscle"}:
+    safe_target = max(int(target), 1)
+    if goal_n in {"gain_weight", "gain_muscle"}:
         protein = weight * 2.0
-        fat = max(weight * 0.9, 0.22 * target / 9, 40.0)
+        fat = max(weight * 0.9, 0.22 * safe_target / 9.0)
     else:
         protein = weight * 1.8
-        fat = max(weight * 0.8, 0.20 * target / 9, 35.0)
-
+        fat = max(weight * 0.8, 0.20 * safe_target / 9.0)
     protein = max(weight * 1.6, min(weight * 2.0, protein))
-    fat = min(fat, 0.30 * max(target, 1) / 9)
+    fat_floor, fat_cap = _fat_bounds(weight, safe_target)
+    fat = min(fat_cap, max(fat_floor, fat))
 
-    # Smaller of 1.5 g/kg vs 20% kcal — still at least ~15% kcal or 40g.
-    carb_floor = min(weight * 1.5, 0.20 * max(target, 1) / 4)
-    carb_floor = max(carb_floor, min(40.0, 0.15 * max(target, 1) / 4))
-    pf_budget = max(1.0, float(target) - carb_floor * 4)
-
-    protein_cal = protein * 4
-    fat_cal = fat * 9
-    if protein_cal + fat_cal > pf_budget:
-        fat_floor = max(weight * 0.6, 0.18 * target / 9, 35.0)
-        fat = min(fat, max(fat_floor, (pf_budget - protein_cal) / 9))
-        fat = max(weight * 0.5, fat)
-        fat_cal = fat * 9
-        if protein_cal + fat_cal > pf_budget:
-            protein = max(weight * 1.6, (pf_budget - fat_cal) / 4)
-
-    carbs = max(carb_floor, (target - protein * 4 - fat * 9) / 4)
-    # If rounding pushed P+F over target, shave fat again.
-    overflow = protein * 4 + fat * 9 + carbs * 4 - target
-    if overflow > 4:
-        fat = max(weight * 0.5, fat - overflow / 9)
-        carbs = max(carb_floor, (target - protein * 4 - fat * 9) / 4)
-    return round(protein, 1), round(carbs, 1), round(fat, 1)
+    carb_floor = min(weight * 1.5, 0.20 * safe_target / 4.0)
+    carb_floor = max(carb_floor, min(40.0, 0.15 * safe_target / 4.0))
+    while protein * 4 + fat * 9 + carb_floor * 4 > safe_target + 0.5 and protein > weight * 1.6 + 0.05:
+        protein = max(weight * 1.6, protein - 0.1)
+    while protein * 4 + fat * 9 + carb_floor * 4 > safe_target + 0.5 and carb_floor > 0:
+        carb_floor = max(0.0, carb_floor - 0.5)
+    carbs = max(carb_floor, (safe_target - protein * 4 - fat * 9) / 4)
+    protein_r = round(protein, 1)
+    fat_r = round(fat, 1)
+    carbs_r = round(carbs, 1)
+    drift = safe_target - (protein_r * 4 + fat_r * 9 + carbs_r * 4)
+    carbs_r = round(max(0.0, carbs_r + drift / 4.0), 1)
+    return protein_r, carbs_r, fat_r
 
 
 def estimate_targets(payload: dict[str, Any]) -> NutritionTargets | None:
@@ -581,12 +657,25 @@ def estimate_targets(payload: dict[str, Any]) -> NutritionTargets | None:
         payload.get("session_minutes"),
     )
     goal = (payload.get("goal") or "maintain").lower()
+    requested = _kg_adjustment(goal, payload)
     desired = desired_calorie_adjustment(goal, payload)
-    target = max(1, tdee + desired)
+    raw_target = max(1, tdee + desired)
+    if goal in {"gain_weight", "gain_muscle"}:
+        raw_target = min(tdee + MAX_SURPLUS_KCAL, max(tdee, raw_target))
+    elif goal == "lose_weight":
+        raw_target = min(tdee, raw_target)
+    else:
+        raw_target = tdee
+    floor = _kcal_floor(gender, bmr)
+    target = max(floor, raw_target)
+    clamped = int(target) != int(max(1, tdee + requested))
 
     protein, carbs, fat = _macros_for(goal, weight, target)
     meals = 4 if target >= 1800 else 3
-    kg = parse_kg_per_week(payload, goal=goal) if goal in {"lose_weight", "gain_weight"} else None
+    if goal in {"lose_weight", "gain_weight", "gain_muscle"}:
+        kg = round((int(target) - tdee) * 7.0 / KCAL_PER_KG, 3)
+    else:
+        kg = None
 
     return NutritionTargets(
         bmr=int(bmr),
@@ -598,6 +687,6 @@ def estimate_targets(payload: dict[str, Any]) -> NutritionTargets | None:
         meals_per_day=meals,
         kg_per_week=kg,
         delta_kcal=int(target) - tdee,
-        clamped=False,
+        clamped=clamped,
         notes_vi=(),
     )

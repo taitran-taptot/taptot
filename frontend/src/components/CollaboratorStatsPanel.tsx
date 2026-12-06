@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { collaboratorApi, type CollaboratorPeriodStats, type PromoOrder } from "@/lib/collaboratorApi";
 import { formatVnd } from "@/lib/labels";
+import { orderPayableVnd } from "@/lib/shopMoney";
 
 type Period = "day" | "month" | "year";
 
@@ -17,11 +18,48 @@ function vnParts(date = new Date()) {
   return { year: pick("year"), month: pick("month"), day: pick("day") };
 }
 
+const MONTHS = [
+  ["01", "Tháng 1"],
+  ["02", "Tháng 2"],
+  ["03", "Tháng 3"],
+  ["04", "Tháng 4"],
+  ["05", "Tháng 5"],
+  ["06", "Tháng 6"],
+  ["07", "Tháng 7"],
+  ["08", "Tháng 8"],
+  ["09", "Tháng 9"],
+  ["10", "Tháng 10"],
+  ["11", "Tháng 11"],
+  ["12", "Tháng 12"],
+] as const;
+
 function defaultOn(period: Period) {
   const { year, month, day } = vnParts();
   if (period === "year") return year;
   if (period === "month") return `${year}-${month}`;
   return `${year}-${month}-${day}`;
+}
+
+function monthParts(value: string) {
+  const [year, month] = value.split("-");
+  const now = vnParts();
+  return { year: year || now.year, month: month || now.month };
+}
+
+function yearChoices(selected: string) {
+  const current = Number(vnParts().year);
+  const chosen = Number(selected) || current;
+  const start = Math.min(current - 5, chosen);
+  const end = Math.max(current + 1, chosen);
+  const years: number[] = [];
+  for (let year = end; year >= start; year -= 1) years.push(year);
+  return years;
+}
+
+function periodHint(period: Period, on: string, fallback?: string) {
+  if (period !== "month") return fallback;
+  const { year, month } = monthParts(on);
+  return `Tháng ${Number(month)} năm ${year}`;
 }
 
 export default function CollaboratorStatsPanel() {
@@ -91,28 +129,39 @@ export default function CollaboratorStatsPanel() {
             </button>
           ))}
         </div>
-        <label className="mt-4 block text-sm font-semibold text-slate-600">
-          {period === "day" ? "Ngày" : period === "month" ? "Tháng" : "Năm"}
-          <input
-            type={period === "year" ? "number" : period === "month" ? "month" : "date"}
-            min={period === "year" ? 2020 : undefined}
-            max={period === "year" ? 2100 : undefined}
+        {period === "month" ? (
+          <MonthSelect
             value={on}
-            onChange={(e) => {
-              setOn(e.target.value);
+            onChange={(next) => {
+              setOn(next);
               setPage(1);
               setLoading(true);
             }}
-            className="field mt-1 max-w-xs"
           />
-        </label>
+        ) : (
+          <label className="mt-4 block text-sm font-semibold text-slate-600">
+            {period === "day" ? "Ngày" : "Năm"}
+            <input
+              type={period === "year" ? "number" : "date"}
+              min={period === "year" ? 2020 : undefined}
+              max={period === "year" ? 2100 : undefined}
+              value={on}
+              onChange={(e) => {
+                setOn(e.target.value);
+                setPage(1);
+                setLoading(true);
+              }}
+              className="field mt-1 max-w-xs"
+            />
+          </label>
+        )}
         {error && <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600">{error}</p>}
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Số đơn" value={loading || !stats ? "…" : String(stats.order_count)} hint={stats?.label} />
-        <StatCard label="Tổng giá đơn" value={loading || !stats ? "…" : formatVnd(stats.total_vnd)} hint={stats?.label} />
-        <StatCard label="Tổng đã giảm" value={loading || !stats ? "…" : formatVnd(stats.discount_vnd)} hint={stats?.label} />
+        <StatCard label="Số đơn" value={loading || !stats ? "…" : String(stats.order_count)} hint={periodHint(period, on, stats?.label)} />
+        <StatCard label="Tổng giá đơn" value={loading || !stats ? "…" : formatVnd(stats.total_vnd)} hint={periodHint(period, on, stats?.label)} />
+        <StatCard label="Tổng đã giảm" value={loading || !stats ? "…" : formatVnd(stats.discount_vnd)} hint={periodHint(period, on, stats?.label)} />
       </section>
 
       <section className="rounded-2xl bg-white p-5 shadow-soft">
@@ -215,7 +264,7 @@ function OrderLine({ order, index }: { order: PromoOrder; index: number }) {
           {when ? ` · ${when}` : ""}
         </p>
       </div>
-      <p className="shrink-0 font-semibold text-slate-800">{formatVnd(order.total_vnd)}</p>
+      <p className="shrink-0 font-semibold text-slate-800">{formatVnd(orderPayableVnd(order))}</p>
     </li>
   );
 }
@@ -243,6 +292,47 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
       >
         Sau
       </button>
+    </div>
+  );
+}
+
+function MonthSelect({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const { year, month } = monthParts(value);
+  function setPart(nextYear: string, nextMonth: string) {
+    onChange(`${nextYear}-${nextMonth}`);
+  }
+  return (
+    <div className="mt-4 flex flex-wrap gap-3">
+      <label className="block text-sm font-semibold text-slate-600">
+        Tháng
+        <select
+          aria-label="Tháng"
+          value={month}
+          onChange={(e) => setPart(year, e.target.value)}
+          className="field mt-1 w-40"
+        >
+          {MONTHS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm font-semibold text-slate-600">
+        Năm
+        <select
+          aria-label="Năm"
+          value={year}
+          onChange={(e) => setPart(e.target.value, month)}
+          className="field mt-1 w-28"
+        >
+          {yearChoices(year).map((item) => (
+            <option key={item} value={String(item)}>
+              {item}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
   );
 }

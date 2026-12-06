@@ -13,6 +13,7 @@ from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.pagination import PaginationParams
 from app.core.security import Role, hash_password
 from app.models.entities import AuthSession, CollaboratorPromo, ShopOrder, ShopOrderItem, User
+from app.services.shop_service import amount_due_vnd
 
 _CODE_RE = re.compile(r"[A-Z0-9-]{4,32}")
 _CANCELLED = "cancelled"
@@ -114,6 +115,9 @@ def _order_dict(order: ShopOrder, items: list[ShopOrderItem], *, full: bool) -> 
         "province_name": order.province_name,
         "district_name": order.district_name,
         "total_vnd": int(order.total_vnd or 0),
+        "amount_due_vnd": amount_due_vnd(order, items),
+        "payment_method": order.payment_method,
+        "payment_status": order.payment_status,
         "discount_percent": round(float(order.discount_percent or 0), 1),
         "discount_vnd": int(order.discount_vnd or 0),
         "promo_code": order.promo_code,
@@ -170,6 +174,7 @@ class CollaboratorPromoService:
             "discount_percent": int(promo.discount_percent) if promo else 10,
             "order_count": count,
             "discount_vnd": discount_vnd,
+            "is_active": bool(user.is_active),
             "created_at": _iso(user.created_at),
         }
 
@@ -205,8 +210,10 @@ class CollaboratorPromoService:
         email: str | None = None,
         password: str | None = None,
         discount_percent: int | None = None,
+        is_active: bool | None = None,
     ) -> dict:
         user, promo = self._require_ctv(user_id)
+        revoke = False
         if display_name is not None:
             name = display_name.strip()
             if not name:
@@ -219,14 +226,20 @@ class CollaboratorPromoService:
             user.email = email
         if password is not None:
             user.password_hash = hash_password(password)
+            revoke = True
+        if discount_percent is not None:
+            promo.discount_percent = discount_percent
+        if is_active is not None:
+            user.is_active = bool(is_active)
+            if not user.is_active:
+                revoke = True
+        if revoke:
             now = datetime.now(UTC)
             (
                 self.db.query(AuthSession)
                 .filter(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
                 .update({AuthSession.revoked_at: now}, synchronize_session=False)
             )
-        if discount_percent is not None:
-            promo.discount_percent = discount_percent
         self.db.commit()
         self.db.refresh(user)
         self.db.refresh(promo)
@@ -338,11 +351,15 @@ class CollaboratorPromoService:
 
     def assign_code(self, user_id: str, raw_code: str) -> dict:
         _user, promo = self._require_ctv(user_id)
-        if promo.code:
-            raise ConflictError("Cộng tác viên này đã có mã giảm giá")
         code = normalize_promo_code(raw_code)
         if code is None:
             raise BadRequestError("Mã giảm giá không hợp lệ")
+        if promo.code == code:
+            return {
+                "code": promo.code,
+                "discount_percent": int(promo.discount_percent),
+                "code_created_at": _iso(promo.code_created_at),
+            }
         taken = (
             self.db.query(CollaboratorPromo.user_id)
             .filter(CollaboratorPromo.code == code, CollaboratorPromo.user_id != user_id)

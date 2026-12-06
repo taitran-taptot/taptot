@@ -53,9 +53,9 @@ _DB_ROW2 = [
     ("Chest-Supported Dumbbell Row", "Chèo tạ đơn tựa ngực"),
 ]
 _DB_HINGE = [
+    ("Kickstand Dumbbell Romanian Deadlift", "Nhấc tạ đơn gập hông chân trụ"),
     ("Dumbbell Deadlift", "Nhấc tạ đơn từ đất"),
     ("Single-Leg Dumbbell Romanian Deadlift", "Kéo tạ đơn kiểu Romania một chân"),
-    ("Kickstand Dumbbell Romanian Deadlift", "Nhấc tạ đơn gập hông chân trụ"),
 ]
 _DB_QUAD = [
     [
@@ -89,6 +89,11 @@ _BAND_FRONT = [
     ("Band Lateral Raise", "Nâng tay ngang với dây"),
     ("Band Single Arm Lateral Raise", "Nâng tay ngang một tay với dây"),
 ]
+_BAND_SHOULDER_LATER = [
+    ("Band Overhead Press", "Đẩy vai trên đầu với dây"),
+    ("Band Lateral Raise", "Nâng tay ngang với dây"),
+    ("Band Single Arm Lateral Raise", "Nâng tay ngang một tay với dây"),
+]
 _BAND_TRI = [
     ("Band Tricep Pushdown", "Đẩy tay sau với dây"),
     ("Band Tricep Kickback", "Đá tay sau với dây"),
@@ -115,6 +120,13 @@ _BAND_CALF = [
 
 _RING_PUSH = [("Ring Push-Up", "Chống đẩy vòng")]
 _FLOOR_PUSH = [("Push Up", "Chống đẩy")]
+_WALL_PUSH = [("Wall Push-up", "Chống đẩy tường")]
+_KNEE_PUSH = [
+    ("Bodyweight Knee Push Ups", "Chống đẩy chống gối"),
+    ("Knee Push-up", "Chống đẩy quỳ gối"),
+    ("Knee Push Ups", "Chống đẩy gối"),
+]
+_EASY_PUSH = [*_WALL_PUSH, *_KNEE_PUSH]
 _RING_DIP = [("Ring Dip", "Hít vòng")]
 _PIKE = [
     ("Pike Push-Up", "Chống đẩy pike"),
@@ -124,18 +136,21 @@ _RING_TRI = [
     ("Ring Triceps Extension", "Duỗi tay sau vòng"),
     ("Diamond Push Ups", "Chống đẩy kim cương"),
 ]
+_EASY_TRI = [("Ring Triceps Extension", "Duỗi tay sau vòng")]
 _RING_FLY = [("Ring Chest Fly", "Ép ngực vòng")]
+_INCLINE_PUSH = [("Incline Push Up", "Chống đẩy tay trên ghế")]
 _BAR_PULL = [("Pull Ups", "Hít xà"), ("Ring Pull-Up", "Kéo xà vòng")]
-_RING_ROW = [("Ring Row", "Chèo vòng"), ("Pull-up Bar Inverted Row", "Chèo người trên xà")]
+_RING_ROW = [("Ring Row", "Chèo vòng")]
 _REAR = [("Ring Rear Delt Fly", "Bay vai sau vòng"), ("Ring Face Pull", "Kéo mặt vòng")]
 _RING_BI = [
     ("Ring Biceps Curl", "Cuốn tay trước vòng"),
     ("Chin-Up", "Hít xà úp"),
 ]
+_RING_BI_CURL = [("Ring Biceps Curl", "Cuốn tay trước vòng")]
 _ROW_EXTRA = [
-    ("Ring Row", "Chèo vòng"),
-    ("Ring Face-down Row", "Kéo ngang sấp vòng treo"),
-    ("Pull-up Bar Inverted Row", "Chèo người trên xà"),
+    ("Ring Row", "Chèo vòng treo"),
+    ("Pull Ups", "Hít xà"),
+    ("Ring Pull-Up", "Hít xà vòng treo"),
 ]
 _SQUAT = [
     ("Bodyweight Squat", "Ngồi xổm không tạ"),
@@ -157,6 +172,13 @@ _BW_LEG_EXTRA = [
     ("Standing Calf Raise", "Nhón bắp chân đứng"),
     ("Single Leg Glute Bridge", "Cầu mông một chân"),
 ]
+# Challenge bar+rings leg finisher, one per week across the whole plan.
+_BW_LEG_WEEK = [
+    ("Glute Bridge", "Cầu mông"),
+    ("Frog Pump", "Bơm mông tư thế ếch"),
+    ("Pause Squat", "Ngồi xổm dừng dưới"),
+    ("Bulgarian Split Squat", "Ngồi xổm chân sau kê ghế"),
+]
 _ABS = [
     ("Dead Bug", "Bọ chết"),
     ("Hand Plank", "Plank chống tay"),
@@ -175,11 +197,6 @@ _BW_ABS = [
     ("Hand Plank", "Plank chống tay"),
     ("Bodyweight Russian Twist", "Xoay người"),
 ]
-_ABS_PLANK = [
-    ("Front Plank on Elbows", "Plank chống khuỷu"),
-    ("Hand Plank", "Plank chống tay"),
-]
-_ABS_SITUP = [("Dumbbell Situp", "Gập bụng ngồi tạ đơn")]
 _DB_GLUTE = [
     ("Dumbbell Hip Thrust", "Đẩy hông tạ đơn"),
     ("Glute Bridge", "Cầu mông"),
@@ -204,13 +221,12 @@ _CARDIO_RUN = [("Trail Run", "Chạy bền")]
 
 
 def resistance_slot_count(session_minutes: int | None) -> int:
-    """Home 45/60 resistance slots. Unknown minutes stay at the 45-minute frame."""
+    """Home resistance slots. Unknown minutes stay at the 3-slot frame; 45/60 stay at 5."""
     if session_minutes is None:
         return 3
-    from app.services.schedule_spec_master import snap_session_minutes
+    from app.services.schedule_spec_master import session_frame
 
-    snap_session_minutes(int(session_minutes))
-    return 5  # 45 and 60 both use five resistance slots
+    return int(session_frame(int(session_minutes)).get("kitResistanceSlots") or 5)
 
 
 def _baseline_int(baseline: dict[str, Any] | None, key: str) -> int | None:
@@ -261,6 +277,30 @@ def _insert_kind(base: list[str], extra: str) -> list[str]:
     return out
 
 
+def _thirty_challenge_kinds(
+    location: str,
+    role: str | None,
+    *,
+    variety_odd: bool = False,
+) -> list[str]:
+    """Three force slots for an exact 30-minute challenge day. Anchor stays first."""
+    key = normalize_split_role(role)
+    loc = str(location or "").strip().lower()
+    if key == "push":
+        return ["chest", "shoulder", "triceps"]
+    if key == "pull":
+        return ["back", "rear", "biceps"]
+    if key == "upper":
+        if variety_odd:
+            return ["back", "chest", "biceps"]
+        return ["chest", "back", "shoulder"]
+    if key in {"legs", "lower"}:
+        if loc == "resistance_band" or loc == "band":
+            return ["legs", "quad", "hinge"]
+        return ["legs", "quad", "ham"]
+    return []
+
+
 def challenge_strength_kinds(role: str | None, phase_index: int) -> list[str]:
     """Fixed force-slot kinds for a 100-day phase. Test lift is always first."""
     key = str(role or "").strip().lower()
@@ -288,7 +328,16 @@ def challenge_strength_kinds(role: str | None, phase_index: int) -> list[str]:
     return []
 
 
-def challenge_strength_slots(role: str | None, phase_index: int) -> int:
+def challenge_strength_slots(
+    role: str | None,
+    phase_index: int,
+    session_minutes: int | None = None,
+) -> int:
+    if session_minutes is not None:
+        from app.services.schedule_spec_master import session_frame
+
+        if session_frame(int(session_minutes)).get("lockSets"):
+            return len(_thirty_challenge_kinds("dumbbell", role))
     kinds = challenge_strength_kinds(role, phase_index)
     if kinds:
         return len(kinds)
@@ -316,12 +365,20 @@ def kit_kind_list(
     slots: int,
     focus_keys: list[str] | None = None,
     phase_index: int | None = None,
+    session_minutes: int | None = None,
+    variety_odd: bool = False,
 ) -> list[str]:
     """Default 45/60 kit layout; 60-minute extra isolation follows focus.
 
     Pass ``phase_index`` for the 100-day challenge (P1 four force slots, P2/P3 five).
     ``phase_index=None`` keeps the legacy 2-2-1 list even when ``slots`` is 4.
+    Exact 30 minutes uses its own 3-kind list even when a phase is set.
     """
+    if session_minutes is not None:
+        from app.services.schedule_spec_master import session_frame
+
+        if session_frame(int(session_minutes)).get("lockSets"):
+            return _thirty_challenge_kinds(kit, role, variety_odd=variety_odd)
     n = max(1, int(slots))
     key = str(role or "").strip().lower()
     loc = str(kit or "").strip().lower()
@@ -337,8 +394,17 @@ def kit_kind_list(
                 )
             if loc == "bar_rings" and key == "push" and extra:
                 return ["chest", "chest", "shoulder", "chest", "triceps"]
-            if loc == "dumbbell" and key in {"legs", "lower"} and len(kinds) < 3:
-                return [*kinds, "sumo"]
+            if loc == "dumbbell" and key in {"legs", "lower"}:
+                out = list(kinds)
+                if len(out) < 3:
+                    out.append("hinge")
+                if extra:
+                    out.append("calf")
+                return out
+            if loc == "dumbbell" and key == "pull" and extra:
+                return ["back", "back", "rear", "row_support", "biceps"]
+            if loc == "bar_rings" and key in {"legs", "lower"}:
+                return ["legs", "quad", "ham", "bw"]
             return kinds
     if key == "push":
         base = ["chest", "shoulder", "triceps"]
@@ -393,6 +459,8 @@ def gear_plan(
     month: int = 0,
     focus_keys: list[str] | None = None,
     phase_index: int | None = None,
+    session_minutes: int | None = None,
+    variety_odd: bool = False,
 ) -> list[tuple[str, list[tuple[str, str]]]]:
     """Ordered (muscle, name candidates). The test lift stays; the rest rotate by month."""
     if kit == "dumbbell":
@@ -401,6 +469,12 @@ def gear_plan(
             "shoulder": [_cycle(_DB_FRONT, month)],
             "triceps": [_cycle(_DB_TRI, month)],
             "back": [_DB_PULL, _cycle(_DB_ROW2, month)],
+            "row_support": [
+                [
+                    ("Chest-Supported Dumbbell Row", "Chèo tạ đơn tựa ngực"),
+                    ("Dumbbell Row Unilateral", "Chèo tạ đơn một tay"),
+                ]
+            ],
             "rear": [_cycle(_DB_REAR, month)],
             "biceps": [_cycle(_DB_BI, month)],
             "legs": [_DB_LEGS],
@@ -409,12 +483,15 @@ def gear_plan(
             "sumo": [_DB_SUMO_FILL],
             "calf": [_DB_CALF],
             "glute": [_cycle(_DB_GLUTE, month)],
-            "hinge": [_pick_month(_DB_HAM, month)],
+            "hinge": [_DB_HINGE],
         }
     elif kit == "band":
+        shoulder = [_cycle(_BAND_FRONT, month)]
+        if phase_index is not None and int(phase_index) >= 1:
+            shoulder = [_cycle(_BAND_SHOULDER_LATER, month)]
         bank = {
             "chest": [_BAND_PUSH, _cycle(_BAND_FLY, month)],
-            "shoulder": [_cycle(_BAND_FRONT, month)],
+            "shoulder": shoulder,
             "triceps": [_cycle(_BAND_TRI, month)],
             "back": [_BAND_PULL, _cycle(_BAND_ROW2, month)],
             "rear": [_cycle(_BAND_REAR, month)],
@@ -428,7 +505,15 @@ def gear_plan(
         }
     else:
         return []
-    kinds = kit_kind_list(kit, role, slots, focus_keys, phase_index=phase_index)
+    kinds = kit_kind_list(
+        kit,
+        role,
+        slots,
+        focus_keys,
+        phase_index=phase_index,
+        session_minutes=session_minutes,
+        variety_odd=variety_odd,
+    )
     seen: dict[str, int] = {}
     out: list[tuple[str, list[tuple[str, str]]]] = []
     for kind in kinds:
@@ -480,6 +565,33 @@ def kit_anchor_slots(kit: str, role: str) -> list[list[tuple[str, str]]]:
     return []
 
 
+def _effective_pushups(
+    pushups_max: int | None, pushup_variant: str | None
+) -> int:
+    """Knee push-ups count as 45% of a floor push-up, same rule as dose."""
+    from app.services.workout_generation.bar_rings_dose import _t_push
+
+    hit = _t_push(
+        {"pushups_max": pushups_max, "pushup_variant": pushup_variant}
+    )
+    return 0 if hit is None else hit
+
+
+def _ring_leg_skills(
+    experience_level: int | None, squats_max: int | None
+) -> bool:
+    from app.services.workout_generation.pull_day_menu import must_include_ring_legs
+
+    baseline: dict[str, Any] = {}
+    if squats_max is not None:
+        baseline["squats_max"] = squats_max
+    return must_include_ring_legs(
+        baseline,
+        ["pull-up-bar", "gymnastic-rings"],
+        experience_level=experience_level,
+    )
+
+
 def bar_rings_slots(
     role: str,
     *,
@@ -490,70 +602,127 @@ def bar_rings_slots(
     variety: int = 0,
     focus_keys: list[str] | None = None,
     phase_index: int | None = None,
+    pushup_variant: str | None = None,
+    squats_max: int | None = None,
+    session_minutes: int | None = None,
+    variety_odd: bool = False,
 ) -> list[list[tuple[str, str]]]:
     """Ordered main slots for a pull-up bar and rings day. Each slot is a name fallback list."""
-    del experience_level
-    push_n = pushups_max if pushups_max is not None else 0
+    push_n = _effective_pushups(pushups_max, pushup_variant)
     pull_n = pullups_max if pullups_max is not None else 0
+    knee = str(pushup_variant or "").strip().lower() == "knee"
+    easy_push = push_n <= 10
+    allow_dip = push_n > 15 and not knee
     v = max(0, int(variety or 0))
     n = max(1, int(slots))
     if phase_index is not None:
-        n = max(1, challenge_strength_slots(role, phase_index))
-    push_first = _RING_PUSH if push_n > 10 else _FLOOR_PUSH
-    pull_first = _BAR_PULL if pull_n >= 5 else _RING_ROW
-    chest_extra = list(_RING_DIP) + list(_RING_FLY) if push_n > 15 else list(_RING_FLY)
-    squat = _cycle(_SQUAT, v)
+        n = max(1, challenge_strength_slots(role, phase_index, session_minutes=session_minutes))
+    knee_count = pushups_max if pushups_max is not None else 0
+    knee_first = bool(knee and knee_count > 0)
+    if easy_push and knee_first:
+        push_first = [*_KNEE_PUSH, *_WALL_PUSH]
+    elif easy_push:
+        push_first = _EASY_PUSH
+    else:
+        push_first = _RING_PUSH
+    other_push = _WALL_PUSH if knee_first else _KNEE_PUSH
+    pull_ok = pull_n >= 5
+    pull_first = _BAR_PULL if pull_ok else _RING_ROW
+    # A second copy of Ring Row is dropped at lookup, then save shifts the curl slot.
+    row_extra = _ROW_EXTRA if pull_ok else _cycle(_REAR, v)
+    biceps = _RING_BI if pull_ok else _RING_BI_CURL
+    if allow_dip:
+        chest_extra = list(_RING_DIP) + list(_RING_FLY)
+    elif easy_push:
+        chest_extra = list(_EASY_PUSH)
+    else:
+        chest_extra = list(_RING_FLY) + list(_FLOOR_PUSH)
+    squat = list(_SQUAT[:1]) if phase_index is not None else _cycle(_SQUAT, v)
+    ring_legs = _ring_leg_skills(experience_level, squats_max)
+    quad_slot = _BULGARIAN if ring_legs else _HINGE
+    ham_slot = _HAM if ring_legs else _cycle(_BW_LEG_EXTRA, v)
     keys = normalize_focus_areas(focus_keys)
 
     if not keys and phase_index is None:
         if role in {"legs", "lower"}:
+            if ring_legs:
+                if n >= 5:
+                    return [squat, _BULGARIAN, _HAM, _cycle(_BW_LEG_EXTRA, v), _HINGE]
+                if n >= 4:
+                    return [squat, _BULGARIAN, _HAM, _cycle(_BW_LEG_EXTRA, v)]
+                if n >= 3:
+                    return [squat, _BULGARIAN, _HAM]
+                return [squat, _HAM][:n]
+            easy_legs = [squat, _HINGE, _cycle(_BW_LEG_EXTRA, v)]
             if n >= 5:
-                return [squat, _BULGARIAN, _HAM, _cycle(_BW_LEG_EXTRA, v), _HINGE]
+                return [*easy_legs, list(_HINGE), _CALF]
             if n >= 4:
-                return [squat, _BULGARIAN, _HAM, _cycle(_BW_LEG_EXTRA, v)]
-            if n >= 3:
-                return [squat, _BULGARIAN, _HAM]
-            return [squat, _HAM][:n]
+                return [*easy_legs, _CALF]
+            return easy_legs[:n]
 
         if role == "upper":
-            extras = [_PIKE, _cycle(_REAR, v), _RING_BI]
+            shoulder = other_push if easy_push else _PIKE
+            extras = [shoulder, _cycle(_REAR, v), biceps]
             rotated = extras[v % len(extras) :] + extras[: v % len(extras)]
             mains = [push_first, pull_first]
-            if n >= 5 and pull_first != _RING_ROW:
+            if n >= 5 and pull_ok:
                 mains.append(_RING_ROW)
             return [*mains, *rotated][:n]
 
-    kinds = kit_kind_list("bar_rings", role, n, keys, phase_index=phase_index)
+    kinds = kit_kind_list(
+        "bar_rings",
+        role,
+        n,
+        keys,
+        phase_index=phase_index,
+        session_minutes=session_minutes,
+        variety_odd=variety_odd,
+    )
     if phase_index is not None:
-        chest_slots = (
-            [push_first, list(_RING_DIP), list(_RING_FLY)]
-            if push_n > 15
-            else [push_first, list(_RING_FLY), list(_RING_TRI[1:])]
-        )
-        shoulder_slots = [_PIKE]
+        if allow_dip:
+            chest_slots = [push_first, list(_RING_DIP), list(_RING_FLY)]
+        elif easy_push:
+            chest_slots = [push_first, list(_RING_FLY), list(_INCLINE_PUSH)]
+        else:
+            chest_slots = [push_first, list(_RING_FLY), list(_RING_TRI[1:])]
+        shoulder_slots = [other_push] if easy_push else [_PIKE]
     else:
         chest_slots = [push_first, _cycle(chest_extra, v)]
-        shoulder_slots = [
-            _PIKE,
-            [
-                ("Elevated Pike Push-Up", "Chống đẩy pike chân cao"),
-                ("Pike Push-Up", "Chống đẩy pike"),
-            ],
-        ]
+        if easy_push:
+            shoulder_slots = [other_push]
+        else:
+            shoulder_slots = [
+                _PIKE,
+                [
+                    ("Elevated Pike Push-Up", "Chống đẩy pike chân cao"),
+                    ("Pike Push-Up", "Chống đẩy pike"),
+                ],
+            ]
     bank: dict[str, list[list[tuple[str, str]]]] = {
         "chest": chest_slots,
         "shoulder": shoulder_slots,
-        "triceps": [_RING_TRI],
-        "back": [pull_first, _cycle(_ROW_EXTRA, v)],
-        "rear": [_cycle(_REAR, v)],
-        "biceps": [_RING_BI],
+        "triceps": [_EASY_TRI if easy_push else _RING_TRI],
+        "back": [pull_first, row_extra if not pull_ok else _cycle(row_extra, v)],
+        "rear": [_cycle(_REAR, v + (0 if pull_ok else 1))],
+        "biceps": [biceps],
         "legs": [squat],
-        "quad": [_BULGARIAN],
-        "ham": [_HAM],
+        "quad": [quad_slot],
+        "ham": [ham_slot],
+        "bw": [
+            [_BW_LEG_WEEK[v % len(_BW_LEG_WEEK)]]
+            if ring_legs
+            else list(_HINGE)
+        ],
         "calf": [_cycle(_BW_LEG_EXTRA, v)],
         "glute": [_HINGE],
         "hinge": [_HINGE],
     }
+    if session_minutes is not None:
+        from app.services.schedule_spec_master import session_frame
+
+        if session_frame(int(session_minutes)).get("lockSets") and easy_push:
+            bank["shoulder"] = [_WALL_PUSH if knee_first else _KNEE_PUSH]
+            bank["triceps"] = [_RING_TRI]
     seen: dict[str, int] = {}
     out: list[list[tuple[str, str]]] = []
     for kind in kinds:
@@ -775,18 +944,18 @@ def apply_kit_mains(
     day_number = getattr(day, "day_number", None)
     month = phase_i if phase_i is not None else _month_index(day_number)
     cardio_month = _month_index(day_number)
-    if phase_i is not None:
-        slots = challenge_strength_slots(role, phase_i)
-    else:
-        slots = resistance_slot_count(session_minutes)
-    slot_index = (
-        _variety_index(day_number, variety_index)
-        if kit in {"dumbbell", "bar_rings"}
-        else month
-    )
-    from app.services.schedule_spec_master import snap_session_minutes
+    from app.services.schedule_spec_master import session_frame, snap_session_minutes
 
     minutes = snap_session_minutes(int(session_minutes or 45))
+    frame = session_frame(minutes)
+    locked = bool(frame.get("lockSets"))
+    if phase_i is not None:
+        slots = challenge_strength_slots(role, phase_i, session_minutes=minutes)
+    else:
+        slots = resistance_slot_count(session_minutes)
+    order = _variety_index(day_number, variety_index)
+    slot_index = month if kit == "band" else order
+    variety_odd = locked and role == "upper" and int(order) % 2 == 1
     if kit == "bar_rings":
         slot_cands = bar_rings_slots(
             role,
@@ -797,9 +966,21 @@ def apply_kit_mains(
             variety=slot_index,
             focus_keys=focus_keys,
             phase_index=phase_i,
+            pushup_variant=(
+                str((fitness_baseline or {}).get("pushup_variant") or "") or None
+            ),
+            squats_max=_baseline_int(fitness_baseline, "squats_max"),
+            session_minutes=minutes,
+            variety_odd=variety_odd,
         )
         kinds = kit_kind_list(
-            "bar_rings", role, slots, focus_keys, phase_index=phase_i
+            "bar_rings",
+            role,
+            slots,
+            focus_keys,
+            phase_index=phase_i,
+            session_minutes=minutes,
+            variety_odd=variety_odd,
         )
         planned = (
             list(zip(kinds, slot_cands))
@@ -808,7 +989,14 @@ def apply_kit_mains(
         )
     else:
         planned = gear_plan(
-            kit, role, slots, slot_index, focus_keys=focus_keys, phase_index=phase_i
+            kit,
+            role,
+            slots,
+            slot_index,
+            focus_keys=focus_keys,
+            phase_index=phase_i,
+            session_minutes=minutes,
+            variety_odd=variety_odd,
         )
     if not planned:
         return
@@ -845,7 +1033,7 @@ def apply_kit_mains(
     finisher = challenge_finisher_kind(phase_i, day_i) if challenge_kit else None
     want_cardio = False
     want_abs = False
-    if challenge_kit:
+    if challenge_kit and not locked:
         want_cardio = finisher in {"both", "cardio"}
         want_abs = finisher in {"both", "abs"}
     elif kit == "dumbbell" and minutes >= 60:
@@ -881,23 +1069,51 @@ def apply_kit_mains(
             ex.sets = min(sets_cap, 3)
             if kit == "dumbbell":
                 ex.reps = compound_reps if index == 0 else accessory_reps
-        if minutes <= 45 and kind not in {"abs", "abs_extra", "bw"}:
+            elif kit == "bar_rings":
+                ex.reps = _rings_rep_label(row, fitness_baseline, experience_level)
+        if kind in {"abs", "abs_extra"}:
+            ex.rest_seconds = 60
+        else:
             heavy = kind in {"back", "legs", "hinge", "quad", "sumo"} or (
                 kind in {"chest", "main"} and index == 0
             )
             ex.rest_seconds = 120 if heavy else 90
         new_mains.append(ex)
-    if phase_i is not None:
+    if phase_i is not None and not locked:
         _stamp_challenge_test_lift_sets(
             new_mains, pairs, phase_index=phase_i, sets_cap=sets_cap
         )
     scripted = sum(1 for kind, _row in pairs if kind not in {"abs", "abs_extra", "bw"})
-    if kit in {"band", "dumbbell"} and not challenge_db and not challenge_band and len(mains) > scripted:
+    if (
+        kit in {"band", "dumbbell"}
+        and not locked
+        and not challenge_db
+        and not challenge_band
+        and len(mains) > scripted
+    ):
         for ex, (kind, _row) in zip(new_mains, pairs):
             if kind in {"abs", "abs_extra"}:
                 continue
             ex.sets = min(sets_cap, int(ex.sets or 3) + 1)
-    if minutes >= 60 and not challenge_kit:
+    if locked:
+        from app.services.workout_generation.minute_frame import is_clock_unilateral
+
+        for index, (ex, (kind, row)) in enumerate(zip(new_mains, pairs)):
+            if kind in {"abs", "abs_extra", "bw"}:
+                continue
+            role_name = str(getattr(row, "movement_role", "") or "").strip().lower()
+            unilateral = is_clock_unilateral(
+                getattr(row, "name_vi", None),
+                getattr(row, "name_en", None),
+            )
+            if role_name in {"compound", "resistance"}:
+                ex.rest_seconds = 120
+            elif role_name == "isolation":
+                ex.rest_seconds = 90
+            elif kind in {"back", "legs", "hinge", "quad", "sumo", "ham", "chest", "shoulder"}:
+                ex.rest_seconds = 120
+            ex.sets = 2 if unilateral and index > 0 else 3
+    if minutes >= 60 and not challenge_kit and not locked:
         _apply_60_focus_sets(
             new_mains,
             pairs,
@@ -945,6 +1161,11 @@ def rotate_db_accessories_across_days(
     session_minutes: int | None,
     meta_by_id: dict[int, Any] | None,
     home_session: bool,
+    challenge_session: bool = False,
+    sessions_per_week: int = 3,
+    focus_keys: list[str] | None = None,
+    experience_level: int | None = None,
+    deload_weeks: set[int] | None = None,
 ) -> None:
     """Keep test lifts; walk accessory pools by same-role session across the whole plan."""
     if not home_session or not days:
@@ -952,13 +1173,45 @@ def rotate_db_accessories_across_days(
     kit = infer_test_kit(fitness_baseline, equipment_slugs)
     if kit not in {"dumbbell", "bar_rings"}:
         return
-    slots = resistance_slot_count(session_minutes)
+    from app.services.schedule_spec_master import session_frame, snap_session_minutes
+    from app.services.workout_generation.minute_frame import (
+        _meta_names,
+        is_clock_unilateral,
+    )
+
+    skipped_weeks = {int(week) for week in (deload_weeks or set())}
+
+    minutes = snap_session_minutes(int(session_minutes or 45))
+    locked = bool(session_frame(minutes).get("lockSets"))
+    per_week = max(1, int(sessions_per_week or 3))
+    slots = (
+        challenge_strength_slots("push", 0, session_minutes=minutes)
+        if locked
+        else resistance_slot_count(minutes)
+    )
+    if experience_level is None:
+        experience_level = (
+            _baseline_int(fitness_baseline, "_gate_level")
+            if _baseline_int(fitness_baseline, "_gate_level") is not None
+            else _baseline_int(fitness_baseline, "experience_level")
+        )
     role_seen: dict[str, int] = {}
+    week_role_seen: dict[tuple[int, str], int] = {}
     for day in days:
         if not getattr(day, "exercises", None):
             continue
+        try:
+            day_number = int(getattr(day, "day_number", 1) or 1)
+        except (TypeError, ValueError):
+            day_number = 1
+        week = (day_number - 1) // per_week + 1
+        title = str(getattr(day, "title_vi", "") or "").lower()
+        if "deload" in title or week in skipped_weeks:
+            continue
         role = normalize_split_role(getattr(day, "split_role", None))
         variety = role_seen.get(role, 0)
+        local = week_role_seen.get((week, role), 0)
+        variety_odd = locked and role == "upper" and local % 2 == 1
         mains = [
             ex
             for ex in day.exercises
@@ -968,20 +1221,60 @@ def rotate_db_accessories_across_days(
         if not mains:
             continue
         planned_slots = min(slots, len(mains))
+        if locked:
+            planned_slots = min(
+                challenge_strength_slots(role, 0, session_minutes=minutes),
+                len(mains),
+            )
+        phase_index = None
+        if challenge_session:
+            from app.services.workout_generation.session_policy import (
+                challenge_phase_index,
+            )
+
+            phase_index = challenge_phase_index(week)
         if kit == "bar_rings":
-            planned = [
-                ("main", candidates)
-                for candidates in bar_rings_slots(
-                    role,
-                    pushups_max=_baseline_int(fitness_baseline, "pushups_max"),
-                    pullups_max=_baseline_int(fitness_baseline, "pullups_max"),
-                    experience_level=None,
-                    slots=planned_slots,
-                    variety=variety,
+            planned = list(
+                zip(
+                    kit_kind_list(
+                        "bar_rings",
+                        role,
+                        planned_slots,
+                        focus_keys,
+                        phase_index=phase_index,
+                        session_minutes=minutes,
+                        variety_odd=variety_odd,
+                    ),
+                    bar_rings_slots(
+                        role,
+                        pushups_max=_baseline_int(fitness_baseline, "pushups_max"),
+                        pullups_max=_baseline_int(fitness_baseline, "pullups_max"),
+                        experience_level=experience_level,
+                        slots=planned_slots,
+                        variety=variety,
+                        focus_keys=focus_keys,
+                        phase_index=phase_index,
+                        pushup_variant=(
+                            str((fitness_baseline or {}).get("pushup_variant") or "")
+                            or None
+                        ),
+                        squats_max=_baseline_int(fitness_baseline, "squats_max"),
+                        session_minutes=minutes,
+                        variety_odd=variety_odd,
+                    ),
                 )
-            ]
+            )
         else:
-            planned = gear_plan(kit, role, planned_slots, variety)
+            planned = gear_plan(
+                kit,
+                role,
+                planned_slots,
+                variety,
+                focus_keys=focus_keys,
+                phase_index=phase_index,
+                session_minutes=minutes,
+                variety_odd=variety_odd,
+            )
         if not planned:
             continue
         keep = len(kit_anchor_slots(kit, role))
@@ -991,17 +1284,44 @@ def rotate_db_accessories_across_days(
                 continue
             ex = mains[index]
             current = int(ex.exercise_id)
-            row = _lookup_named(db, candidates, used - {current})
+            picked = list(candidates)
+            if locked:
+                others = 0
+                for other in mains:
+                    if other is ex:
+                        continue
+                    row_meta = (meta_by_id or {}).get(int(getattr(other, "exercise_id", 0) or 0))
+                    if is_clock_unilateral(*_meta_names(row_meta)):
+                        others += 1
+                if others:
+                    picked = [
+                        pair
+                        for pair in picked
+                        if not is_clock_unilateral(pair[1], pair[0])
+                    ]
+            row = _lookup_named(db, picked, used - {current})
             if row is None:
                 continue
             if current != int(row.id):
                 used.discard(current)
                 ex.exercise_id = int(row.id)
                 ex.set_prescriptions = None
+                if locked:
+                    uni = is_clock_unilateral(
+                        getattr(row, "name_vi", None),
+                        getattr(row, "name_en", None),
+                    )
+                    move = str(getattr(row, "movement_role", "") or "").strip().lower()
+                    if move in {"compound", "resistance"}:
+                        ex.rest_seconds = 120
+                    elif move == "isolation" or not move:
+                        ex.rest_seconds = 90
+                    ex.sets = 2 if uni and index > 0 else 3
             used.add(int(row.id))
             _remember(db, row, meta_by_id)
         _dedupe_day_exercise_ids(day)
-        role_seen[role] = role_seen.get(role, 0) + 1
+        role_seen[role] = variety + 1
+        week_role_seen[(week, role)] = local + 1
 
 
 def _db_rep_bands(
@@ -1022,8 +1342,24 @@ def _db_rep_bands(
     return compound, accessory
 
 
-def _abs_pool(month: int) -> list[tuple[str, str]]:
-    return _ABS_SITUP if int(month) % 2 else _ABS_PLANK
+def _rings_rep_label(
+    row: Exercise,
+    baseline: dict[str, Any] | None,
+    experience_level: int | None,
+) -> str:
+    """Per-exercise bar/rings reps. Missing test stays a narrow 8-12 window."""
+    from app.services.workout_generation.bar_rings_dose import bar_rings_working_reps
+    from app.services.workout_generation.dose_bounds import _four_rep_window
+
+    wr = bar_rings_working_reps(
+        row, baseline, experience_level=experience_level
+    )
+    if wr is None:
+        return "8-12"
+    lo, hi = int(wr[0]), int(wr[1])
+    if hi - lo > 4:
+        lo, hi = _four_rep_window(lo, hi)
+    return f"{lo}-{hi}" if lo != hi else str(lo)
 
 
 def _cardio_pool(month: int) -> list[tuple[str, str]]:

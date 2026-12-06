@@ -248,6 +248,8 @@ def _is_free_weight_loaded(item: Any, *, no_equipment: bool) -> bool:
     names = _names(item)
     if _is_band_name(names):
         return False
+    if any(k in names for k in ("không tạ", "khong ta", "bodyweight")):
+        return False
     return any(key in names for key in _LOADED_KEYS)
 
 
@@ -315,6 +317,38 @@ def _transfer_factor(item: Any) -> float:
     # Legs
     if any(k in names for k in ("pistol", "shrimp", "single-leg squat", "squat 1 chân")):
         return 0.4
+    if not ring and "box squat" not in names and (
+        any(
+            k in names
+            for k in (
+                "pause squat",
+                "ngồi xổm dừng",
+                "ngoi xom dung",
+                "bulgarian split squat",
+                "không tạ ngồi xổm",
+                "khong ta ngoi xom",
+            )
+        )
+        or ("bodyweight squat" in names and "lunge" not in names)
+        or (
+            ("ngồi xổm chân sau kê ghế" in names or "ngoi xom chan sau ke ghe" in names)
+            and "vòng" not in names
+            and "vong" not in names
+        )
+    ):
+        return 0.8
+    if any(
+        k in names
+        for k in (
+            "glute bridge",
+            "cầu mông",
+            "cau mong",
+            "frog pump",
+            "bơm mông",
+            "bom mong",
+        )
+    ):
+        return 0.9
     if any(k in names for k in _SQUAT_KEYS) or any(k in names for k in ("lunge",)):
         return 1.0
     if any(k in names for k in _HINGE_KEYS) or any(
@@ -662,8 +696,8 @@ def dose_bounds_for_item(
             "work_mode": "reps",
             "sets_min": 2,
             "sets_max": sets_hi,
-            "reps_min": 5,
-            "reps_max": 30,
+            "reps_min": 8,
+            "reps_max": 12,
         }
         if wr is not None:
             lo, hi = int(wr[0]), int(wr[1])
@@ -730,9 +764,22 @@ def dose_bounds_for_item(
         home_session=home_session,
     )
     if test_max is not None:
+        dose_role = role
+        if any(
+            k in _names(item)
+            for k in (
+                "glute bridge",
+                "cầu mông",
+                "cau mong",
+                "frog pump",
+                "bơm mông",
+                "bom mong",
+            )
+        ):
+            dose_role = "compound"
         lo, hi = bodyweight_working_reps(
             test_max,
-            role=role,
+            role=dose_role,
             no_equipment=no_equipment,
             experience_level=level if (home_session or no_equipment) else None,
         )
@@ -774,11 +821,6 @@ def default_reps_label(bounds: dict[str, Any]) -> str:
         return f"{mid} phút"
     lo, hi = int(bounds["reps_min"]), int(bounds["reps_max"])
     return snap_rep_to_four_band(f"{lo}-{hi}" if lo != hi else str(lo))
-
-
-def collapse_rep_range_to_lo(reps: Any) -> Any:
-    """Keep the full rep range on the calendar (8-12 stays 8-12)."""
-    return reps
 
 
 def snap_rep_to_four_band(reps: Any, item: Any = None) -> Any:
@@ -913,6 +955,75 @@ def _meta_to_item(meta: Any, *, movement_role: str | None = None) -> dict[str, A
 def _is_timed_reps(reps: Any) -> bool:
     s = str(reps or "").strip().lower()
     return any(tok in s for tok in ("phút", "phut", "min", "giây", "giay", "sec"))
+
+
+def _is_leg_strength_item(item: Any) -> bool:
+    pattern = _movement_pattern(item)
+    slug = _muscle_slug(item)
+    if pattern in {"core", "rotation", "cardio", "mobility", "conditioning"}:
+        return False
+    if slug.startswith("core") or slug in {"bung", "stretch", "cardio"}:
+        return False
+    names = _names(item)
+    if any(k in names for k in ("plank", "chống người", "chong nguoi", "russian", "xoay người", "xoay nguoi")):
+        return False
+    return True
+
+
+def apply_challenge_leg_reps(
+    days: list[Any],
+    *,
+    fitness_baseline: dict[str, Any] | None,
+    meta_by_id: dict[int, Any],
+    experience_level: int,
+) -> None:
+    """Set leg-day strength reps from squats_max. Leaves sets and core finishers alone."""
+    from app.services.workout_generation.split_map import normalize_split_role
+
+    for day in days or []:
+        if normalize_split_role(getattr(day, "split_role", None)) not in {"legs", "lower"}:
+            continue
+        for ex in list(getattr(day, "exercises", None) or []):
+            if str(getattr(ex, "section", None) or "main") != "main":
+                continue
+            try:
+                eid = int(getattr(ex, "exercise_id"))
+            except (TypeError, ValueError):
+                continue
+            item = _meta_to_item(meta_by_id.get(eid))
+            if not _is_leg_strength_item(item):
+                continue
+            if getattr(ex, "set_prescriptions", None) or str(
+                getattr(ex, "reps", "") or ""
+            ).strip().isdigit():
+                continue
+            if str((fitness_baseline or {}).get("test_kit") or "") == "bar_rings":
+                from app.services.workout_generation.bar_rings_dose import (
+                    bar_rings_working_reps,
+                )
+
+                wr = bar_rings_working_reps(
+                    item,
+                    fitness_baseline,
+                    experience_level=experience_level,
+                )
+                if wr is not None:
+                    lo, hi = int(wr[0]), int(wr[1])
+                    ex.reps = f"{lo}-{hi}" if lo != hi else str(lo)
+                    continue
+            bounds = dose_bounds_for_item(
+                item,
+                experience_level=experience_level,
+                fitness_baseline=fitness_baseline,
+                plan_section=None,
+                no_equipment=False,
+                home_session=True,
+                challenge=True,
+            )
+            if str(bounds.get("work_mode")) != "reps":
+                continue
+            lo, hi = int(bounds["reps_min"]), int(bounds["reps_max"])
+            ex.reps = f"{lo}-{hi}" if lo != hi else str(lo)
 
 
 def apply_home_fitness_doses(
@@ -1063,19 +1174,6 @@ def apply_home_fitness_doses(
             half = half_working_reps_label(getattr(main, "reps", None))
             if half:
                 ex.reps = half
-
-
-def apply_no_equip_fitness_doses(
-    days: list[Any],
-    *,
-    fitness_baseline: dict[str, Any] | None,
-    meta_by_id: dict[int, Any],
-    experience_level: int,
-    no_equipment: bool,
-) -> None:
-    """No-op: bodyweight-only home plans are no longer generated."""
-    _ = (days, fitness_baseline, meta_by_id, experience_level, no_equipment)
-    return
 
 
 def annotate_week_dose_bounds(

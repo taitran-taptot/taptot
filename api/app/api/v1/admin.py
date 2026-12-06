@@ -15,12 +15,11 @@ from app.core.deps import (
     require_staff_write,
 )
 from app.core.security import Role
-from app.core.exceptions import BadRequestError, NotFoundError
+from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.pagination import PaginatedResponse, PaginationParams
 from app.models.entities import Equipment, Exercise, ExerciseEquipment, MuscleGroup
 from app.schemas.auth import (
     CreateEmployeeRequest,
-    CreateStaffRequest,
     UserResponse,
     _password_has_letter_and_digit,
 )
@@ -163,24 +162,6 @@ def admin_create_employee(
     _admin=Depends(require_admin_write),
 ) -> UserResponse:
     user = AuthService(db).create_employee(payload.email, payload.password, payload.display_name)
-    return UserResponse(
-        id=str(user.id),
-        email=user.email,
-        display_name=user.display_name,
-        role=user.role,
-        email_verified=user.email_verified_at is not None,
-    )
-
-
-@router.post("/staff", response_model=UserResponse, status_code=201)
-def admin_create_staff(
-    payload: CreateStaffRequest,
-    db: Session = Depends(get_db),
-    _admin=Depends(require_admin_write),
-) -> UserResponse:
-    user = AuthService(db).create_staff(
-        payload.email, payload.password, payload.display_name, payload.role
-    )
     return UserResponse(
         id=str(user.id),
         email=user.email,
@@ -392,6 +373,10 @@ def admin_create_food(
     return AdminFoodService(db).create(**payload.model_dump(), created_by=user.id)
 
 
+_FOOD_MACRO_FIELDS = frozenset({"kcal_100g", "protein_100g", "carbs_100g", "fat_100g"})
+_CTV_FOOD_FIELDS = _FOOD_MACRO_FIELDS | {"status"}
+
+
 @router.patch("/foods/{food_id}")
 def admin_update_food(
     food_id: int,
@@ -399,6 +384,11 @@ def admin_update_food(
     db: Session = Depends(get_db),
     user=Depends(require_staff_write),
 ):
-    return AdminFoodService(db).update(
-        food_id, payload.model_dump(exclude_unset=True), actor=user
-    )
+    data = payload.model_dump(exclude_unset=True)
+    if user.role != Role.ADMIN:
+        extra = set(data) - _CTV_FOOD_FIELDS
+        if extra:
+            raise ForbiddenError("Chỉ được sửa calo và macro. Không đổi ảnh hay thông tin khác.")
+        if not _FOOD_MACRO_FIELDS.intersection(data) and "status" not in data:
+            raise BadRequestError("Chưa có calo hoặc macro để lưu.")
+    return AdminFoodService(db).update(food_id, data, actor=user)

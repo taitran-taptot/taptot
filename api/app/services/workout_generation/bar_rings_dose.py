@@ -229,6 +229,16 @@ def _slot_and_k(item: Any, base: dict[str, Any]) -> tuple[int | None, float] | N
         raw = _t_push(base)
         k = 0.35 if any(x in names for x in ("elevated", "chân cao", "chan cao", "decline")) else 0.45
         return (raw, k) if raw is not None else None
+    knee_test = str(base.get("pushup_variant") or "").strip().lower() == "knee"
+    raw_push = _as_nonnegative_int(base.get("pushups_max"))
+    if any(k in names for k in ("wall push", "chống đẩy tường", "chong day tuong")):
+        if raw_push is None:
+            return None
+        return (raw_push, 1.0)
+    if any(k in names for k in ("knee push", "chống đẩy gối", "chống đẩy quỳ", "chong day goi")):
+        if raw_push is None:
+            return None
+        return (raw_push, 0.75 if knee_test else 0.85)
     if any(k in names for k in ("push-up", "push up", "pushup", "chống đẩy", "chong day")):
         raw = _t_push(base)
         return (raw, 0.85) if raw is not None else None
@@ -249,6 +259,12 @@ def _slot_and_k(item: Any, base: dict[str, Any]) -> tuple[int | None, float] | N
         if raw is None:
             raw = _t_squat(base)
         return (raw, 0.80) if raw is not None else None
+    if any(k in names for k in ("glute bridge", "cầu mông", "cau mong")):
+        raw = _t_squat(base)
+        return (raw, 0.90) if raw is not None else None
+    if "bodyweight squat" in names:
+        raw = _t_squat(base)
+        return (raw, 0.85) if raw is not None else None
 
     t_pull, identity = _t_pull(base, row_item=row_item)
     if t_pull is None:
@@ -309,6 +325,34 @@ def _stretch_ramp(lo: int, hi: int, test_max: int) -> tuple[int, int]:
     return lo, hi
 
 
+_FLOOR_ON_RINGS_DAY = (
+    "push-up",
+    "push up",
+    "pushup",
+    "chống đẩy",
+    "chong day",
+    "diamond",
+    "kim cương",
+    "kim cuong",
+    "bodyweight squat",
+    "glute bridge",
+    "cầu mông",
+    "cau mong",
+)
+
+
+def _rings_dose_item(item: Any) -> bool:
+    """Ring gear, plus floor names the rings day still schedules."""
+    names = _blob(item)
+    if any(k in names for k in _BAND_KEYS) or any(k in names for k in _IMPROVISED_KEYS):
+        return False
+    if any(k in names for k in ("dumbbell", "tạ đơn", "ta don", "kettlebell")):
+        return False
+    if is_bar_rings_item(item):
+        return True
+    return any(k in names for k in _FLOOR_ON_RINGS_DAY)
+
+
 def bar_rings_working_reps(
     item: Any,
     baseline: dict[str, Any] | None,
@@ -317,7 +361,7 @@ def bar_rings_working_reps(
     no_equipment: bool = False,
 ) -> tuple[int, int] | None:
     names = _blob(item)
-    if not is_bar_rings_item(item) or _is_hold_skill(names):
+    if not _rings_dose_item(item) or _is_hold_skill(names):
         return None
     if _is_skill_fixed(names):
         base = dict(baseline or {})
@@ -343,21 +387,47 @@ def bar_rings_working_reps(
     if raw is None:
         return None
     if raw <= 0:
-        return 2, 6
+        # A zero test locks the skill low. Easier accessories keep a normal window.
+        easy = any(
+            tok in names
+            for tok in (
+                "fly",
+                "ép ngực",
+                "ep nguc",
+                "triceps",
+                "tay sau",
+                "rear",
+                "biceps",
+                "tay trước",
+                "tay truoc",
+                "row",
+                "chèo",
+                "cheo",
+                "glute",
+                "bridge",
+                "cầu mông",
+                "cau mong",
+                "wall push",
+                "chống đẩy tường",
+                "chong day tuong",
+            )
+        )
+        return (8, 12) if easy else (2, 6)
     hard = k <= 0.5 or (
         k <= 0.65
         and any(tok in names for tok in ("dip", "bulgarian", "pike", "hspu", "handstand"))
     )
+    anchor = max(1, int(math.floor(raw * k)))
     if hard:
-        test_max = max(1, int(math.floor(raw * k)))
         role = str(_attr(item, "movement_role") or "").strip().lower()
         lo, hi = _working_reps(
-            test_max,
+            anchor,
             role=role,
             no_equipment=no_equipment,
             experience_level=experience_level,
         )
-        lo, hi = _stretch_ramp(lo, hi, test_max)
+        if not any(tok in names for tok in ("bulgarian", "squat bulgaria")):
+            lo, hi = _stretch_ramp(lo, hi, anchor)
         if hi % 2:
             hi += 1
         if lo % 2:
@@ -374,13 +444,13 @@ def bar_rings_working_reps(
         for tok in ("fly", "ép ngực", "ep nguc", "rear delt", "biceps", "tay trước", "tay truoc")
     )
     width = rep_span_width(
-        test_reps=int(raw),
+        test_reps=anchor,
         isolation=isolation,
         role=str(_attr(item, "movement_role") or ""),
     )
     if isolation:
-        return isolation_working_reps(int(raw))
-    return rep_window(int(raw), width=width, isolation=False)
+        return isolation_working_reps(anchor)
+    return rep_window(anchor, width=width, isolation=False)
 
 
 def bar_rings_hold_bounds(

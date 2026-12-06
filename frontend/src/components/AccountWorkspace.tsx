@@ -13,6 +13,7 @@ import {
 import { useAccountTab } from "./AccountTabContext";
 import AdminStatsDashboard from "./AdminStatsDashboard";
 import CatalogCookingAdmin from "./CatalogCookingAdmin";
+import CatalogFaqAdmin from "./CatalogFaqAdmin";
 import CatalogKnowledgeAdmin from "./CatalogKnowledgeAdmin";
 import CatalogEquipmentAdmin from "./CatalogEquipmentAdmin";
 import CatalogExerciseAdmin from "./CatalogExerciseAdmin";
@@ -23,9 +24,9 @@ import CatalogTrainerContactAdmin from "./CatalogTrainerContactAdmin";
 import CatalogSiteContentAdmin from "./CatalogSiteContentAdmin";
 import ChangePasswordForm from "./ChangePasswordForm";
 import CreateEmployeeForm from "./CreateEmployeeForm";
-import CreateHlvForm from "./CreateHlvForm";
 import AdminCollaboratorsPanel from "./AdminCollaboratorsPanel";
 import CollaboratorPromoPanel from "./CollaboratorPromoPanel";
+import CtvFoodMacroPanel from "./CtvFoodMacroPanel";
 import HlvExercisesPanel from "./HlvExercisesPanel";
 import MyPlansPanel from "./MyPlansPanel";
 
@@ -37,14 +38,14 @@ function panelForTab(tab: AccountTabId) {
       return <HlvExercisesPanel />;
     case "doi-mat-khau":
       return <ChangePasswordForm />;
-    case "tao-hlv":
-      return <CreateHlvForm />;
     case "nhan-vien":
       return <CreateEmployeeForm />;
     case "cong-tac-vien":
       return <AdminCollaboratorsPanel />;
     case "ma-giam-gia":
       return <CollaboratorPromoPanel />;
+    case "kho-mon":
+      return <CtvFoodMacroPanel />;
     case "thong-ke":
       return <AdminStatsDashboard />;
     case "bai-tap":
@@ -57,6 +58,8 @@ function panelForTab(tab: AccountTabId) {
       return <CatalogCookingAdmin />;
     case "kien-thuc":
       return <CatalogKnowledgeAdmin />;
+    case "cau-hoi":
+      return <CatalogFaqAdmin />;
     case "san-pham":
       return <CatalogShopProductAdmin />;
     case "don-hang":

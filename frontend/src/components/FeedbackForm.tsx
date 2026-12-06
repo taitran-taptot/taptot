@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { feedbackApi, type FeedbackCategory } from "@/lib/authApi";
 import BrandHero from "@/components/BrandHero";
+import { usePageHeader } from "@/lib/usePageHeader";
 import Modal from "./Modal";
 
 const CATEGORIES: { value: FeedbackCategory; label: string }[] = [
@@ -20,6 +21,7 @@ const CATEGORIES: { value: FeedbackCategory; label: string }[] = [
 const PLAN_LINK_CATEGORIES = new Set<FeedbackCategory>(["workout_plan", "meal_plan"]);
 
 export default function FeedbackForm() {
+  const feedbackHeader = usePageHeader("feedback");
   const [category, setCategory] = useState<FeedbackCategory>("equipment");
   const [planUrl, setPlanUrl] = useState("");
   const [content, setContent] = useState("");
@@ -54,7 +56,7 @@ export default function FeedbackForm() {
 
   return (
     <section className="space-y-8 pb-8">
-      <BrandHero title="GÓP Ý" />
+      <BrandHero title={feedbackHeader.title} subtitle={feedbackHeader.subtitle} imageUrl={feedbackHeader.image_url} />
 
       <form onSubmit={submit} className="space-y-5 rounded-3xl border border-brand-100 bg-[#f3faf6] p-6 shadow-soft sm:p-8">
         {err && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600">{err}</p>}

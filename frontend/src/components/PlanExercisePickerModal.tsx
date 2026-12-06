@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Modal from "./Modal";
 import ExerciseThumb from "./ExerciseThumb";
 import { api } from "@/lib/api";
-import { getStoredUser, isHlv, isStaff } from "@/lib/auth";
+import { getStoredUser, isCtv, isStaff } from "@/lib/auth";
 import type { ExerciseDetail, ExerciseListItem } from "@/lib/types";
 import { getMuscleTree } from "@/lib/muscleGroups";
 
@@ -35,17 +35,17 @@ export default function PlanExercisePickerModal({
   const [previewId, setPreviewId] = useState<number | null>(null);
   const role = typeof window !== "undefined" ? getStoredUser()?.role : null;
   const staff = isStaff(role);
-  const hlvOnly = isHlv(role);
+  const ctvOnly = isCtv(role);
 
   function searchParams(page: number) {
     return {
       q: q || undefined,
       body_part: bodyPart || undefined,
-      exercise_type: hlvOnly ? undefined : exerciseType || undefined,
+      exercise_type: ctvOnly ? undefined : exerciseType || undefined,
       page,
       page_size: 18,
       include_mine: staff ? true : undefined,
-      mine_only: hlvOnly ? true : undefined,
+      mine_only: ctvOnly ? true : undefined,
       include_owner_user_id: ownerUserId || undefined,
     };
   }
@@ -76,7 +76,7 @@ export default function PlanExercisePickerModal({
         .finally(() => setLoading(false));
     }, 250);
     return () => window.clearTimeout(t);
-  }, [q, bodyPart, open, exerciseType, ownerUserId, staff, hlvOnly]);
+  }, [q, bodyPart, open, exerciseType, ownerUserId, staff, ctvOnly]);
 
   async function loadMore() {
     const next = page + 1;
@@ -104,7 +104,7 @@ export default function PlanExercisePickerModal({
                   {sectionLabel ? `Thêm bài · ${sectionLabel}` : "Kho bài tập"}
                 </h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  {hlvOnly
+                  {ctvOnly
                     ? "Chỉ hiện bài tập bạn đã tạo. Không lấy kho công khai."
                     : sectionLabel
                       ? `Bấm thẻ để thêm vào ${sectionLabel.toLowerCase()}.`

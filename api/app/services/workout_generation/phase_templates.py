@@ -91,18 +91,19 @@ def _is_core_main(ex: PlanExerciseIn, meta_by_id: dict[int, Any]) -> bool:
     return slug in CORE_SLUGS or slug in {"bung", "core"}
 
 
-def _intensify_day(day: PlanDayIn) -> PlanDayIn:
+def _intensify_day(day: PlanDayIn, *, lock_rest: bool = False) -> PlanDayIn:
     """Notes (and a small rest trim). Test-lift +1 set is applied in kit/dose, not here."""
     new_ex: list[PlanExerciseIn] = []
     for ex in day.exercises:
         e = ex.model_copy(deep=True)
         if _is_main(e):
             e.notes_vi = _phase_notes(e.notes_vi)
-            try:
-                rest = int(e.rest_seconds or 90)
-            except (TypeError, ValueError):
-                rest = 90
-            e.rest_seconds = snap_rest_seconds(max(45, int(rest * 0.95)))
+            if not lock_rest:
+                try:
+                    rest = int(e.rest_seconds or 90)
+                except (TypeError, ValueError):
+                    rest = 90
+                e.rest_seconds = snap_rest_seconds(max(45, int(rest * 0.95)))
         new_ex.append(e)
     return day.model_copy(update={"exercises": new_ex})
 
@@ -224,18 +225,24 @@ def apply_phase_rpe(
     meta_by_id: dict[int, dict[str, Any]] | None = None,
     focus_slugs: set[str] | frozenset[str] | None = None,
     experience_level: int | None = None,
+    session_minutes: int | None = None,
 ) -> list[PlanDayIn]:
     """Apply accumulation / intensification / specialization set/rest tweaks to a week."""
     meta = meta_by_id if meta_by_id is not None else {}
     focus = {str(s).strip().lower() for s in (focus_slugs or set()) if str(s).strip()}
     idx = max(0, min(2, int(phase_index)))
     level = int(experience_level or 2)
+    lock_rest = False
+    if session_minutes is not None:
+        from app.services.schedule_spec_master import session_frame
+
+        lock_rest = bool(session_frame(int(session_minutes)).get("lockSets"))
     if idx <= 0:
         return [_accumulate_day(d) for d in days]
     if idx == 1:
         if level <= 1:
             return [_accumulate_day(d) for d in days]
-        return [_intensify_day(d) for d in days]
+        return [_intensify_day(d, lock_rest=lock_rest) for d in days]
     return [
         _specialize_day(
             d, meta_by_id=meta, focus_slugs=focus, experience_level=level

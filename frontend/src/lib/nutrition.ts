@@ -12,15 +12,19 @@ export const ACTIVITY: Record<Activity, number> = {
 export const GOAL_ADJ: Record<Goal, number> = {
   lose_weight: -550,
   maintain: 0,
-  gain_muscle: 300,
+  gain_muscle: 150,
   gain_weight: 300,
 };
 
+export const MAX_SURPLUS_KCAL = 500;
+export const GAIN_MUSCLE_MIN_SURPLUS = 150;
+export const TRAINING_MET = 2.5;
+
 export const GOAL_LABEL: Record<Goal, string> = {
-  lose_weight: "giảm cân",
+  lose_weight: "giảm cân/giảm mỡ",
   maintain: "giữ cân",
-  gain_muscle: "tăng cân",
-  gain_weight: "tăng cân",
+  gain_muscle: "tăng cân/tăng cơ",
+  gain_weight: "tăng cân/tăng cơ",
 };
 
 /** TDEE lifestyle — nghề / đi lại hằng ngày, không phải số buổi gym. */
@@ -36,16 +40,16 @@ export const ACTIVITY_OPTS: { value: Activity; label: string }[] = [
 
 /** Calculator / AI — 3 mục tiêu calo cơ bản */
 export const GOAL_OPTS: { value: Goal; icon: string; label: string }[] = [
-  { value: "lose_weight", icon: "🔥", label: "Giảm cân" },
+  { value: "lose_weight", icon: "🔥", label: "Giảm cân/Giảm mỡ" },
   { value: "maintain", icon: "⚖️", label: "Giữ cân" },
-  { value: "gain_muscle", icon: "💪", label: "Tăng cân" },
+  { value: "gain_muscle", icon: "💪", label: "Tăng cân/Tăng cơ" },
 ];
 
 /** Plan builder / AI — mục tiêu chính cân nặng (chỉ chọn 1) */
 export const WEIGHT_GOAL_OPTS: { value: WeightGoal; icon: string; label: string }[] = [
-  { value: "lose_weight", icon: "🔥", label: "Giảm cân" },
+  { value: "lose_weight", icon: "🔥", label: "Giảm cân/Giảm mỡ" },
   { value: "maintain", icon: "⚖️", label: "Giữ cân" },
-  { value: "gain_weight", icon: "📈", label: "Tăng cân" },
+  { value: "gain_weight", icon: "📈", label: "Tăng cân/Tăng cơ" },
 ];
 
 /** Plan builder / AI — mục tiêu bổ sung (chọn nhiều) */
@@ -88,9 +92,17 @@ function clampWeightKg(weightKg: number): number {
   return Math.min(250, Math.max(30, weightKg));
 }
 
+/** Half-even, matching Python round, so the calculator and the API pick the same 0.05 kg step. */
+function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const diff = value - floor;
+  if (Math.abs(diff - 0.5) < 1e-8) return floor % 2 === 0 ? floor : floor + 1;
+  return diff > 0.5 ? floor + 1 : floor;
+}
+
 /** Làm tròn 0,05 kg để hiện trên nút cho dễ đọc. */
 export function roundWeeklyKg(kg: number): number {
-  return Math.round(kg * 20) / 20;
+  return roundHalfEven(kg * 20) / 20;
 }
 
 export function formatKgVi(kg: number): string {
@@ -579,37 +591,40 @@ export function recommendedBmiChallengePace(
   return null;
 }
 
+function fatBounds(weightKg: number, target: number): { floor: number; cap: number } {
+  const safe = Math.max(target, 1);
+  const cap = (0.3 * safe) / 9;
+  let floor = Math.max(0.6 * weightKg, (0.2 * safe) / 9);
+  if (floor > cap) floor = cap;
+  return { floor, cap };
+}
+
 function macrosFor(goal: Goal | WeightGoal, weightKg: number, target: number) {
-  let protein: number;
-  let fat: number;
-  if (goal === "lose_weight") {
-    protein = weightKg * 2.0;
-    fat = weightKg * 0.8;
-  } else if (goal === "gain_muscle" || goal === "gain_weight") {
-    protein = weightKg * 2.2;
-    fat = weightKg * 1.0;
-  } else {
-    protein = weightKg * 1.8;
-    fat = weightKg * 0.9;
+  const safe = Math.max(target, 1);
+  let protein = goal === "gain_muscle" || goal === "gain_weight" ? weightKg * 2.0 : weightKg * 1.8;
+  let fat =
+    goal === "gain_muscle" || goal === "gain_weight"
+      ? Math.max(weightKg * 0.9, (0.22 * safe) / 9)
+      : Math.max(weightKg * 0.8, (0.2 * safe) / 9);
+  protein = Math.max(weightKg * 1.6, Math.min(weightKg * 2.0, protein));
+  const bounds = fatBounds(weightKg, safe);
+  fat = Math.min(bounds.cap, Math.max(bounds.floor, fat));
+  let carbFloor = Math.min(weightKg * 1.5, (0.2 * safe) / 4);
+  carbFloor = Math.max(carbFloor, Math.min(40, (0.15 * safe) / 4));
+  while (protein * 4 + fat * 9 + carbFloor * 4 > safe + 0.5 && protein > weightKg * 1.6 + 0.05) {
+    protein = Math.max(weightKg * 1.6, protein - 0.1);
   }
-  fat = Math.max(fat, (0.2 * target) / 9);
-  if (goal === "lose_weight") fat = Math.max(fat, weightKg * 0.7);
-  const proteinCal = protein * 4;
-  const fatCal = fat * 9;
-  if (proteinCal + fatCal > target) {
-    const fatFloor = Math.max(weightKg * 0.6, (0.18 * target) / 9, 35);
-    fat = Math.min(fat, Math.max(fatFloor, (target - proteinCal) / 9));
-    const nextFatCal = fat * 9;
-    if (proteinCal + nextFatCal > target) {
-      protein = Math.max(weightKg * 1.6, (target - nextFatCal) / 4);
-    }
+  while (protein * 4 + fat * 9 + carbFloor * 4 > safe + 0.5 && carbFloor > 0) {
+    carbFloor = Math.max(0, carbFloor - 0.5);
   }
-  const carbsCal = Math.max(target - protein * 4 - fat * 9, 0);
-  return {
-    protein_g: Math.round(protein * 10) / 10,
-    fat_g: Math.round(fat * 10) / 10,
-    carbs_g: Math.trunc(carbsCal / 4),
-  };
+  let carbs = Math.max(carbFloor, (safe - protein * 4 - fat * 9) / 4);
+  const round1 = (value: number) => roundHalfEven(value * 10) / 10;
+  const proteinR = round1(protein);
+  const fatR = round1(fat);
+  let carbsR = round1(carbs);
+  const drift = safe - (proteinR * 4 + fatR * 9 + carbsR * 4);
+  carbsR = round1(Math.max(0, carbsR + drift / 4));
+  return { protein_g: proteinR, fat_g: fatR, carbs_g: carbsR };
 }
 
 export function clampCalorieTarget(
@@ -617,19 +632,27 @@ export function clampCalorieTarget(
   _goal: Goal | WeightGoal,
   desiredDelta: number,
   _weightKg: number,
-  _gender: Gender,
-  _bmr: number,
+  gender: Gender,
+  bmr: number,
 ): number {
-  return Math.max(1, tdee + desiredDelta);
+  let raw = Math.max(1, tdee + desiredDelta);
+  if (_goal === "gain_muscle" || _goal === "gain_weight") {
+    raw = Math.min(tdee + MAX_SURPLUS_KCAL, Math.max(tdee, raw));
+  } else if (_goal === "lose_weight") {
+    raw = Math.min(tdee, raw);
+  } else if (_goal === "maintain") {
+    raw = tdee;
+  }
+  const minDaily = FOUNDATION_MIN_DAILY_KCAL[gender] ?? FOUNDATION_MIN_DAILY_KCAL.male;
+  const floor = Math.max(minDaily, roundHalfEven(bmr));
+  return Math.max(floor, raw);
 }
-
-const TRAINING_MET = 5;
 
 function exerciseKcalPerDay(weightKg: number, sessions?: number, minutes?: number): number {
   const count = sessions ?? 0;
   const length = minutes ?? 0;
   if (count <= 0 || length <= 0 || weightKg <= 0) return 0;
-  return Math.round((count * length * TRAINING_MET * weightKg) / 60 / 7);
+  return roundHalfEven((count * length * TRAINING_MET * weightKg) / 60 / 7);
 }
 
 export function computeNutrition(
@@ -650,19 +673,26 @@ export function computeNutrition(
   const tdee =
     Math.trunc(bmr * (ACTIVITY[activity] ?? 1.375)) +
     exerciseKcalPerDay(weightKg, sessionsPerWeek, sessionMinutes);
-  let desired = GOAL_ADJ[goal] ?? 0;
-  if (kgPerWeek != null && kgPerWeek > 0) {
-    if (goal === "lose_weight") {
-      desired = -Math.round((kgPerWeek * KCAL_PER_KG) / 7);
-    } else if (goal === "gain_muscle" || goal === "gain_weight") {
-      desired = Math.round((kgPerWeek * KCAL_PER_KG) / 7);
-    }
+  let desired = 0;
+  if (goal === "lose_weight") {
+    const band = lossWeeklyKgRange(weightKg);
+    const raw = kgPerWeek != null && kgPerWeek > 0 ? kgPerWeek : roundWeeklyKg(weightKg * 0.0075);
+    const rate = Math.min(band.max, Math.max(band.min, raw));
+    desired = -roundHalfEven((rate * KCAL_PER_KG) / 7);
+  } else if (goal === "gain_weight" || goal === "gain_muscle") {
+    const band = gainWeeklyKgRange(weightKg);
+    const pct = goal === "gain_muscle" ? GAIN_WEEKLY_PCT_MIN : GAIN_WEEKLY_PCT_DEFAULT;
+    const raw = kgPerWeek != null && kgPerWeek > 0 ? kgPerWeek : roundWeeklyKg(weightKg * pct);
+    const rate = Math.min(band.max, Math.max(band.min, raw));
+    let delta = roundHalfEven((rate * KCAL_PER_KG) / 7);
+    if (goal === "gain_muscle") delta = Math.max(GAIN_MUSCLE_MIN_SURPLUS, delta);
+    desired = Math.min(MAX_SURPLUS_KCAL, delta);
   }
   const target = clampCalorieTarget(tdee, goal, desired, weightKg, gender, bmr);
   const hm = heightCm / 100;
   const bmi = Math.round((weightKg / (hm * hm)) * 10) / 10;
   const macros = macrosFor(goal, weightKg, target);
-  const weekly_kg = Math.round(((tdee - target) * 7) / KCAL_PER_KG * 100) / 100;
+  const weekly_kg = Math.round(((target - tdee) * 7) / KCAL_PER_KG * 100) / 100;
   return {
     bmr: Math.trunc(bmr),
     tdee,
@@ -677,7 +707,7 @@ export function computeNutrition(
 
 /**
  * Recalculate daily calorie target from desired weekly weight change.
- * positive kg/week = lose (deficit); for gain_weight, positive = surplus.
+ * weekly_kg on the result is signed: gain positive, loss negative.
  */
 export function targetFromWeeklyRate(
   tdee: number,
@@ -686,19 +716,20 @@ export function targetFromWeeklyRate(
   weightKg: number,
   opts?: { gender?: Gender; bmr?: number },
 ): NutritionResult {
-  const rate = Math.max(0, Math.min(LOSS_WEEKLY_KG_ABS_MAX, kgPerWeek));
   const gender = opts?.gender ?? "male";
   const bmr = opts?.bmr ?? tdee / 1.55;
   let desired = 0;
-  let weekly_kg = 0;
   if (weightGoal === "lose_weight") {
-    desired = -Math.round((rate * KCAL_PER_KG) / 7);
-    weekly_kg = -rate;
+    const band = lossWeeklyKgRange(weightKg);
+    const rate = Math.min(band.max, Math.max(band.min, Math.max(0, kgPerWeek)));
+    desired = -roundHalfEven((rate * KCAL_PER_KG) / 7);
   } else if (weightGoal === "gain_weight") {
-    desired = Math.round((rate * KCAL_PER_KG) / 7);
-    weekly_kg = rate;
+    const band = gainWeeklyKgRange(weightKg);
+    const rate = Math.min(band.max, Math.max(band.min, Math.max(0, kgPerWeek)));
+    desired = Math.min(MAX_SURPLUS_KCAL, roundHalfEven((rate * KCAL_PER_KG) / 7));
   }
   const target = clampCalorieTarget(tdee, weightGoal, desired, weightKg, gender, bmr);
+  const weekly_kg = Math.round(((target - tdee) * 7) / KCAL_PER_KG * 100) / 100;
   const macros = macrosFor(weightGoal, weightKg, target);
   const hmDummy = computeNutrition(gender, weightGoal === "gain_weight" ? "gain_weight" : weightGoal, "moderate", weightKg, 170, 25);
   return {

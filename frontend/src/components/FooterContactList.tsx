@@ -1,19 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  CONTACT_EMAIL,
-  CONTACT_FACEBOOK_DISPLAY,
-  CONTACT_PHONE_DISPLAY,
-  CONTACT_TIKTOK_DISPLAY,
-} from "@/lib/brand";
 import { SITE_PAGE_MEDIA_DEFAULTS, fetchSitePageMedia } from "@/lib/sitePageMedia";
 
 const ITEMS = [
-  { key: "footer_phone_href", label: `SĐT: ${CONTACT_PHONE_DISPLAY}` },
-  { key: "footer_email_href", label: `Email: ${CONTACT_EMAIL}` },
-  { key: "footer_facebook_href", label: `Facebook: ${CONTACT_FACEBOOK_DISPLAY}` },
-  { key: "footer_tiktok_href", label: `TikTok: ${CONTACT_TIKTOK_DISPLAY}` },
+  { key: "footer_phone_href", label: "phone" },
+  { key: "footer_email_href", label: "email" },
+  { key: "footer_facebook_href", label: "facebook" },
+  { key: "footer_tiktok_href", label: "tiktok" },
 ] as const;
 
 function opensNewTab(href: string) {
@@ -27,6 +21,7 @@ export default function FooterContactList() {
     footer_facebook_href: SITE_PAGE_MEDIA_DEFAULTS.footer_facebook_href,
     footer_tiktok_href: SITE_PAGE_MEDIA_DEFAULTS.footer_tiktok_href,
   });
+  const [labels, setLabels] = useState(SITE_PAGE_MEDIA_DEFAULTS.site_copy.footer);
 
   useEffect(() => {
     let live = true;
@@ -38,6 +33,7 @@ export default function FooterContactList() {
         footer_facebook_href: media.footer_facebook_href,
         footer_tiktok_href: media.footer_tiktok_href,
       });
+      setLabels(media.site_copy.footer);
     });
     return () => {
       live = false;
@@ -56,7 +52,7 @@ export default function FooterContactList() {
               {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               className="transition hover:text-brand-400"
             >
-              {item.label}
+              {labels[item.label]}
             </a>
           </li>
         );

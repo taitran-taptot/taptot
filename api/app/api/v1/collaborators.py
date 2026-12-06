@@ -37,6 +37,7 @@ class UpdateCollaboratorIn(BaseModel):
     email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
     discount_percent: int | None = Field(default=None, ge=0, le=100)
+    is_active: bool | None = None
 
     @field_validator("password")
     @classmethod
@@ -52,6 +53,7 @@ class UpdateCollaboratorIn(BaseModel):
             and self.email is None
             and self.password is None
             and self.discount_percent is None
+            and self.is_active is None
         ):
             raise ValueError("Cần ít nhất một trường để cập nhật")
         return self
@@ -86,6 +88,7 @@ def admin_create_collaborator(
         "discount_percent": int(promo.discount_percent),
         "order_count": 0,
         "discount_vnd": 0,
+        "is_active": bool(user.is_active),
     }
 
 
@@ -102,6 +105,7 @@ def admin_update_collaborator(
         email=str(payload.email) if payload.email is not None else None,
         password=payload.password,
         discount_percent=payload.discount_percent,
+        is_active=payload.is_active,
     )
 
 

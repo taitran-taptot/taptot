@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
 
-from sqlalchemy import exists
+from sqlalchemy import exists, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -239,6 +239,15 @@ def order_item_to_dict(row: ShopOrderItem) -> dict:
     }
 
 
+def amount_due_vnd(row: ShopOrder, items: list[ShopOrderItem] | None) -> int:
+    """What the customer must transfer: line totals minus stored discounts."""
+    if not items:
+        return max(int(row.total_vnd or 0), 0)
+    gross = sum(int(item.unit_price_vnd or 0) * int(item.quantity or 0) for item in items)
+    due = gross - int(row.discount_vnd or 0) - int(row.promo_discount_vnd or 0)
+    return max(due, 0)
+
+
 def bank_transfer_info(total_vnd: int, public_code: str) -> dict:
     settings = get_settings()
     bin_code = (settings.shop_bank_bin or "").strip()
@@ -279,6 +288,7 @@ def order_to_dict(
         "order_status": row.order_status,
         "fulfillment_status": row.order_status,
         "total_vnd": row.total_vnd,
+        "amount_due_vnd": amount_due_vnd(row, items),
         "shipping_fee_vnd": int(row.shipping_fee_vnd or 0),
         "note": row.note,
         "recipient_name": row.recipient_name,
@@ -303,7 +313,7 @@ def order_to_dict(
     if gift_codes is not None:
         payload["gift_codes"] = gift_codes
     if include_payment_details and row.payment_method == PAYMENT_BANK and row.public_code:
-        payload["bank_transfer"] = bank_transfer_info(row.total_vnd, row.public_code)
+        payload["bank_transfer"] = bank_transfer_info(amount_due_vnd(row, items), row.public_code)
     return payload
 
 
@@ -657,6 +667,23 @@ class ShopService:
             to_clear = cart_rows if (clear_user_cart and user_id) else []
         return lines, to_clear
 
+    def _take_stock(self, product: ShopProduct, qty: int) -> None:
+        """Subtract stock in one statement. A second buyer who already read the old quantity cannot drive it below zero."""
+        result = self.db.execute(
+            update(ShopProduct)
+            .where(ShopProduct.id == product.id, ShopProduct.stock_qty >= qty)
+            .values(stock_qty=ShopProduct.stock_qty - qty, updated_at=_now())
+        )
+        if result.rowcount != 1:
+            current = (
+                self.db.query(ShopProduct.stock_qty)
+                .filter(ShopProduct.id == product.id)
+                .scalar()
+            )
+            left = int(current or 0)
+            raise ConflictError(f"{product.name_vi}: chỉ còn {left}")
+        self.db.expire(product)
+
     @staticmethod
     def _checkout_fingerprint(
         *,
@@ -926,8 +953,7 @@ class ShopService:
 
         order_items: list[ShopOrderItem] = []
         for _pid, qty, product in lines:
-            product.stock_qty -= qty
-            product.updated_at = _now()
+            self._take_stock(product, qty)
             line_total = product.price_vnd * qty
             total += line_total
             item = ShopOrderItem(
@@ -954,7 +980,7 @@ class ShopService:
         order.promo_owner_user_id = promo_row.user_id if promo_row else None
         order.promo_percent = promo_percent
         order.promo_discount_vnd = promo_vnd
-        order.total_vnd = total
+        order.total_vnd = 0 if method == PAYMENT_BANK else total
         self.db.flush()
         from app.services.redeem_code_service import RedeemCodeService
 
@@ -1334,11 +1360,13 @@ class ShopService:
         if row.order_status in CLOSED_ORDERS:
             logger.info("SePay order closed code=%s status=%s id=%s", code, row.order_status, txn_id)
             return {"success": True, "matched": False, "reason": "cancelled"}
-        if int(row.total_vnd) != amount_vnd:
+        items = self.db.query(ShopOrderItem).filter(ShopOrderItem.order_id == row.id).all()
+        expected = amount_due_vnd(row, items)
+        if expected != amount_vnd:
             logger.info(
                 "SePay amount mismatch code=%s expected=%s got=%s id=%s",
                 code,
-                row.total_vnd,
+                expected,
                 amount_vnd,
                 txn_id,
             )
@@ -1353,6 +1381,7 @@ class ShopService:
             return {"success": True, "matched": False, "reason": "already_paid"}
 
         row.payment_status = PAY_STATUS_PAID
+        row.total_vnd = amount_vnd
         row.sepay_transaction_id = txn_id
         try:
             self.db.commit()

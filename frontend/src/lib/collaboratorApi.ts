@@ -21,6 +21,9 @@ export type PromoOrder = {
   ward_name?: string | null;
   address_line?: string | null;
   total_vnd: number;
+  amount_due_vnd?: number;
+  payment_method?: string | null;
+  payment_status?: string | null;
   discount_percent?: number;
   discount_vnd?: number;
   promo_code?: string | null;
@@ -46,6 +49,7 @@ export type CollaboratorAccount = {
   discount_percent: number;
   order_count: number;
   discount_vnd: number;
+  is_active?: boolean;
   created_at?: string | null;
   orders?: PromoOrderPage;
 };
@@ -74,6 +78,7 @@ export const collaboratorApi = {
       email?: string;
       password?: string;
       discount_percent?: number;
+      is_active?: boolean;
     },
   ) =>
     apiFetch<CollaboratorAccount>(

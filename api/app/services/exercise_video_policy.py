@@ -160,6 +160,7 @@ KEEP_NO_VIDEO_NAME_EN = frozenset(
         "Bulgarian Ring Squat",
         "Pike Push-Up",
         "Wall Push-up",
+        "Knee Push-up",
         "Bent-Over Backpack Row",
         "One-Arm Backpack Row",
     }

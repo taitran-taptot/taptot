@@ -138,6 +138,13 @@ def _home_warmup_spec(warm: int) -> tuple[int, int]:
 
 def _cooldown_spec(cool: int, session_minutes: int) -> tuple[int, int]:
     cool = max(0, int(cool or 0))
+    from app.services.schedule_spec_master import session_frame
+
+    count = session_frame(int(session_minutes or 45)).get("cooldownCount")
+    if count:
+        n = max(1, int(count))
+        each = max(2, cool // n) if cool else 3
+        return n, each
     n = 2 if int(session_minutes or 0) >= 45 and cool >= 4 else 1
     each = max(2, cool // n) if cool else 3
     return n, each
@@ -145,6 +152,11 @@ def _cooldown_spec(cool: int, session_minutes: int) -> tuple[int, int]:
 
 def _core_cardio_minutes(session_minutes: int) -> int:
     """One continuous cardio bout on Cardio-Core days (not several short pieces)."""
+    from app.services.schedule_spec_master import session_frame
+
+    pinned = session_frame(int(session_minutes or 45)).get("coreCardioMinutes")
+    if pinned:
+        return int(pinned)
     m = max(45, int(session_minutes or 45))
     leftover = m - 26  # ~5 warmup + ~16 core work + ~5 cooldown
     # Long Cardio-Core sessions use Zone 2 time, not extra abdominal hard sets.
@@ -249,7 +261,12 @@ def get_master_session_recipe(
     lift_cardio = bool(cardio_on_lift_days) and role not in {"core"}
     from app.services.workout_generation.split_map import normalize_split_role
 
+    from app.services.schedule_spec_master import session_frame
+
+    frame = session_frame(minutes)
     core_finisher = level >= 3 and normalize_split_role(role) not in {"core"}
+    if frame.get("coreFinisher") is False:
+        core_finisher = False
 
     if role == "core":
         cardio_m = _core_cardio_minutes(minutes)

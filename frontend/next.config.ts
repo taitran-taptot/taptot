@@ -113,7 +113,7 @@ const nextConfig: NextConfig = {
       { source: "/kho-bai-tap", destination: "/bai-tap", permanent: false },
       { source: "/kho-thuc-pham", destination: "/thuc-an", permanent: false },
       { source: "/dung-cu", destination: "/mua-dung-cu", permanent: false },
-      { source: "/sukien/giam-gia", destination: "/sukien/chongday-giamgia", permanent: true },
+      { source: "/sukien/giam-gia", destination: "/sukien", permanent: false },
       { source: "/sukien/plank", destination: "/sukien/plank-giamgia", permanent: true },
       { source: "/mua-dung-cu/resistance-band", destination: "/mua-dung-cu/day-khang-luc", permanent: true },
       { source: "/mua-dung-cu/bar-and-rings", destination: "/mua-dung-cu/xa-don-va-vong-treo", permanent: true },

@@ -290,6 +290,11 @@ def _cooldown_cap(session_minutes: int | None) -> int:
         minutes = int(session_minutes or 45)
     except (TypeError, ValueError):
         minutes = 45
+    from app.services.schedule_spec_master import session_frame
+
+    count = session_frame(minutes).get("cooldownCount")
+    if count:
+        return int(count)
     return 3 if minutes >= 60 else 2
 
 
@@ -680,8 +685,16 @@ def ensure_leading_plank(
     shortlists: dict[str, list[ShortlistItem]] | None = None,
     used_ids: set[int] | None = None,
     db: Session | None = None,
+    session_minutes: int | None = None,
 ) -> PlanDayIn:
     """One front-elbow plank as the first abs main, 1 set at 80% of the plank test."""
+    from app.services.schedule_spec_master import session_frame
+    from app.services.workout_generation.split_map import normalize_split_role
+
+    frame = session_frame(int(session_minutes or 45))
+    role = normalize_split_role(getattr(day, "split_role", None))
+    if frame.get("lockSets") or role == "core":
+        return day
     reps = plank_finisher_reps(fitness_baseline)
     kept: list[PlanExerciseIn] = []
     plank: PlanExerciseIn | None = None
@@ -781,8 +794,17 @@ def inject_main_primer_warmup(
     shortlists: dict[str, list[ShortlistItem]] | None = None,
     db: Session | None = None,
 ) -> PlanDayIn:
-    """Warmup is Jumping Jack or Cycling Warmup, then 2 half-rep sets of the first main."""
-    del session_minutes
+    """Warmup is Jumping Jack or Cycling Warmup, then half-rep sets of the first main."""
+    from app.services.schedule_spec_master import session_frame
+    from app.services.workout_generation.split_map import normalize_split_role
+
+    frame = session_frame(int(session_minutes or 45))
+    primer_sets = int(frame.get("primerSets") or 2)
+    warmup_reps = str(frame.get("generalWarmupReps") or _GENERAL_WARMUP_REPS)
+    warmup_sets = max(1, int(frame.get("generalWarmupSets") or 2))
+    warmup_rest = int(frame.get("generalWarmupRest") or _GENERAL_WARMUP_REST)
+    role = normalize_split_role(getattr(day, "split_role", None))
+    skip_primer = bool(frame.get("skipPrimerOnCore")) and role == "core"
     mains = [ex for ex in day.exercises if (ex.section or "main") == "main"]
     rest = [ex for ex in day.exercises if (ex.section or "") not in {"warmup"}]
     if not mains:
@@ -807,7 +829,7 @@ def inject_main_primer_warmup(
         primer_reps = str(scaled) if scaled is not None else "4"
     primer = PlanExerciseIn(
         exercise_id=int(first.exercise_id),
-        sets=2,
+        sets=max(1, primer_sets),
         reps=primer_reps,
         rest_seconds=_PRIMER_REST,
         section="warmup",
@@ -829,9 +851,9 @@ def inject_main_primer_warmup(
         new_wu.append(
             PlanExerciseIn(
                 exercise_id=int(general.id),
-                sets=2,
-                reps=_GENERAL_WARMUP_REPS,
-                rest_seconds=_GENERAL_WARMUP_REST,
+                sets=warmup_sets,
+                reps=warmup_reps,
+                rest_seconds=warmup_rest,
                 section="warmup",
                 notes_vi=WARMUP_NOTE_VI,
                 sort_order=0,
@@ -839,7 +861,10 @@ def inject_main_primer_warmup(
         )
         if meta_by_id is not None and int(general.id) not in meta_by_id:
             meta_by_id[int(general.id)] = general
-    new_wu.append(primer)
+    if not skip_primer:
+        new_wu.append(primer)
+    if not new_wu:
+        return day
     day.exercises = new_wu + rest
     for i, ex in enumerate(day.exercises, start=1):
         ex.sort_order = i
@@ -1397,6 +1422,7 @@ def assemble_day(
         shortlists=shortlists,
         used_ids=used,
         db=db,
+        session_minutes=session_minutes,
     )
     inject_main_primer_warmup(
         day,

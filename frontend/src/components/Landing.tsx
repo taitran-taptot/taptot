@@ -1,19 +1,18 @@
 import Link from "next/link";
+import type { SiteFaq } from "@/lib/siteFaqs";
 import type { SitePageMedia } from "@/lib/sitePageMedia";
 import { SITE_PAGE_MEDIA_DEFAULTS, siteImageSrc, youtubeEmbedSrc } from "@/lib/sitePageMedia";
 import BrandWordmark from "./BrandWordmark";
+import FaqList from "./FaqList";
 import HomeProductMockup from "./HomeProductMockup";
 import RevealOnScroll from "./RevealOnScroll";
 import SuccessStories from "./SuccessStories";
 import { brandRichText } from "./brandRichText";
 
-const STEPS = [
+const STEP_LAYOUT = [
   {
     n: "01",
-    title: "Lộ trình",
-    desc: "TAPTOT cung cấp kiến thức, lộ trình lịch tập và chế độ ăn linh hoạt phù hợp cho người mới từ con số 0.",
     href: "/batdau?moi=1",
-    cta: "Xem lộ trình",
     visual: "bg-slate-50",
     image: "/home-lo-trinh.png",
     alt: "Các bước trên lộ trình",
@@ -22,10 +21,7 @@ const STEPS = [
   },
   {
     n: "02",
-    title: "Dụng cụ",
-    desc: "Dụng cụ của TAPTOT giúp buổi tập của bạn hiệu quả và đa dạng hơn.",
     href: "/mua-dung-cu",
-    cta: "Mua dụng cụ",
     visual: "bg-slate-50",
     image: "/home-dung-cu.jpg",
     alt: "Dụng cụ tập luyện",
@@ -34,10 +30,7 @@ const STEPS = [
   },
   {
     n: "03",
-    title: "Huấn luyện viên",
-    desc: "TAPTOT kết hợp cùng HLV chuyên nghiệp hỗ trợ bạn tiến tới những mục tiêu cao hơn, không chỉ đơn giản là khỏe hơn, đẹp hơn.",
     href: "/lien-he",
-    cta: "Liên hệ HLV",
     visual: "bg-slate-100",
     image: "/home-hlv.png",
     alt: "Huấn luyện viên hướng dẫn buổi tập",
@@ -46,28 +39,9 @@ const STEPS = [
   },
 ] as const;
 
-const WHY = [
-  {
-    title: "Ăn món quen",
-    desc: "Kho thực đơn đa dạng vùng miền trên khắp cả nước cho bạn lựa chọn.",
-    href: "/thuc-an",
-    cta: "Xem kho thực phẩm",
-  },
-  {
-    title: "Vừa sức người mới",
-    desc: "Cung cấp các bài tập tiên lợi đa dạng độ khó và ở mọi địa điểm giúp bạn linh hoạt tập luyện.",
-    href: "/bai-tap",
-    cta: "Xem kho bài tập",
-  },
-  {
-    title: "Hiểu vì sao",
-    desc: "Cung cấp kho kiến thức miễn phí để bạn có thể tự bắt đầu từ con số 0.",
-    href: "/kien-thuc",
-    cta: "Xem kho kiến thức",
-  },
-];
+const WHY_HREFS = ["/thuc-an", "/bai-tap", "/kien-thuc"] as const;
 
-function StepVisual({ step, src }: { step: (typeof STEPS)[number]; src: string }) {
+function StepVisual({ step, src }: { step: (typeof STEP_LAYOUT)[number]; src: string }) {
   const order = step.flip ? "lg:order-1" : "";
   return (
     <div
@@ -83,7 +57,16 @@ function StepVisual({ step, src }: { step: (typeof STEPS)[number]; src: string }
   );
 }
 
-export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: SitePageMedia }) {
+export default function Landing({
+  media = SITE_PAGE_MEDIA_DEFAULTS,
+  faqs = [],
+}: {
+  media?: SitePageMedia;
+  faqs?: SiteFaq[];
+}) {
+  const homeHeader = media.page_headers.home;
+  const home = media.site_copy.home;
+  const homeCover = siteImageSrc(homeHeader.image_url);
   const stepImages = [
     media.service_lo_trinh_image_url,
     media.service_dung_cu_image_url,
@@ -93,16 +76,27 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
     <div className="space-y-14 sm:space-y-16">
       <div className="space-y-5">
         <section className="home-product-hero relative isolate overflow-hidden rounded-[2rem] border border-slate-100 bg-[#FBFCFB] px-5 pb-8 pt-10 sm:px-9 sm:pb-10 sm:pt-14 lg:min-h-[520px] lg:px-14 lg:py-10">
-          <div className="pointer-events-none absolute -left-24 top-20 -z-10 h-72 w-72 rounded-full bg-brand-50 blur-3xl" />
-          <div className="pointer-events-none absolute -right-20 bottom-0 -z-10 h-80 w-80 rounded-full bg-emerald-50/80 blur-3xl" />
-          <div className="grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-4">
+          {homeCover ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={homeCover} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-center" />
+              <div className="absolute inset-0 bg-[#0F172A]/75" />
+              <div className="absolute inset-0 bg-brand-900/35" />
+            </>
+          ) : (
+            <>
+              <div className="pointer-events-none absolute -left-24 top-20 -z-10 h-72 w-72 rounded-full bg-brand-50 blur-3xl" />
+              <div className="pointer-events-none absolute -right-20 bottom-0 -z-10 h-80 w-80 rounded-full bg-emerald-50/80 blur-3xl" />
+            </>
+          )}
+          <div className={`relative grid items-center gap-8 lg:gap-4 ${homeCover ? "" : "lg:grid-cols-[0.9fr_1.1fr]"}`}>
             <div className="home-hero-copy max-w-xl lg:py-10">
-              <h1 className="type-display mt-0 max-w-md text-slate-900">
-                <BrandWordmark />{" "}
-                <span>mang thói quen sống lành mạnh đến cho bạn.</span>
+              <h1 className={`type-display mt-0 max-w-md ${homeCover ? "text-white" : "text-slate-900"}`}>
+                <BrandWordmark snow={Boolean(homeCover)} />{" "}
+                <span>{homeHeader.title}</span>
               </h1>
-              <p className="mt-6 max-w-lg text-base leading-7 text-slate-600 sm:text-lg">
-                Vì sức khỏe cộng đồng, TAPTOT cung cấp dịch vụ giúp bạn sống khỏe hơn mỗi ngày.
+              <p className={`mt-6 max-w-lg text-base leading-7 sm:text-lg ${homeCover ? "text-white/90" : "text-slate-600"}`}>
+                {brandRichText(homeHeader.subtitle)}
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
@@ -120,9 +114,11 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
                 </Link>
               </div>
             </div>
+            {homeCover ? null : (
             <div className="home-hero-visual min-w-0">
               <HomeProductMockup />
             </div>
+            )}
           </div>
         </section>
 
@@ -134,27 +130,25 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
             />
             <div className="relative grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
               <div className="max-w-2xl">
-                <h2 className="type-display text-slate-900">
-                  Nhận lịch tập 100 ngày thử thách thay đổi bản thân trị giá 999k miễn phí
-                </h2>
+                <h2 className="type-display text-slate-900">{home.offer_title}</h2>
                 <Link
                   href="/mua-dung-cu?from=challenge"
                   className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-500 px-6 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-brand-400 sm:w-auto"
                 >
-                  Xem dụng cụ và nhận lịch tập
+                  {home.offer_primary}
                 </Link>
                 <div className="mt-5 rounded-2xl border border-orange-200 bg-orange-50/70 px-5 py-4">
                   <p className="type-kicker inline-flex rounded-full bg-orange-500 px-3.5 py-1 text-white shadow-sm">
-                    Sự kiện đặc biệt
+                    {home.offer_badge}
                   </p>
                   <p className="mt-2 text-[11px] font-bold leading-normal text-orange-900 sm:text-xs">
-                    Thử sức với thử thách Chống đẩy, Plank để nhận ưu đãi giảm giá khi mua dụng cụ.
+                    {home.offer_blurb}
                   </p>
                   <Link
                     href="/sukien"
                     className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-orange-300 bg-white px-5 py-2.5 text-sm font-bold text-orange-700 transition hover:bg-orange-100 sm:w-auto"
                   >
-                    Thử sức ngay
+                    {home.offer_secondary}
                   </Link>
                 </div>
               </div>
@@ -187,7 +181,9 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
             </h2>
           </div>
           <ol className="space-y-8 sm:space-y-12">
-            {STEPS.map((step, i) => (
+            {STEP_LAYOUT.map((step, i) => {
+              const copy = home.steps[i];
+              return (
               <li key={step.n}>
                 <RevealOnScroll delayMs={i * 80}>
                   <div className="grid items-center gap-5 lg:grid-cols-2 lg:gap-10">
@@ -196,16 +192,16 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
                           {step.n}
                         </span>
-                        <h3 className="text-xl font-bold text-slate-900">{step.title}</h3>
+                        <h3 className="text-xl font-bold text-slate-900">{copy.title}</h3>
                       </div>
                       <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-500 sm:text-base">
-                        {brandRichText(step.desc)}
+                        {brandRichText(copy.description)}
                       </p>
                       <Link
                         href={step.href}
                         className="mt-4 inline-flex w-fit items-center gap-1.5 text-sm font-bold text-brand-700 transition hover:text-brand-800"
                       >
-                        {step.cta}
+                        {copy.cta}
                         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                           <path d="M5 12h14M13 6l6 6-6 6" />
                         </svg>
@@ -215,7 +211,8 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
                   </div>
                 </RevealOnScroll>
               </li>
-            ))}
+              );
+            })}
           </ol>
         </section>
       </div>
@@ -225,14 +222,14 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
           <h2 className="type-display">Vì sao chọn <BrandWordmark />?</h2>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {WHY.map((w, i) => (
-            <RevealOnScroll key={w.title} delayMs={i * 80} className="h-full">
+          {home.why.map((w, i) => (
+            <RevealOnScroll key={WHY_HREFS[i]} delayMs={i * 80} className="h-full">
               <Link
-                href={w.href}
+                href={WHY_HREFS[i]}
                 className="group flex h-full flex-col rounded-2xl bg-white p-5 shadow-soft transition hover:-translate-y-0.5 hover:shadow-lg hover:ring-1 hover:ring-brand-100"
               >
                 <h3 className="font-bold text-slate-900 group-hover:text-brand-700">{w.title}</h3>
-                <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{brandRichText(w.desc)}</p>
+                <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{brandRichText(w.description)}</p>
                 <span className="mt-4 inline-flex w-fit max-w-full items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 transition group-hover:bg-brand-500 group-hover:text-white">
                   {w.cta}
                   <svg className="h-4 w-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -245,6 +242,8 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
         </div>
       </section>
 
+      <FaqList items={faqs} />
+
       <RevealOnScroll>
         <section className="relative overflow-hidden rounded-[2rem] border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-emerald-50 px-6 py-10 text-center shadow-soft sm:px-10 sm:py-12">
           <div
@@ -253,13 +252,13 @@ export default function Landing({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: 
           />
           <div className="relative mx-auto max-w-2xl">
             <h2 className="type-display text-slate-900">
-              Chọn dụng cụ và bắt đầu với <BrandWordmark />
+              {home.closing_title} <BrandWordmark />
             </h2>
             <Link
               href="/mua-dung-cu?from=challenge"
               className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-500 px-6 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-brand-400 sm:w-auto"
             >
-              Xem dụng cụ và nhận lịch tập
+              {home.closing_cta}
             </Link>
           </div>
         </section>

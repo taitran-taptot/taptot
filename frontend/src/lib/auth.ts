@@ -65,12 +65,8 @@ export function isAdmin(role?: string | null): boolean {
   return role === "admin";
 }
 
-export function isHlv(role?: string | null): boolean {
-  return role === "hlv";
-}
-
 export function isCtv(role?: string | null): boolean {
-  return role === "ctv";
+  return role === "ctv" || role === "hlv";
 }
 
 export function isNv(role?: string | null): boolean {
@@ -78,7 +74,7 @@ export function isNv(role?: string | null): boolean {
 }
 
 export function isStaff(role?: string | null): boolean {
-  return role === "admin" || role === "hlv";
+  return role === "admin" || isCtv(role);
 }
 
 export function clearAuth() {

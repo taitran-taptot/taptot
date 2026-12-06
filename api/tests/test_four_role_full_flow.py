@@ -1,4 +1,4 @@
-"""One dataset walks Admin, CTV, guest, and HLV the way the shop and plans actually connect."""
+"""One dataset: one collaborator owns the promo and the plans, while a guest shops and trains."""
 
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -167,16 +167,16 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
         json={"email": "khach.cu@example.com", "password": "Secret12"},
     )
     assert rejected.status_code == 403
-    assert "HLV" in rejected.json()["detail"]
+    assert "cộng tác viên" in rejected.json()["detail"]
 
     _login(client, "admin.qa@example.com", "Secret12")
     blocked = client.post(
-        "/api/v1/admin/staff",
+        "/api/v1/admin/collaborators",
         json={
-            "email": "hlv.qa@example.com",
-            "password": "Coach123",
-            "display_name": "HLV QA",
-            "role": "hlv",
+            "email": "ctv.qa@example.com",
+            "password": "Secret12",
+            "display_name": "CTV QA",
+            "discount_percent": 10,
         },
     )
     assert blocked.status_code == 403
@@ -185,46 +185,24 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert wrong.status_code == 401
     _step_up(client)
 
-    not_hlv = client.post(
-        "/api/v1/admin/staff",
-        json={
-            "email": "admin2.qa@example.com",
-            "password": "Coach123",
-            "display_name": "Khong phai HLV",
-            "role": "admin",
-        },
-    )
-    assert not_hlv.status_code == 422
     weak = client.post(
-        "/api/v1/admin/staff",
+        "/api/v1/admin/collaborators",
         json={
-            "email": "hlv.yeu@example.com",
+            "email": "ctv.yeu@example.com",
             "password": "12345678",
             "display_name": "Yeu",
-            "role": "hlv",
+            "discount_percent": 10,
         },
     )
     assert weak.status_code == 422
 
-    hlv = client.post(
-        "/api/v1/admin/staff",
-        json={
-            "email": "hlv.qa@example.com",
-            "password": "Coach123",
-            "display_name": "HLV QA",
-            "role": "hlv",
-        },
-    )
-    assert hlv.status_code == 201, hlv.text
-    assert hlv.json()["role"] == "hlv"
-    assert hlv.json()["email_verified"] is True
     other = client.post(
-        "/api/v1/admin/staff",
+        "/api/v1/admin/collaborators",
         json={
-            "email": "hlv.khac@example.com",
+            "email": "ctv.khac@example.com",
             "password": "Coach123",
-            "display_name": "HLV khac",
-            "role": "hlv",
+            "display_name": "CTV khac",
+            "discount_percent": 10,
         },
     )
     assert other.status_code == 201, other.text
@@ -239,12 +217,15 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
         },
     )
     assert ctv.status_code == 201, ctv.text
+    assert ctv.json()["role"] == "ctv"
+    assert ctv.json()["is_active"] is True
     ctv_id = ctv.json()["id"]
     code = client.post(f"/api/v1/admin/collaborators/{ctv_id}/code", json={"code": PROMO})
     assert code.status_code == 201, code.text
     assert code.json()["code"] == PROMO
-    again = client.post(f"/api/v1/admin/collaborators/{ctv_id}/code", json={"code": "CTVQB"})
-    assert again.status_code == 409
+    again = client.post(f"/api/v1/admin/collaborators/{ctv_id}/code", json={"code": PROMO})
+    assert again.status_code == 201, again.text
+    assert again.json()["code"] == PROMO
 
     product = client.post(
         "/api/v1/admin/shop/products",
@@ -294,7 +275,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert promo.json()["discount_vnd"] == 0
     assert promo.json()["orders"]["total"] == 0
     assert client.get("/api/v1/admin/shop/orders").status_code == 403
-    assert client.get("/api/v1/my-plans").status_code == 403
+    assert client.get("/api/v1/my-plans").status_code == 200
     assert client.get("/api/v1/admin/stats").status_code == 403
 
     client.cookies.clear()
@@ -414,7 +395,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert won.json()["status"] == "won"
     assert won.json()["admin_note"] == "Da goi"
 
-    _login(client, "hlv.qa@example.com", "Coach123")
+    _login(client, "ctv.qa@example.com", "Secret12")
     assert client.get("/api/v1/admin/trainer-contacts").status_code == 403
     assert client.get("/api/v1/admin/stats").status_code == 403
     assert client.patch(f"/api/v1/admin/shop/orders/{order_id}", json={"order_status": "cancelled"}).status_code == 403
@@ -468,16 +449,36 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert hidden.json()["orders"]["total"] == 1
     assert hidden.json()["discount_vnd"] == 50_000
 
+    _login(client, "admin.qa@example.com", "Secret12")
+    _step_up(client)
+    renamed = client.post(f"/api/v1/admin/collaborators/{ctv_id}/code", json={"code": "CTVQB"})
+    assert renamed.status_code == 201, renamed.text
+    assert renamed.json()["code"] == "CTVQB"
+    client.cookies.clear()
+    client.cookies.set("taptot_guest", "browser-a-token-0123456789abcdefABCD")
+    old_preview = client.get(f"/api/v1/shop/promo-codes/{PROMO}")
+    assert old_preview.status_code == 400
+    new_preview = client.get("/api/v1/shop/promo-codes/CTVQB")
+    assert new_preview.status_code == 200, new_preview.text
+    assert new_preview.json()["discount_percent"] == 10
+    _login(client, "ctv.qa@example.com", "Secret12")
+    kept_snapshot = _ctv_completed(client)
+    assert kept_snapshot["order_count"] == 1
+    assert kept_snapshot["discount_vnd"] == 50_000
+    assert kept_snapshot["total_vnd"] == 450_000
+    assert client.get("/api/v1/collaborator/promo").json()["code"] == "CTVQB"
+
     client.cookies.clear()
     client.cookies.set("taptot_guest", "browser-a-token-0123456789abcdefABCD")
     bank = _checkout(client, product_id, promo=None, method="bank_transfer", key="qa-bank-transfer-01", phone="0901234569")
     assert bank.status_code == 201, bank.text
     assert bank.json()["payment_method"] == "bank_transfer"
     assert bank.json()["payment_status"] == "awaiting_transfer"
+    assert bank.json()["total_vnd"] == 0
     assert bank.json()["bank_transfer"]["amount_vnd"] == PRICE
     assert bank.json()["bank_transfer"]["transfer_content"]
 
-    _login(client, "hlv.qa@example.com", "Coach123")
+    _login(client, "ctv.qa@example.com", "Secret12")
     created = client.post(
         "/api/v1/my-plans",
         json={
@@ -503,7 +504,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert "pdf" in exported.headers["content-type"]
     assert client.put(f"/api/v1/my-plans/{plan_id}/content", json={"title_vi": "Sua trom", "days": []}).status_code == 401
 
-    _login(client, "hlv.khac@example.com", "Coach123")
+    _login(client, "ctv.khac@example.com", "Coach123")
     assert client.get(f"/api/v1/my-plans/{plan_id}").status_code == 403
     other_list = client.get("/api/v1/my-plans")
     assert all(item["id"] != plan_id for item in other_list.json())
@@ -513,7 +514,7 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
     assert any(item["id"] == plan_id for item in admin_plans.json())
     assert client.get(f"/api/v1/my-plans/{plan_id}").status_code == 200
 
-    _login(client, "hlv.qa@example.com", "Coach123")
+    _login(client, "ctv.qa@example.com", "Secret12")
     private = client.post(
         "/api/v1/my-exercises",
         json={"name_vi": "Bai rieng QA", "muscle_group_id": muscle_id, "exercise_type": "main"},
@@ -565,17 +566,29 @@ def test_four_roles_share_one_order_one_plan_and_one_redeem_code(monkeypatch):
         },
     )
     assert reused.status_code == 403
+    guest_plan_id = generated.json()["plan_id"]
+    lookup = SessionLocal()
+    guest_plan = lookup.get(UserDailyPlan, guest_plan_id)
+    assert guest_plan.user_id is None
+    guest_share = guest_plan.share_token
+    lookup.close()
 
-    _login(client, "hlv.qa@example.com", "Coach123")
+    _login(client, "ctv.qa@example.com", "Secret12")
+    claimed = client.post("/api/v1/my-plans/claim", json={"share_tokens": [guest_share]})
+    assert claimed.status_code == 200, claimed.text
+    assert claimed.json()["claimed_count"] == 1
+    owned = client.get("/api/v1/my-plans")
+    assert any(item["id"] == guest_plan_id for item in owned.json())
     changed = client.post(
         "/api/v1/auth/change-password",
-        json={"current_password": "Coach123", "new_password": "Newpass12"},
+        json={"current_password": "Secret12", "new_password": "Newpass12"},
     )
     assert changed.status_code == 200, changed.text
     stale = client.get("/api/v1/my-plans")
     assert stale.status_code == 401
     client.cookies.clear()
-    old = client.post("/api/v1/auth/login", json={"email": "hlv.qa@example.com", "password": "Coach123"})
+    old = client.post("/api/v1/auth/login", json={"email": "ctv.qa@example.com", "password": "Secret12"})
     assert old.status_code == 401
-    _login(client, "hlv.qa@example.com", "Newpass12")
+    _login(client, "ctv.qa@example.com", "Newpass12")
     assert client.get("/api/v1/my-plans").status_code == 200
+    assert client.get("/api/v1/collaborator/promo").status_code == 200

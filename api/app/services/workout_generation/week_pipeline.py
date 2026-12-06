@@ -369,6 +369,7 @@ def _finish_generated_week(
                 if getattr(ex, "exercise_id", None)
             },
             db=db,
+            session_minutes=session_minutes,
         )
         role_seen[role_key] = variety_index + 1
         inject_main_primer_warmup(
@@ -391,11 +392,15 @@ def _finish_generated_week(
             attach_db_set_prescriptions,
         )
 
+        from app.services.schedule_spec_master import session_frame
+
+        locked_sets = bool(session_frame(int(session_minutes or 45)).get("lockSets"))
         allocate_challenge_sets(
             plan_days,
             meta_by_id=meta_by_id,
             experience_level=level,
             phase_index=phase_index,
+            set_cap=3 if locked_sets else None,
         )
         from app.services.workout_generation.kit_schedule import apply_kit_mains as _reapply_kit
 
@@ -424,6 +429,7 @@ def _finish_generated_week(
                     if getattr(ex, "exercise_id", None)
                 },
                 db=db,
+                session_minutes=session_minutes,
             )
             for i, ex in enumerate(day.exercises or [], start=1):
                 ex.sort_order = i
@@ -441,6 +447,14 @@ def _finish_generated_week(
         load_base = dict(fitness_baseline or {})
         if load_base.get("experience_level") is None:
             load_base["experience_level"] = level
+        from app.services.workout_generation.dose_bounds import apply_challenge_leg_reps
+
+        apply_challenge_leg_reps(
+            plan_days,
+            fitness_baseline=load_base,
+            meta_by_id=meta_by_id,
+            experience_level=level,
+        )
         attach_band_set_prescriptions(
             plan_days, meta_by_id=meta_by_id, fitness_baseline=load_base
         )
@@ -472,13 +486,16 @@ def _finish_generated_week(
             for i, ex in enumerate(day.exercises or [], start=1):
                 ex.sort_order = i
     name_map, meta_by_id = _merge_exercise_meta(db, plan_days, name_map, meta_by_id)
-    plan_days = top_up_session_minutes(
-        plan_days,
-        session_minutes=session_minutes,
-        meta_by_id=meta_by_id,
-        experience_level=level,
-        home_session=(str(location or "").strip().lower() == "home"),
-    )
+    from app.services.schedule_spec_master import session_frame
+
+    if not session_frame(int(session_minutes or 45)).get("skipTopUp"):
+        plan_days = top_up_session_minutes(
+            plan_days,
+            session_minutes=session_minutes,
+            meta_by_id=meta_by_id,
+            experience_level=level,
+            home_session=(str(location or "").strip().lower() == "home"),
+        )
     plan_days = clamp_session_to_target(
         plan_days,
         session_minutes=session_minutes,

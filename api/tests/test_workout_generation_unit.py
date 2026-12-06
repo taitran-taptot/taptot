@@ -1041,7 +1041,7 @@ def test_wizard_inputs_recap_is_short_and_has_user_choices():
     assert "Nhà" not in recap.split("Lịch tập:")[-1]
     assert "Master" not in recap
     assert "LISS" not in recap
-    assert "Giảm cân" in data["chips"]
+    assert "Giảm cân/Giảm mỡ" in data["chips"]
     assert "Ưu tiên: mông" in recap
 
 

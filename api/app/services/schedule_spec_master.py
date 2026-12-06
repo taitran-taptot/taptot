@@ -50,6 +50,33 @@ def _build_week_matrix() -> dict[str, str]:
 WEEK_MATRIX: dict[str, str] = _build_week_matrix()
 
 HOME_SESSION_BY_MIN: dict[int, dict] = {
+    30: {
+        "minutes": 30,
+        "warmup": "4p",
+        "cooldown": "2p",
+        "main": "24p",
+        "resistanceCount": 3,
+        "conditioningCount": 0,
+        "conditioningMinutes": 0,
+        "resistanceSets": 3,
+        "resistanceRest": "90–120s",
+        "conditioningSets": 0,
+        "conditioningRest": "0",
+        "lockSets": True,
+        "kitResistanceSlots": 3,
+        "primerSets": 1,
+        "cooldownCount": 1,
+        "focusSetBump": False,
+        "coreFinisher": False,
+        "generalWarmupReps": "30 giây",
+        "generalWarmupSets": 3,
+        "generalWarmupRest": 45,
+        "unilateralWorkMin": 2.0,
+        "skipTopUp": True,
+        "coreCardioMinutes": 10,
+        "skipPrimerOnCore": True,
+        "liftFinisher": False,
+    },
     45: {
         "minutes": 45,
         "warmup": "5p",
@@ -135,10 +162,13 @@ def experience_to_master_key(experience_level: int) -> str:
 
 
 def snap_session_minutes(minutes: int) -> int:
+    """Exact 30 stays 30. Every other value still snaps to 45 or 60."""
     try:
         n = int(minutes)
     except (TypeError, ValueError):
         n = 60
+    if n == 30:
+        return 30
     n = max(45, min(60, n))
     return min(SESSION_MINUTE_BUCKETS, key=lambda b: abs(b - n))
 
@@ -329,5 +359,35 @@ def parse_duration_minutes(value: str | int | None) -> int:
         return 0
 
 
+_FRAME_DEFAULTS: dict[str, object] = {
+    "lockSets": False,
+    "kitResistanceSlots": 5,
+    "primerSets": 2,
+    "cooldownCount": None,
+    "focusSetBump": None,
+    "coreFinisher": None,
+    "generalWarmupReps": "20-30 giây",
+    "generalWarmupSets": 2,
+    "generalWarmupRest": 60,
+    "unilateralWorkMin": 1.0,
+    "skipTopUp": False,
+    "coreCardioMinutes": None,
+    "skipPrimerOnCore": False,
+    "liftFinisher": None,
+}
+
+
 def home_session_spec(minutes: int) -> dict:
     return dict(HOME_SESSION_BY_MIN[snap_session_minutes(minutes)])
+
+
+def session_frame(minutes: int | None) -> dict:
+    """One object for recipe, slots, primer, cooldown, and set locks.
+
+    45 and 60 keep today's behavior through ``_FRAME_DEFAULTS``. Only the
+    exact-30 spec overrides those flags.
+    """
+    spec = home_session_spec(int(minutes or 45))
+    for key, value in _FRAME_DEFAULTS.items():
+        spec.setdefault(key, value)
+    return spec

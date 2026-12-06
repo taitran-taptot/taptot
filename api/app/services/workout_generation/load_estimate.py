@@ -495,7 +495,8 @@ def _calibrate_step(
         return nxt, 15
     if delta > 0:
         return n - 1, max(10, min(20, reps))
-    return 0, max(10, min(20, max(reps, 10)))
+    # Lightest rung and the test already failed under 10: keep that AMRAP.
+    return 0, max(1, reps)
 
 
 def _even_floor(n: int) -> int:
@@ -1215,6 +1216,27 @@ def attach_db_set_prescriptions(
             suffix = "kg mỗi tay" if hold == "pair" else "kg"
             label = suggest_load_note_vi(f"{kg:g}{suffix}")
             if not label:
+                continue
+            existing = getattr(ex, "set_prescriptions", None)
+            if existing:
+                for prescribed in existing:
+                    if hasattr(prescribed, "load_note_vi"):
+                        prescribed.load_note_vi = label
+                continue
+            if str(getattr(ex, "reps", "") or "").strip().isdigit():
+                n = max(1, int(getattr(ex, "sets", None) or 1))
+                kept = str(getattr(ex, "reps")).strip()
+                rest = int(getattr(ex, "rest_seconds", None) or 90)
+                rpe = prescription_rpe(getattr(ex, "rpe", None))
+                ex.set_prescriptions = [
+                    PlanSetPrescription(
+                        reps=kept,
+                        rest_seconds=rest,
+                        rpe=rpe,
+                        load_note_vi=label,
+                    )
+                    for _ in range(n)
+                ]
                 continue
             from app.services.workout_generation.effort_mode import exercise_effort_mode
 

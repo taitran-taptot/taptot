@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import BrandHero from "@/components/BrandHero";
+import { usePageHeader } from "@/lib/usePageHeader";
 import type { Activity, Gender, Goal } from "@/lib/types";
 import {
   ACTIVITY_FIELD_LABEL,
@@ -25,6 +26,7 @@ function defaultKgForGoal(goal: Goal, weightKg: number) {
 }
 
 export default function Calculator() {
+  const calorieHeader = usePageHeader("calories");
   const [gender, setGender] = useState<Gender>("male");
   const [goal, setGoal] = useState<Goal>("lose_weight");
   const [activity, setActivity] = useState<Activity>("moderate");
@@ -75,7 +77,7 @@ export default function Calculator() {
 
   return (
     <section>
-      <BrandHero title="TÍNH CALO" className="mb-5" />
+      <BrandHero title={calorieHeader.title} subtitle={calorieHeader.subtitle} imageUrl={calorieHeader.image_url} className="mb-5" />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <form onSubmit={onSubmit} className="space-y-5 rounded-2xl bg-white p-5 shadow-soft lg:col-span-3">
@@ -260,9 +262,9 @@ function ResultPanel({
       : goal === "gain_muscle" && selectedPace
         ? null
         : diff < 0
-          ? `Để giảm cân, hãy ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — thấp hơn mức duy trì ${Math.abs(diff)} kcal.`
+          ? `Để giảm cân/giảm mỡ, hãy ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — thấp hơn mức duy trì ${Math.abs(diff)} kcal.`
           : diff > 0
-            ? `Để tăng cân, hãy ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — cao hơn mức duy trì ${diff} kcal, ưu tiên đủ đạm và tập tạ.`
+            ? `Để tăng cân/tăng cơ, hãy ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày — cao hơn mức duy trì ${diff} kcal, ưu tiên đủ đạm và tập tạ.`
             : `Để giữ dáng, hãy ăn khoảng ${result.target.toLocaleString("vi-VN")} kcal/ngày để giữ cân nặng ổn định.`;
 
   return (

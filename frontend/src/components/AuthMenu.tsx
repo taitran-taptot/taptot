@@ -59,6 +59,13 @@ export default function AuthMenu() {
       >
         {user.display_name || user.email}
       </button>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        className="rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+      >
+        Đăng xuất
+      </button>
       {open && (
         <>
           <button type="button" className="fixed inset-0 z-40 cursor-default" aria-label="Đóng" onClick={() => setOpen(false)} />

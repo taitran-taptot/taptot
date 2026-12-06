@@ -6,6 +6,7 @@ export type AssistantHit = {
   title: string;
   body: string;
   href?: string | null;
+  action?: string | null;
 };
 
 export type AssistantSuggestion = { label: string; text: string };

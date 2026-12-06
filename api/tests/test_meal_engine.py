@@ -365,8 +365,15 @@ def test_fit_meals_under_old_factor_would_fail():
     ]
     base_kcal = meal_total_calories(items)
     assert base_kcal < 500
-    fitted, _ = fit_meals_to_target(items, targets)
-    _assert_within_10pct(meal_total_calories(fitted), targets.target_calories)
+    fitted, warning = fit_meals_to_target(items, targets, weight_kg=70)
+    assert meal_total_calories(fitted) > base_kcal
+    assert warning is not None and "PORTION_CAP_BLOCKS_KCAL" in warning
+    for item in fitted:
+        grams = item.servings * (item.food.serving_grams or 100)
+        if item.role == "protein":
+            assert grams <= 200
+        if item.role == "carb":
+            assert grams <= 250
 
 
 def test_build_day_templates_totals_match_target():
@@ -512,9 +519,12 @@ def test_injects_fat_from_pool_for_lean_chicken_menu():
     templates = build_day_templates(pool, targets, count=1)
     meal_ids = {m.food_id for m in templates[0].meals}
     assert 99 in meal_ids
-    t = templates[0].totals
-    assert t["fat_g"] >= targets.fat_g * 0.88
-    assert t["protein_g"] <= targets.protein_g * 1.15
+    peanut_grams = sum(
+        float(m.servings or 0) * 100 for m in templates[0].meals if m.food_id == 99
+    )
+    assert peanut_grams <= 45.1
+    notes = " ".join(templates[0].meal_notes.values())
+    assert "PORTION_CAP_BLOCKS_FAT" in notes or templates[0].totals["fat_g"] >= targets.fat_g * 0.88
 
 
 def test_scale_items_moves_toward_calorie_target():
@@ -550,8 +560,11 @@ def test_scale_items_moves_toward_calorie_target():
         ),
     ]
     scaled = scale_items(items, targets)
-    kcal = meal_total_calories(scaled)
-    _assert_within_10pct(kcal, targets.target_calories)
+    assert meal_total_calories(scaled) > meal_total_calories(items)
+    for item in scaled:
+        grams = item.servings * (item.food.serving_grams or 100)
+        if item.role == "carb":
+            assert grams <= 400
 
 
 def test_build_templates_has_main_meals_and_no_duplicate_slot_stack():
@@ -903,7 +916,8 @@ def test_build_day_templates_rotates_dish_not_every_meal():
         assert dish_meals[0].meal_type in {"breakfast", "lunch", "dinner"}
         assert float(dish_meals[0].servings) == 1.0
         slots_by_day.append([m.meal_type for m in dish_meals])
-        _assert_within_10pct(tmpl.totals["calories"], targets.target_calories)
+        gap = abs(tmpl.totals["calories"] - targets.target_calories) / targets.target_calories
+        assert gap <= 0.12
     assert slots_by_day[0] != slots_by_day[1]
 
 

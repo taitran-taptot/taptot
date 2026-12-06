@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PoseOverlay from "@/components/fitness-test/PoseOverlay";
+import { useLandscape } from "@/components/fitness-test/useLandscape";
 import EventResultPopup, { pushupResultCopy } from "@/components/fitness-test/EventResultPopup";
 import { brandRichText } from "@/components/brandRichText";
 import { PRIVACY_HREF, TERMS_HREF } from "@/lib/legalMeta";
@@ -27,10 +28,13 @@ import {
   type Point2D,
 } from "@/lib/fitness-tracker";
 import { formatCountdown } from "@/lib/fitness-tracker/session/offers";
+import { useEventListed, useSiteCopy } from "@/lib/useSiteCopy";
 import { pushupChallengeApi } from "@/lib/pushupChallengeApi";
 
 export default function PushupDiscountSession() {
   const router = useRouter();
+  const rules = useSiteCopy().events.pushup;
+  const listed = useEventListed(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const engineRef = useRef<PoseEngine | null>(null);
   const detectorRef = useRef(new PushUpDetector());
@@ -54,6 +58,8 @@ export default function PushupDiscountSession() {
   const [reps, setReps] = useState(0);
   const [idleLeft, setIdleLeft] = useState<number | null>(null);
   const [camBusy, setCamBusy] = useState(false);
+  const landscape = useLandscape();
+  const wide = landscape && phase !== "idle";
 
   phaseRef.current = phase;
 
@@ -216,10 +222,24 @@ export default function PushupDiscountSession() {
   }, [finish, phase]);
 
   const percent = discountPercentForReps(reps);
+  if (listed === null) return null;
+  if (listed === false) {
+    return (
+      <div className="rounded-3xl bg-white px-6 py-10 text-center shadow-soft ring-1 ring-slate-200">
+        <p className="text-lg font-bold text-slate-900">Sự kiện này đang tạm ẩn.</p>
+        <Link
+          href="/sukien"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-5 text-sm font-bold text-white"
+        >
+          Về trang sự kiện
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
-      <header className="rounded-3xl bg-gradient-to-br from-orange-50 to-white px-6 py-8 shadow-soft ring-1 ring-orange-100">
+      <header className={`rounded-3xl bg-gradient-to-br from-orange-50 to-white px-6 py-8 shadow-soft ring-1 ring-orange-100 ${wide ? "hidden" : ""}`}>
         <button
           type="button"
           className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-bold text-orange-800 transition hover:bg-orange-50"
@@ -233,20 +253,17 @@ export default function PushupDiscountSession() {
         >
           ← Quay lại
         </button>
-        <h1 className="type-display">Quy tắc sự kiện:</h1>
+        <h1 className="type-display">{rules.heading}</h1>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
-          <li>Bạn có 15 giây để chuẩn bị và 1 phút để chống đẩy nhanh, nhiều hết sức có thể.</li>
-          <li>Nếu {brandRichText("TAPTOT")} nhận diện bạn không làm gì trong 10 giây thì thử thách sẽ tự động kết thúc.</li>
+          <li>{brandRichText(rules.prep)}</li>
+          <li>{brandRichText(rules.idle)}</li>
+          <li>{brandRichText(rules.start)}</li>
           <li>
-            Để bắt đầu bạn hãy nhấp chuột vào nút{" "}
-            <span className="whitespace-nowrap">「Bật camera」</span> bên dưới.
-          </li>
-          <li>
-            Cách đặt camera:
+            {rules.camera_title}
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
-              <li>Đặt điện thoại hoặc máy tính ngang, tựa tường hoặc giá, cách người 2–3 mét.</li>
-              <li>Máy nhìn nghiêng bên hông khi bạn chống đẩy.</li>
-              <li>Toàn thân từ đầu đến chân nằm trong khung. Bật đèn phòng.</li>
+              {rules.camera.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
             </ul>
           </li>
           <li>
@@ -285,11 +302,17 @@ export default function PushupDiscountSession() {
         )}
       </header>
 
-      <div className="relative overflow-hidden rounded-3xl bg-slate-950 text-white shadow-soft">
-        <div className="relative aspect-[4/3] bg-black">
+      <div
+        className={
+          wide
+            ? "fixed inset-0 z-50 flex flex-col bg-slate-950 text-white"
+            : "relative overflow-hidden rounded-3xl bg-slate-950 text-white shadow-soft"
+        }
+      >
+        <div className={wide ? "relative min-h-0 flex-1 bg-black" : "relative aspect-[4/3] bg-black"}>
           <video
             ref={videoRef}
-            className="h-full w-full object-cover"
+            className={wide ? "h-full w-full object-contain" : "h-full w-full object-cover"}
             playsInline
             muted
             style={{ transform: "scaleX(-1)" }}
@@ -328,6 +351,21 @@ export default function PushupDiscountSession() {
               </p>
             </div>
           )}
+          {wide && (
+            <button
+              type="button"
+              className="absolute left-4 top-4 z-10 inline-flex min-h-11 items-center rounded-xl bg-white/90 px-4 py-2 text-sm font-bold text-orange-800"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                  return;
+                }
+                router.push("/sukien");
+              }}
+            >
+              ← Quay lại
+            </button>
+          )}
         </div>
         <div className="flex items-center justify-between px-5 py-4">
           <p className="text-3xl font-bold tabular-nums">{reps} cái</p>
@@ -342,12 +380,17 @@ export default function PushupDiscountSession() {
             {phase === "running" && (
               <p className="mt-0.5 text-xs font-semibold text-orange-200">Còn lại trong vòng 1 phút</p>
             )}
+            {wide && progress && phase === "running" && (
+              <p className={`mt-1 text-xs font-semibold ${progress.isValidForm ? "text-orange-200" : "text-rose-200"}`}>
+                {progress.statusText}
+              </p>
+            )}
           </div>
         </div>
       </div>
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
-      {progress && phase === "running" && (
+      {progress && phase === "running" && !wide && (
         <p className={progress.isValidForm ? "text-sm text-brand-700" : "text-sm text-rose-600"}>
           {progress.statusText}
         </p>

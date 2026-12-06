@@ -15,8 +15,8 @@ import {
 } from "@/lib/brand";
 
 const GOAL_OPTS = [
-  { value: "lose_fat", label: "Giảm cân / Giảm mỡ" },
-  { value: "gain", label: "Tăng cân / Tăng cơ" },
+  { value: "lose_fat", label: "Giảm cân/Giảm mỡ" },
+  { value: "gain", label: "Tăng cân/Tăng cơ" },
 ] as const;
 
 const CHANNELS = [

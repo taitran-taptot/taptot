@@ -70,8 +70,8 @@ def _seed_muscle(Session) -> int:
 
 def test_private_exercise_hidden_from_library_and_admin_catalog():
     client, Session = _app_client()
-    a = _add_user(Session, email="a@example.com", role=Role.HLV.value)
-    b = _add_user(Session, email="b@example.com", role=Role.HLV.value)
+    a = _add_user(Session, email="a@example.com", role=Role.CTV.value)
+    b = _add_user(Session, email="b@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
     mg_id = _seed_muscle(Session)
     now = datetime.now(UTC)
@@ -91,7 +91,7 @@ def test_private_exercise_hidden_from_library_and_admin_catalog():
     created = client.post(
         "/api/v1/my-exercises",
         json={"name_vi": "Bài riêng A", "muscle_group_id": mg_id, "exercise_type": "main"},
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     assert created.status_code == 201, created.text
     priv_id = created.json()["id"]
@@ -105,7 +105,7 @@ def test_private_exercise_hidden_from_library_and_admin_catalog():
 
     with_mine = client.get(
         "/api/v1/search/exercises?include_mine=true",
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     mine_names = [i["name_vi"] for i in with_mine.json()["items"]]
     assert "Bài riêng A" in mine_names
@@ -113,20 +113,20 @@ def test_private_exercise_hidden_from_library_and_admin_catalog():
 
     only_mine = client.get(
         "/api/v1/search/exercises?mine_only=true",
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     only_names = [i["name_vi"] for i in only_mine.json()["items"]]
     assert "Bài riêng A" in only_names
     assert "Public push" not in only_names
 
-    listed = client.get("/api/v1/my-exercises?page=1&page_size=12", headers=_bearer(a, Role.HLV.value))
+    listed = client.get("/api/v1/my-exercises?page=1&page_size=12", headers=_bearer(a, Role.CTV.value))
     assert listed.status_code == 200
     assert listed.json()["total"] == 1
     assert listed.json()["items"][0]["name_vi"] == "Bài riêng A"
 
     other_mine = client.get(
         "/api/v1/search/exercises?include_mine=true",
-        headers=_bearer(b, Role.HLV.value),
+        headers=_bearer(b, Role.CTV.value),
     )
     assert "Bài riêng A" not in [i["name_vi"] for i in other_mine.json()["items"]]
 
@@ -138,28 +138,28 @@ def test_private_exercise_hidden_from_library_and_admin_catalog():
 
     own_detail = client.get(
         f"/api/v1/search/exercises/{priv_id}",
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     assert own_detail.status_code == 200
 
 
 def test_only_owner_can_attach_private_exercise():
     client, Session = _app_client()
-    a = _add_user(Session, email="a@example.com", role=Role.HLV.value)
-    b = _add_user(Session, email="b@example.com", role=Role.HLV.value)
+    a = _add_user(Session, email="a@example.com", role=Role.CTV.value)
+    b = _add_user(Session, email="b@example.com", role=Role.CTV.value)
     mg_id = _seed_muscle(Session)
 
     priv = client.post(
         "/api/v1/my-exercises",
         json={"name_vi": "Row riêng", "muscle_group_id": mg_id},
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     ex_id = priv.json()["id"]
 
     plan_a = client.post(
         "/api/v1/my-plans",
         json={"title_vi": "Lịch A", "source": "manual", "duration_weeks": 1, "day_count": 1, "days": []},
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     assert plan_a.status_code == 201, plan_a.text
     id_a = plan_a.json()["id"]
@@ -177,7 +177,7 @@ def test_only_owner_can_attach_private_exercise():
                 }
             ],
         },
-        headers=_bearer(a, Role.HLV.value),
+        headers=_bearer(a, Role.CTV.value),
     )
     assert ok.status_code == 200, ok.text
     assert ok.json()["days"][0]["exercises"][0]["name_vi"] == "Row riêng"
@@ -189,7 +189,7 @@ def test_only_owner_can_attach_private_exercise():
     plan_b = client.post(
         "/api/v1/my-plans",
         json={"title_vi": "Lịch B", "source": "manual", "duration_weeks": 1, "day_count": 1, "days": []},
-        headers=_bearer(b, Role.HLV.value),
+        headers=_bearer(b, Role.CTV.value),
     )
     id_b = plan_b.json()["id"]
     denied = client.put(
@@ -205,21 +205,21 @@ def test_only_owner_can_attach_private_exercise():
                 }
             ],
         },
-        headers=_bearer(b, Role.HLV.value),
+        headers=_bearer(b, Role.CTV.value),
     )
     assert denied.status_code == 400
 
-    listed = client.get("/api/v1/my-exercises", headers=_bearer(b, Role.HLV.value))
+    listed = client.get("/api/v1/my-exercises", headers=_bearer(b, Role.CTV.value))
     assert listed.json()["items"] == []
 
 
 def test_owner_crud_and_used_delete_hides_without_dropping_plan():
     client, Session = _app_client()
-    owner = _add_user(Session, email="owner@example.com", role=Role.HLV.value)
-    other = _add_user(Session, email="other@example.com", role=Role.HLV.value)
+    owner = _add_user(Session, email="owner@example.com", role=Role.CTV.value)
+    other = _add_user(Session, email="other@example.com", role=Role.CTV.value)
     mg_id = _seed_muscle(Session)
-    owner_h = _bearer(owner, Role.HLV.value)
-    other_h = _bearer(other, Role.HLV.value)
+    owner_h = _bearer(owner, Role.CTV.value)
+    other_h = _bearer(other, Role.CTV.value)
 
     created = client.post(
         "/api/v1/my-exercises",
@@ -298,3 +298,30 @@ def test_owner_crud_and_used_delete_hides_without_dropping_plan():
     db = Session()
     assert db.get(Exercise, unused_id) is None
     db.close()
+
+
+def test_my_exercises_search_filter_and_sort():
+    client, Session = _app_client()
+    owner = _add_user(Session, email="mine@example.com", role=Role.CTV.value)
+    mg_id = _seed_muscle(Session)
+    headers = _bearer(owner, Role.CTV.value)
+    for name, kind in (("Zumba riêng", "cardio"), ("Aerobics riêng", "main")):
+        created = client.post(
+            "/api/v1/my-exercises",
+            json={"name_vi": name, "muscle_group_id": mg_id, "exercise_type": kind},
+            headers=headers,
+        )
+        assert created.status_code == 201, created.text
+
+    found = client.get("/api/v1/my-exercises?q=zumba", headers=headers)
+    assert found.status_code == 200, found.text
+    assert [item["name_vi"] for item in found.json()["items"]] == ["Zumba riêng"]
+
+    cardio = client.get("/api/v1/my-exercises?exercise_type=cardio", headers=headers)
+    assert [item["name_vi"] for item in cardio.json()["items"]] == ["Zumba riêng"]
+
+    named = client.get("/api/v1/my-exercises?sort=name", headers=headers)
+    assert [item["name_vi"] for item in named.json()["items"]] == ["Aerobics riêng", "Zumba riêng"]
+
+    bad = client.get("/api/v1/my-exercises?sort=nope", headers=headers)
+    assert bad.status_code == 400

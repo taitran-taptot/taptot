@@ -2,7 +2,7 @@
 
 > Mức: **Cơ bản** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
 
-**Việc bài này làm:** Quyết định khi nào chỉ cần nghỉ hoặc giảm một buổi, và khi nào nên tập nhẹ cả tuần.
+Bài này giúp bạn quyết định khi nào chỉ cần nghỉ hoặc giảm một buổi, và khi nào nên tập nhẹ cả tuần.
 
 Cách thực hiện tuần tập nhẹ nằm ở bài **Tuần xả tải nhẹ (Deload) cho người mới**.
 

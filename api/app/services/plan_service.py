@@ -29,8 +29,6 @@ from app.models.entities import (
 from app.schemas.plans import (
     CreatePlanRequest,
     PlanDayIn,
-    PlanExerciseIn,
-    PlanMealIn,
     UpdatePlanContentRequest,
 )
 from app.services.workout_rest import default_rest_for_section
@@ -183,71 +181,6 @@ def _exercise_persist_fields(ex: Any) -> dict[str, Any]:
     }
 
 
-def _day_orm_to_plan_in(day: UserDailyPlanDay, exercises: list, meals: list) -> PlanDayIn:
-    meal_notes, section_notes, free, split_role, meals_flexible = unpack_day_notes(day.notes_vi)
-    return PlanDayIn(
-        day_number=day.day_number,
-        title_vi=day.title_vi,
-        notes_vi=free,
-        split_role=split_role,
-        meal_notes=meal_notes,
-        section_notes=section_notes,
-        meals_flexible=meals_flexible,
-        target_calories=day.target_calories,
-        target_protein_g=day.target_protein_g,
-        target_carbs_g=day.target_carbs_g,
-        target_fat_g=day.target_fat_g,
-        exercises=[
-            PlanExerciseIn(
-                exercise_id=ex.exercise_id,
-                sets=ex.sets,
-                reps=ex.reps,
-                rest_seconds=ex.rest_seconds,
-                section=getattr(ex, "section", None) or "main",
-                notes_vi=ex.notes_vi,
-                sort_order=ex.sort_order,
-            )
-            for ex in exercises
-        ],
-        meals=[
-            PlanMealIn(
-                food_id=m.food_id,
-                meal_type=m.meal_type,
-                servings=float(m.servings or 1),
-                notes_vi=m.notes_vi,
-                sort_order=m.sort_order,
-            )
-            for m in meals
-        ],
-    )
-
-
-def _load_day_children(
-    db: Session, days: list[UserDailyPlanDay]
-) -> tuple[dict[int, list], dict[int, list]]:
-    """Batch-load exercises + meals for a set of plan days (avoids N+1)."""
-    exercises_by_day: dict[int, list] = {d.id: [] for d in days}
-    meals_by_day: dict[int, list] = {d.id: [] for d in days}
-    day_ids = [d.id for d in days]
-    if not day_ids:
-        return exercises_by_day, meals_by_day
-    for ex in (
-        db.query(UserDailyPlanExercise)
-        .filter(UserDailyPlanExercise.plan_day_id.in_(day_ids))
-        .order_by(UserDailyPlanExercise.sort_order.asc())
-        .all()
-    ):
-        exercises_by_day.setdefault(ex.plan_day_id, []).append(ex)
-    for meal in (
-        db.query(UserDailyPlanMeal)
-        .filter(UserDailyPlanMeal.plan_day_id.in_(day_ids))
-        .order_by(UserDailyPlanMeal.sort_order.asc())
-        .all()
-    ):
-        meals_by_day.setdefault(meal.plan_day_id, []).append(meal)
-    return exercises_by_day, meals_by_day
-
-
 def _new_share_token() -> str:
     # ~128-bit URL-safe token — capability URL for guest/public plans
     return secrets.token_urlsafe(16)
@@ -320,6 +253,18 @@ def _reapply_ai_weekly_dose(
     return days
 
 
+def _saved_plan_goal(insights: dict[str, Any] | None) -> str | None:
+    """Top-level goal, else the wizard copy under inputs."""
+    raw = insights or {}
+    goal = str(raw.get("goal") or "").strip()
+    if goal:
+        return goal
+    nested = raw.get("inputs")
+    if isinstance(nested, dict):
+        goal = str(nested.get("goal") or "").strip()
+    return goal or None
+
+
 def _meta_by_id_from_insights(insights_json: dict[str, Any] | None) -> dict[int, dict[str, Any]]:
     meta_raw = (insights_json or {}).get("volume_meta") or {}
     meta_by_id: dict[int, dict[str, Any]] = {}
@@ -331,6 +276,23 @@ def _meta_by_id_from_insights(insights_json: dict[str, Any] | None) -> dict[int,
         except (TypeError, ValueError):
             continue
     return meta_by_id
+
+
+def _saved_deload_weeks(raw: dict[str, Any], challenge: bool) -> set[int] | None:
+    curriculum = raw.get("curriculum") if isinstance(raw.get("curriculum"), dict) else {}
+    listed = curriculum.get("deload_weeks") if isinstance(curriculum, dict) else None
+    if isinstance(listed, list) and listed:
+        weeks: set[int] = set()
+        for item in listed:
+            try:
+                weeks.add(int(item))
+            except (TypeError, ValueError):
+                continue
+        if weeks:
+            return weeks
+    if challenge:
+        return {4, 8, 14}
+    return None
 
 
 def _rotate_expanded_db_accessories(
@@ -350,14 +312,33 @@ def _rotate_expanded_db_accessories(
         if isinstance(inputs.get("fitness_baseline"), dict)
         else {}
     )
+    gender = str(inputs.get("gender") or "").strip().lower()
+    if gender not in {"female", "male"}:
+        vi = str(inputs.get("gender_vi") or "").strip()
+        gender = {"Nữ": "female", "Nam": "male"}.get(vi, "")
+    if gender and not baseline.get("gender"):
+        baseline["gender"] = gender
+    claimed = inputs.get("claimed_experience_level")
+    if claimed is None:
+        claimed = inputs.get("experience_level")
+    if baseline.get("experience_level") is None and claimed is not None:
+        baseline["experience_level"] = claimed
+    if inputs.get("experience_level") is not None:
+        baseline["_gate_level"] = inputs.get("experience_level")
     minutes = int(raw.get("session_minutes") or inputs.get("session_minutes") or 45)
+    sessions = int(raw.get("sessions_per_week") or inputs.get("sessions_per_week") or 3)
+    challenge = bool(raw.get("challenge_100_days") or inputs.get("challenge_100_days"))
+    level = int(raw.get("effective_level") or inputs.get("experience_level") or 1)
     meta_by_id: dict[int, Any] = dict(_meta_by_id_from_insights(raw))
+    from app.services.workout_generation.dose_bounds import apply_challenge_leg_reps
     from app.services.workout_generation.kit_schedule import rotate_db_accessories_across_days
     from app.services.workout_generation.load_estimate import (
         attach_band_set_prescriptions,
         attach_db_set_prescriptions,
     )
 
+    focus_raw = inputs.get("focus_areas") if isinstance(inputs, dict) else None
+    focus_keys = [str(item) for item in focus_raw] if isinstance(focus_raw, list) else None
     rotate_db_accessories_across_days(
         days,
         db,
@@ -366,7 +347,26 @@ def _rotate_expanded_db_accessories(
         session_minutes=minutes,
         meta_by_id=meta_by_id,
         home_session=True,
+        challenge_session=challenge,
+        sessions_per_week=sessions,
+        focus_keys=focus_keys,
+        experience_level=level,
+        deload_weeks=_saved_deload_weeks(raw, challenge),
     )
+    raw["volume_meta"] = {
+        str(key): (
+            val.as_insight_dict() if hasattr(val, "as_insight_dict") else val
+        )
+        for key, val in meta_by_id.items()
+        if hasattr(val, "as_insight_dict") or isinstance(val, dict)
+    }
+    if challenge:
+        apply_challenge_leg_reps(
+            days,
+            fitness_baseline=baseline,
+            meta_by_id=meta_by_id,
+            experience_level=level,
+        )
     attach_band_set_prescriptions(
         days, meta_by_id=meta_by_id, fitness_baseline=baseline
     )
@@ -662,6 +662,13 @@ class PlanService:
                     raise BadRequestError("Lịch Làm quen thiếu mẫu tuần.")
                 days = expand_familiarization_weeks(parsed_weeks)
             else:
+                raw_minutes = insights.get("session_minutes")
+                if raw_minutes is None and isinstance(insights.get("inputs"), dict):
+                    raw_minutes = insights["inputs"].get("session_minutes")
+                try:
+                    saved_minutes = int(raw_minutes) if raw_minutes is not None else None
+                except (TypeError, ValueError):
+                    saved_minutes = None
                 days = expand_plan_days_for_weeks(
                     days,
                     duration_weeks,
@@ -670,7 +677,8 @@ class PlanService:
                     strength_tier=strength_tier,
                     week_templates=week_templates,
                     curriculum=curriculum,
-                    goal=str(insights.get("goal") or "") or None,
+                    goal=_saved_plan_goal(insights),
+                    session_minutes=saved_minutes,
                 )
                 days = _reapply_ai_weekly_dose(
                     days,
@@ -684,6 +692,48 @@ class PlanService:
                     days,
                     insights_json=insights,
                 )
+                if saved_minutes is not None:
+                    from app.services.schedule_spec_master import session_frame
+
+                    meta_raw = insights.get("volume_meta") or {}
+                    meta_by_id: dict[int, dict] = {}
+                    if isinstance(meta_raw, dict):
+                        for key, val in meta_raw.items():
+                            try:
+                                meta_by_id[int(key)] = val if isinstance(val, dict) else {}
+                            except (TypeError, ValueError):
+                                continue
+                    if session_frame(saved_minutes).get("lockSets"):
+                        from app.services.workout_generation.minute_frame import (
+                            thirty_minute_problems,
+                        )
+
+                        problems = thirty_minute_problems(
+                            days,
+                            meta_by_id,
+                            sessions_per_week=template_len,
+                            structure_only=not meta_by_id,
+                        )
+                        if problems:
+                            raise BadRequestError(
+                                "Buổi 30 phút sau khi giãn tuần không đạt khung: "
+                                + "; ".join(problems[:8]),
+                                code="SESSION_30_INVALID",
+                            )
+                    elif meta_by_id:
+                        from app.services.workout_generation.session_duration import (
+                            clamp_session_to_target,
+                        )
+
+                        days = clamp_session_to_target(
+                            days,
+                            session_minutes=int(saved_minutes),
+                            meta_by_id=meta_by_id,
+                            location="home",
+                            trim_only=True,
+                            sessions_per_week=template_len,
+                            deload_weeks=_saved_deload_weeks(insights, bool(curriculum)),
+                        )
             nb = insights.get("nutrition_blocks")
             spw = insights.get("sessions_per_week")
             bs = int(insights.get("nutrition_block_size") or 2)
@@ -942,6 +992,7 @@ class PlanService:
                     UserDailyPlanMeal.plan_day_id == day.id
                 ).delete(synchronize_session=False)
                 self.db.delete(day)
+            self.db.flush()
 
         plan.updated_at = datetime.now(UTC)
         self.db.commit()
@@ -1417,15 +1468,31 @@ class PlanService:
         summary["insights"] = insights
         return summary
 
+    def _rest_meal_lists(self, insights: dict[str, Any]) -> list[list[Any]]:
+        found: list[list[Any]] = []
+        top = insights.get("rest_day_meals")
+        if isinstance(top, list) and top:
+            found.append(top)
+        blocks = insights.get("nutrition_blocks")
+        if isinstance(blocks, list):
+            for block in blocks:
+                if not isinstance(block, dict):
+                    continue
+                for key in ("rest_day_meals", "deload_rest_day_meals"):
+                    meals = block.get(key)
+                    if isinstance(meals, list) and meals:
+                        found.append(meals)
+        return found
+
     def _ensure_rest_meal_foods(self, insights: dict[str, Any], foods_map: dict[int, Food]) -> None:
-        meals = insights.get("rest_day_meals")
-        if not isinstance(meals, list) or not meals:
-            return
-        missing = [
-            int(m["food_id"])
-            for m in meals
-            if m.get("food_id") is not None and int(m["food_id"]) not in foods_map
-        ]
+        missing: list[int] = []
+        for meals in self._rest_meal_lists(insights):
+            for meal in meals:
+                if not isinstance(meal, dict) or meal.get("food_id") is None:
+                    continue
+                food_id = int(meal["food_id"])
+                if food_id not in foods_map:
+                    missing.append(food_id)
         if not missing:
             return
         extra = {
@@ -1439,11 +1506,20 @@ class PlanService:
         foods_map: dict[int, Food],
         cook_map: dict[str, str] | None = None,
     ) -> None:
-        meals = insights.get("rest_day_meals")
-        if not isinstance(meals, list) or not meals:
+        meal_lists = self._rest_meal_lists(insights)
+        if not meal_lists:
             return
         self._ensure_rest_meal_foods(insights, foods_map)
         cook_map = cook_map if cook_map is not None else self._cook_slugs_for_foods(foods_map)
+        for meals in meal_lists:
+            self._hydrate_rest_meals(meals, foods_map, cook_map)
+
+    def _hydrate_rest_meals(
+        self,
+        meals: list[Any],
+        foods_map: dict[int, Food],
+        cook_map: dict[str, str],
+    ) -> None:
         for meal in meals:
             fid = meal.get("food_id")
             if fid is None:

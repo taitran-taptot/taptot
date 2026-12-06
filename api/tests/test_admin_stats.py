@@ -93,7 +93,7 @@ def test_admin_stats_forbidden_for_user_and_hlv():
 
     user_res = client.get("/api/v1/admin/stats", headers=_bearer(USER_ID, Role.USER.value))
     assert user_res.status_code == 401, user_res.text
-    hlv_res = client.get("/api/v1/admin/stats", headers=_bearer(HLV_ID, Role.HLV.value))
+    hlv_res = client.get("/api/v1/admin/stats", headers=_bearer(HLV_ID, Role.CTV.value))
     assert hlv_res.status_code == 403, hlv_res.text
 
 
@@ -372,3 +372,37 @@ def test_finance_cash_collected_and_product_profit():
     assert january["units"] == 1
     assert "profit_vnd" not in january
     assert "profit_vnd" not in board["months"][0]
+
+
+def test_unpaid_bank_transfer_counts_amount_due_not_zero_total():
+    db = _session()
+    _user(db, uid=USER_ID, email="u@test.com", role="user", created_at=JAN)
+    band = _kit(db, slug="day-khang-luc", name="Dây kháng lực", stock=5)
+    waiting = ShopOrder(
+        user_id=USER_ID,
+        phone="0904444444",
+        order_status="awaiting_confirm",
+        total_vnd=0,
+        created_at=JAN,
+        payment_method="bank_transfer",
+        payment_status="awaiting_transfer",
+        discount_vnd=0,
+        promo_discount_vnd=0,
+    )
+    db.add(waiting)
+    db.flush()
+    db.add(
+        ShopOrderItem(
+            order_id=waiting.id,
+            product_id=band.id,
+            name_vi=band.name_vi,
+            unit_price_vnd=250000,
+            quantity=1,
+        )
+    )
+    db.commit()
+
+    board = AdminStatsService(db).finance_board(2026)
+    assert board["lifetime"]["collected_vnd"] == 0
+    assert board["lifetime"]["uncollected_vnd"] == 250000
+    assert sum(month["revenue_vnd"] for month in board["months"]) == 0

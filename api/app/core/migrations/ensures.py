@@ -188,7 +188,7 @@ def ensure_catalog_created_by(engine: Engine) -> None:
 
 
 def ensure_exercise_owner_user_id(engine: Engine) -> None:
-    """HLV-private exercises (owner_user_id); public catalog stays NULL."""
+    """Bài tập riêng của cộng tác viên (owner_user_id); kho công khai giữ NULL."""
     dialect = engine.dialect.name
     is_sqlite = dialect == "sqlite"
     with engine.begin() as conn:
@@ -1893,6 +1893,8 @@ def ensure_site_page_media(engine: Engine) -> None:
         "footer_email_href",
         "footer_facebook_href",
         "footer_tiktok_href",
+        "page_headers",
+        "site_copy",
     )
     with engine.begin() as conn:
         if not _table_exists(conn, "site_page_media", sqlite=is_sqlite):
@@ -1921,6 +1923,39 @@ def ensure_site_legal_documents(engine: Engine) -> None:
             )
             return
         _apply_schema_file(conn, PROJECT_ROOT / "schema" / "postgresql" / "056_site_legal_documents.sql")
+
+
+def ensure_site_faqs(engine: Engine) -> None:
+    dialect = engine.dialect.name
+    is_sqlite = dialect == "sqlite"
+    created = False
+    with engine.begin() as conn:
+        if not _table_exists(conn, "site_faqs", sqlite=is_sqlite):
+            created = True
+            if is_sqlite:
+                conn.execute(
+                    text(
+                        "CREATE TABLE IF NOT EXISTS site_faqs ("
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                        "question TEXT NOT NULL, "
+                        "answer TEXT NOT NULL, "
+                        "href TEXT, "
+                        "show_in_chat INTEGER NOT NULL DEFAULT 0, "
+                        "action TEXT, "
+                        "sort_order INTEGER NOT NULL DEFAULT 0, "
+                        "updated_at TIMESTAMP NOT NULL)"
+                    )
+                )
+            else:
+                _apply_schema_file(conn, PROJECT_ROOT / "schema" / "postgresql" / "057_site_faqs.sql")
+    if not created:
+        return
+    from sqlalchemy.orm import Session
+
+    from app.services.site_faq import seed_site_faqs
+
+    with Session(engine) as db:
+        seed_site_faqs(db)
 
 
 def ensure_shop_tables(engine: Engine) -> None:
@@ -3970,6 +4005,25 @@ def ensure_pushup_challenge_sessions(engine: Engine) -> None:
         _apply_schema_file(conn, schema_dir / "033_pushup_challenge_sessions.sql")
 
 
+def ensure_bank_transfer_unpaid_totals_are_zero(engine: Engine) -> None:
+    """Unpaid bank-transfer orders enter management at 0 VND until SePay matches."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    with engine.begin() as conn:
+        if not _table_exists(conn, "shop_orders", sqlite=is_sqlite):
+            return
+        conn.execute(
+            text(
+                """
+                UPDATE shop_orders
+                SET total_vnd = 0
+                WHERE payment_method = 'bank_transfer'
+                  AND payment_status = 'awaiting_transfer'
+                  AND total_vnd <> 0
+                """
+            )
+        )
+
+
 def ensure_drop_ui_unreferenced_tables(engine: Engine) -> None:
     """Drop tables no longer read or written by the UI request path."""
     is_sqlite = engine.dialect.name == "sqlite"
@@ -4012,11 +4066,35 @@ def ensure_user_is_active(engine: Engine) -> None:
 
 
 def ensure_user_roles_normalized(engine: Engine) -> None:
-    """Map leftover trainer → hlv. Do not coerce hlv down to user."""
+    """Map leftover trainer/hlv → ctv. Do not coerce ctv down to user."""
     with engine.begin() as conn:
         if not _table_exists(conn, "users", sqlite=engine.dialect.name == "sqlite"):
             return
-        conn.execute(text("UPDATE users SET role = 'hlv' WHERE role = 'trainer'"))
+        conn.execute(text("UPDATE users SET role = 'ctv' WHERE role IN ('hlv', 'trainer')"))
+
+
+def ensure_merge_hlv_into_ctv(engine: Engine) -> None:
+    """Give every collaborator a promo row after trainer accounts fold into ctv."""
+    is_sqlite = engine.dialect.name == "sqlite"
+    with engine.begin() as conn:
+        if not _table_exists(conn, "users", sqlite=is_sqlite):
+            return
+        conn.execute(text("UPDATE users SET role = 'ctv' WHERE role IN ('hlv', 'trainer')"))
+        if not _table_exists(conn, "collaborator_promos", sqlite=is_sqlite):
+            return
+        conn.execute(
+            text(
+                """
+                INSERT INTO collaborator_promos (user_id, code, discount_percent, created_at)
+                SELECT u.id, NULL, 10, CURRENT_TIMESTAMP
+                FROM users u
+                WHERE u.role = 'ctv'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM collaborator_promos p WHERE p.user_id = u.id
+                  )
+                """
+            )
+        )
 
 
 def ensure_food_catalog_audit_cleanup(engine: Engine) -> None:

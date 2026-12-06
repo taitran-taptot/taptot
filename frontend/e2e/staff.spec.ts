@@ -23,6 +23,7 @@ test("admin sees stats and orders", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Thống kê" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Quản trị đơn hàng" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Thống kê shop" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
   await page.getByRole("button", { name: "Tài khoản" }).click();
   await page.getByRole("button", { name: "Nhân viên" }).click();
   await expect(page.getByText("Lan")).toBeVisible();
@@ -32,14 +33,23 @@ test("admin sees stats and orders", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Xóa" })).toBeVisible();
 });
 
-test("coach sees only own plan tabs", async ({ page }) => {
-  await login(page, "hlv@example.com");
+test("collaborator sees plans, private exercises, and promo", async ({ page }) => {
+  await login(page, "ctv@example.com");
   await expect(page).toHaveURL(/\/tai-khoan$/);
   await expect(page.getByRole("button", { name: "Lịch của tôi" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bài tập của tôi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mã giảm giá" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Đổi mật khẩu" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await page.getByRole("button", { name: "Mã giảm giá" }).click();
+  await page.getByRole("button", { name: "Tháng", exact: true }).click();
+  const month = page.getByRole("combobox", { name: "Tháng" });
+  await expect(month).toBeVisible();
+  await expect(month.getByRole("option", { name: "Tháng 1", exact: true })).toHaveCount(1);
+  await expect(month.getByRole("option", { name: "Tháng 12", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Thống kê" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Quản trị đơn hàng" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tạo HLV" })).toHaveCount(0);
 });
 
 test("employee sees consultation, orders, and limited stats", async ({ page }) => {
@@ -51,18 +61,10 @@ test("employee sees consultation, orders, and limited stats", async ({ page }) =
   await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Lịch của tôi" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Tạo HLV" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cộng tác viên" })).toHaveCount(0);
   await page.getByRole("button", { name: "Thống kê" }).click();
   await expect(page.getByRole("heading", { name: "Trạng thái đơn" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Kho" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Doanh thu theo tháng" })).toHaveCount(0);
 });
 
-test("collaborator sees only the promo tab", async ({ page }) => {
-  await login(page, "ctv@example.com");
-  await expect(page).toHaveURL(/\/tai-khoan$/);
-  await expect(page.getByRole("button", { name: "Mã giảm giá" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Đổi mật khẩu" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Mã giảm giá" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Lịch của tôi" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Quản trị đơn hàng" })).toHaveCount(0);
-});

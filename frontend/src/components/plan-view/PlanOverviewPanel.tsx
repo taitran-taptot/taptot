@@ -63,23 +63,26 @@ export default function PlanOverviewPanel({
   const compactMonthOverview = !isCurriculum;
 
   const foodAvg = averagePlanMealNutrition(plan.days);
-  const overviewKcal =
-    foodAvg != null && foodAvg.kcal > 0
+  const hasTargetKcal = plan.target_calories != null && plan.target_calories > 0;
+  const hasTargetMacros =
+    plan.target_protein_g != null || plan.target_carbs_g != null || plan.target_fat_g != null;
+  const overviewKcal = hasTargetKcal
+    ? Math.round(plan.target_calories as number)
+    : foodAvg != null && foodAvg.kcal > 0
       ? ceilKcalTo50(foodAvg.kcal)
-      : plan.target_calories != null
-        ? ceilKcalTo50(plan.target_calories)
-        : null;
+      : null;
   const overviewMacros = (() => {
+    if (hasTargetMacros) {
+      return {
+        protein_g: Math.round(plan.target_protein_g ?? 0),
+        carbs_g: Math.round(plan.target_carbs_g ?? 0),
+        fat_g: Math.round(plan.target_fat_g ?? 0),
+      };
+    }
     const raw =
       foodAvg != null && (foodAvg.protein_g > 0 || foodAvg.carbs_g > 0 || foodAvg.fat_g > 0)
         ? foodAvg
-        : plan.target_protein_g != null || plan.target_carbs_g != null || plan.target_fat_g != null
-          ? {
-              protein_g: plan.target_protein_g ?? 0,
-              carbs_g: plan.target_carbs_g ?? 0,
-              fat_g: plan.target_fat_g ?? 0,
-            }
-          : null;
+        : null;
     if (!raw || overviewKcal == null) return null;
     return roundMacrosToKcal(overviewKcal, raw);
   })();

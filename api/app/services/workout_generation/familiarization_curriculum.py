@@ -1906,6 +1906,8 @@ def _attach_familiarization_meals(
             meal_result.schedule,
             meal_result.templates_by_kind,
             foods_by_id=meal_result.foods_by_id,
+            weight_kg=meal_payload.get("weight_kg"),
+            gender=meal_payload.get("gender"),
         )
         expanded = _apply_rest_day_meals(expanded, meal_result)
     elif meal_result.templates:
@@ -1971,9 +1973,9 @@ def generate_familiarization_workout(
                 "target_calories": weight_goal.get("daily_kcal"),
                 "protein_g": weight_goal.get("protein_g"),
                 "goal_vi": {
-                    "lose_weight": "giảm cân",
+                    "lose_weight": "giảm cân/giảm mỡ",
                     "maintain": "giữ cân",
-                    "gain_weight": "tăng cân",
+                    "gain_weight": "tăng cân/tăng cơ",
                 }.get(str(weight_goal.get("goal") or ""), str(weight_goal.get("goal") or "")),
             }
             if weight_goal

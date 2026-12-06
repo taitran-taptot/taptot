@@ -6,7 +6,7 @@ import { OPERATOR_TITLE } from "@/lib/operatorInfo";
 export const metadata = {
   title: `${OPERATOR_TITLE}${BRAND_TITLE_SUFFIX}`,
   description:
-    "Thông tin đơn vị vận hành TAPTOT — thương hiệu, email, điện thoại và các mục tên pháp nhân, mã số thuế đang cập nhật.",
+    "Thông tin hộ kinh doanh Tập Tốt: tên đăng ký, mã số hộ kinh doanh, trụ sở tại Phường Nghĩa Lộ, Tỉnh Lào Cai, và kênh liên hệ.",
 };
 
 export default function ThongTinDonViPage() {

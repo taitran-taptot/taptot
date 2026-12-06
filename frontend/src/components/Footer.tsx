@@ -53,6 +53,7 @@ const START_LINKS = [
   { label: "Thử thách 100 ngày", href: "/thu-thach-100-ngay" },
   { label: "Gặp HLV", href: "/lien-he" },
   { label: "Góp ý", href: "/gop-y" },
+  { label: "Câu hỏi thường gặp", href: "/cau-hoi-thuong-gap" },
 ];
 
 const LEGAL_LINKS = [

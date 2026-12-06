@@ -1,4 +1,4 @@
-/** Shared legal routes and entity placeholders (fill MST / registered name later). */
+/** Shared legal routes and the registered household business. */
 
 import { BRAND_NAME, CONTACT_EMAIL, CONTACT_ZALO_DISPLAY } from "@/lib/brand";
 
@@ -9,17 +9,18 @@ export const PAYMENT_POLICY_HREF = "/chinh-sach-thanh-toan";
 export const COMPLAINT_HREF = "/khieu-nai";
 export const OPERATOR_HREF = "/thong-tin-don-vi";
 
-/** Display brand; replace LEGAL_ENTITY_NAME when a registered company is confirmed. */
+/** Display brand. The registered household name is LEGAL_ENTITY_NAME. */
 export const LEGAL_BRAND = BRAND_NAME;
 
-/** Placeholder — replace with registered company / hộ kinh doanh name. */
-export const LEGAL_ENTITY_NAME = "TAPTOT (đơn vị vận hành sẽ cập nhật tên pháp nhân đăng ký)";
+/** Tên hộ kinh doanh trên giấy chứng nhận đăng ký. */
+export const LEGAL_ENTITY_NAME = "HỘ KINH DOANH TẬP TỐT";
 
-/** Placeholder — mã số thuế / MST. */
-export const LEGAL_TAX_ID = "Đang cập nhật";
+/** Mã số hộ kinh doanh trên giấy chứng nhận. */
+export const LEGAL_TAX_ID = "015202005010";
 
-/** Placeholder — địa chỉ trụ sở / liên hệ chính thức. */
-export const LEGAL_ADDRESS = "TP. Hồ Chí Minh, Việt Nam";
+/** Trụ sở trên giấy chứng nhận đăng ký hộ kinh doanh. */
+export const LEGAL_ADDRESS =
+  "Số 6 Ngách 1 Ngõ 182, Đường Nguyễn Quang Bích, tổ Pú Chạng, Phường Nghĩa Lộ, Tỉnh Lào Cai, Việt Nam";
 
 export const LEGAL_CONTACT_EMAIL = CONTACT_EMAIL;
 export const LEGAL_CONTACT_ZALO = CONTACT_ZALO_DISPLAY;

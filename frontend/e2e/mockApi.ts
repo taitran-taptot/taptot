@@ -49,7 +49,6 @@ const EMPTY_STATS = {
   kpis: {
     plans_generated: 0,
     plans_admin_created: 0,
-    plans_hlv_created: 0,
     orders_count: 0,
     orders_gmv_vnd: 0,
     orders_collected_vnd: 0,
@@ -59,7 +58,6 @@ const EMPTY_STATS = {
     pushup_completed: 0,
   },
   months: [],
-  hlv_accounts: [],
   open_orders: { awaiting_confirm: 0, awaiting_transfer: 0 },
   shop: {
     grain: "month",
@@ -187,7 +185,7 @@ export async function installApiMocks(page: Page, state: MockState) {
           ? "ctv"
           : email.startsWith("nv")
             ? "nv"
-            : "hlv";
+            : "ctv";
       state.user = {
         id: "11111111-1111-4111-8111-111111111111",
         email,

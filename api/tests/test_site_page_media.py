@@ -18,7 +18,17 @@ from app.services.site_page_media import (
     normalize_footer_href,
     normalize_trade_notice_url,
     parse_youtube_id,
+    public_site_copy,
 )
+
+
+def test_public_plank_rule_replaces_the_old_fail_sentence():
+    old = "Nếu TAPTOT nhận diện bạn vỡ form liên tục 5 giây thì thử thách thất bại ngay."
+    edited = "Giữ form theo hướng dẫn riêng của hội trường."
+    replaced = public_site_copy({"events": {"plank": {"form": old}}})
+    kept = public_site_copy({"events": {"plank": {"form": edited}}})
+    assert "không quá 5 giây" in replaced["events"]["plank"]["form"]
+    assert kept["events"]["plank"]["form"] == edited
 
 
 def test_parse_youtube_id():
@@ -155,6 +165,88 @@ def test_admin_patch_page_media():
     public = client.get("/api/v1/site/page-media").json()
     assert public["home_challenge_youtube_id"] == "dQw4w9WgXcQ"
     assert public["about_hero_image_url"] == "/media/about-hero.jpg"
+
+
+def test_page_headers_keep_defaults_until_edited():
+    client, Session = _app_client()
+    before = client.get("/api/v1/site/page-media")
+    assert before.status_code == 200, before.text
+    headers = before.json()["page_headers"]
+    assert headers["home"]["title"] == "mang thói quen sống lành mạnh đến cho bạn."
+    assert headers["shop"]["title"] == "DỤNG CỤ"
+    assert headers["about"]["image_url"] == "/hero-gym.jpg"
+    assert headers["events"]["image_url"] == ""
+
+    admin_id = _admin(Session)
+    saved = client.patch(
+        "/api/v1/admin/site/page-media",
+        headers=_bearer(admin_id, Role.ADMIN.value),
+        json={
+            "page_headers": {
+                "home": {
+                    "title": "Lịch mới mỗi ngày",
+                    "subtitle": "Dòng mô tả mới",
+                    "image_url": "/media/home-cover.jpg",
+                },
+                "about": {"title": "Slogan mới", "image_url": "/media/about-cover.jpg"},
+            }
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["page_headers"]["home"]["title"] == "Lịch mới mỗi ngày"
+    assert body["page_headers"]["home"]["subtitle"] == "Dòng mô tả mới"
+    assert body["page_headers"]["home"]["image_url"] == "/media/home-cover.jpg"
+    assert body["page_headers"]["shop"]["title"] == "DỤNG CỤ"
+    assert body["page_headers"]["about"]["title"] == "Slogan mới"
+    assert body["page_headers"]["about"]["subtitle"] == "Mang lối sống lành mạnh đến cho bạn."
+    assert body["about_hero_image_url"] == "/media/about-cover.jpg"
+    public = client.get("/api/v1/site/page-media").json()
+    assert public["page_headers"]["home"]["title"] == "Lịch mới mỗi ngày"
+    assert public["page_headers"]["faq"]["title"] == "CÂU HỎI THƯỜNG GẶP"
+
+
+def test_site_copy_keeps_defaults_until_edited():
+    client, Session = _app_client()
+    before = client.get("/api/v1/site/page-media")
+    assert before.status_code == 200, before.text
+    copy = before.json()["site_copy"]
+    assert copy["home"]["steps"][0]["title"] == "Lộ trình"
+    assert copy["about"]["sections"][1]["title"] == "Điều TAPTOT tin"
+
+    admin_id = _admin(Session)
+    saved = client.patch(
+        "/api/v1/admin/site/page-media",
+        headers=_bearer(admin_id, Role.ADMIN.value),
+        json={"site_copy": {"home": {"steps": [{"title": "Lộ trình mới"}]}}},
+    )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()["site_copy"]
+    assert body["home"]["steps"][0]["title"] == "Lộ trình mới"
+    assert body["home"]["steps"][0]["cta"] == "Xem lộ trình"
+    assert body["home"]["steps"][1]["title"] == "Dụng cụ"
+    assert body["about"]["sections"][1]["body"].startswith("TAPTOT chắc rằng")
+    public = client.get("/api/v1/site/page-media").json()
+    assert public["site_copy"]["home"]["steps"][0]["title"] == "Lộ trình mới"
+    assert public["site_copy"]["nav"]["start"] == "Bắt đầu"
+
+
+def test_event_card_visibility_stays_false():
+    client, Session = _app_client()
+    admin_id = _admin(Session)
+    saved = client.patch(
+        "/api/v1/admin/site/page-media",
+        headers=_bearer(admin_id, Role.ADMIN.value),
+        json={"site_copy": {"events": {"cards": [{"visible": False}]}}},
+    )
+    assert saved.status_code == 200, saved.text
+    cards = saved.json()["site_copy"]["events"]["cards"]
+    assert cards[0]["visible"] is False
+    assert cards[0]["title"] == "Đã kết thúc"
+    assert cards[1]["visible"] is True
+    public = client.get("/api/v1/site/page-media").json()
+    assert public["site_copy"]["events"]["cards"][0]["visible"] is False
+    assert public["site_copy"]["events"]["cards"][1]["visible"] is True
 
 
 def test_trade_notice_url_saves_https_and_rejects_other_hosts():

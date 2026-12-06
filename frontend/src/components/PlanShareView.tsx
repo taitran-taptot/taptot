@@ -131,7 +131,11 @@ export default function PlanShareView({ token: tokenProp }: { token?: string }) 
         const groups = groupPlanDaysByWeek(p.days);
         setActiveWeek(weekGroupForDay(groups, first)?.week ?? 1);
       })
-      .catch((e) => setErr((e as Error).message || "Không tải được lịch tập."))
+      .catch((e) => {
+        const message = (e as Error).message || "";
+        const missing = /not found|không tìm thấy/i.test(message);
+        setErr(missing ? "Không tìm thấy lịch tập." : message || "Không tải được lịch tập.");
+      })
       .finally(() => setLoading(false));
   }, [token]);
 
@@ -159,7 +163,12 @@ export default function PlanShareView({ token: tokenProp }: { token?: string }) 
     const trainingDays = plan.days.filter((d) => d.exercises.length > 0);
     const minutes = trainingDays.length
       ? Math.round(
-          trainingDays.reduce((sum, d) => sum + estimatePlanDayMinutes(d.exercises), 0) /
+          trainingDays.reduce(
+            (sum, d) =>
+              sum +
+              estimatePlanDayMinutes(d.exercises, plan.insights?.inputs?.session_minutes),
+            0,
+          ) /
             trainingDays.length,
         )
       : 0;

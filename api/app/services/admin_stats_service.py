@@ -22,6 +22,8 @@ from app.services.shop_service import (
     ORDER_SHIPPING,
     PAY_STATUS_COD,
     PAY_STATUS_PAID,
+    PAYMENT_BANK,
+    amount_due_vnd,
 )
 
 ORDER_STATUSES = (
@@ -191,6 +193,11 @@ class AdminStatsService:
                 }
             )
 
+        item_rows = self.db.query(ShopOrderItem).all()
+        items_by_order: dict[int, list[ShopOrderItem]] = {}
+        for item in item_rows:
+            items_by_order.setdefault(int(item.order_id), []).append(item)
+
         status_counts = {status: 0 for status in ORDER_STATUSES}
         collected_vnd = 0
         uncollected_vnd = 0
@@ -202,8 +209,12 @@ class AdminStatsService:
                 status_counts[status] += 1
             if status in {ORDER_CANCELLED, ORDER_RETURNED}:
                 continue
-            amount = int(order.total_vnd or 0)
             pay = str(order.payment_status or "")
+            method = str(order.payment_method or "")
+            if method == PAYMENT_BANK and pay != PAY_STATUS_PAID:
+                amount = amount_due_vnd(order, items_by_order.get(int(order.id)))
+            else:
+                amount = int(order.total_vnd or 0)
             money_in = pay == PAY_STATUS_PAID or (pay == PAY_STATUS_COD and status == ORDER_COMPLETED)
             if money_in:
                 collected_vnd += amount

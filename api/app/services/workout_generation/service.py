@@ -57,7 +57,6 @@ from app.services.workout_generation.nutrition_targets import (
     BLOCK_SIZE_WEEKS,
     build_nutrition_blocks,
     estimate_targets,
-    parse_kg_per_week,
 )
 from app.services.workout_generation.week_pipeline import (
     _assemble_week_from_picks,
@@ -557,6 +556,7 @@ def generate_workout(
                 meta_by_id=meta_by_id,
                 focus_slugs=focus_slugs,
                 experience_level=level,
+                session_minutes=session_minutes,
             )
             days_b = apply_phase_rpe(
                 days_b,
@@ -564,6 +564,7 @@ def generate_workout(
                 meta_by_id=meta_by_id,
                 focus_slugs=focus_slugs,
                 experience_level=level,
+                session_minutes=session_minutes,
             )
             days_a = clamp_session_to_target(
                 days_a,
@@ -578,6 +579,25 @@ def generate_workout(
                 location=location,
             )
             phase_ab.append({"a": days_a, "b": days_b})
+
+        from app.services.schedule_spec_master import session_frame
+
+        if session_frame(session_minutes).get("lockSets"):
+            from app.services.workout_generation.minute_frame import thirty_minute_problems
+
+            problems: list[str] = []
+            for phase in phase_ab:
+                problems.extend(
+                    thirty_minute_problems(phase["a"], meta_by_id, template_week=True)
+                )
+                problems.extend(
+                    thirty_minute_problems(phase["b"], meta_by_id, template_week=True)
+                )
+            if problems:
+                raise BadRequestError(
+                    "Buổi 30 phút không đạt khung thời gian: " + "; ".join(problems[:8]),
+                    code="SESSION_30_INVALID",
+                )
 
         plan_days = [d.model_copy(deep=True) for d in phase_ab[0]["a"]]
         week_templates_dump = [
@@ -639,6 +659,8 @@ def generate_workout(
                     meal_result.schedule,
                     meal_result.templates_by_kind,
                     foods_by_id=meal_result.foods_by_id,
+                    weight_kg=payload.get("weight_kg"),
+                    gender=payload.get("gender"),
                 )
             else:
                 plan_days = apply_meals_to_days(plan_days, meal_result.templates)
@@ -657,12 +679,7 @@ def generate_workout(
     p = nutrition.protein_g if nutrition else None
     c = nutrition.carbs_g if nutrition else None
     f = nutrition.fat_g if nutrition else None
-    title_goal = {
-        "lose_weight": "giảm cân",
-        "maintain": "giữ cân",
-        "gain_weight": "tăng cân",
-        "gain_muscle": "tăng cân",
-    }.get(str(goal), str(GOAL_LABEL.get(str(goal), goal) or goal).lower())
+    title_goal = str(GOAL_LABEL.get(str(goal), goal) or goal).lower()
     stamp = datetime.now().strftime("%d/%m/%Y %H:%M")
     title = f"Lịch tập {title_goal} {stamp}"
     labels = focus_labels_vi(list(payload.get("focus_areas") or []))
@@ -802,8 +819,10 @@ def generate_workout(
         "challenge_kind": "challenge_100" if challenge else None,
         "generation_mode": None,
         "kg_per_week": (
-            parse_kg_per_week(payload, goal=str(goal))
-            if str(goal) in {"lose_weight", "gain_weight"}
+            round(abs(float(nutrition.kg_per_week)), 3)
+            if nutrition is not None
+            and nutrition.kg_per_week is not None
+            and str(goal) in {"lose_weight", "gain_weight", "gain_muscle"}
             else None
         ),
         "session_minutes": session_minutes,
@@ -837,6 +856,8 @@ def generate_workout(
             "goal": str(goal),
             "weight_kg": payload.get("weight_kg"),
             "kg_per_week": insights.get("kg_per_week"),
+            "sessions_per_week": len(split_roles),
+            "session_minutes": session_minutes,
             "food_ids": list(payload.get("food_ids") or []),
             "ai_suggest_foods": payload.get("ai_suggest_foods"),
         }

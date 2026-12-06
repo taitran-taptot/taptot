@@ -79,8 +79,8 @@ test("pushup ticket shows a COD discount and stays off the transfer page", async
   }, pushupTicket());
   await addKit(page);
   await page.goto("/gio-hang");
-  await expect(page.getByText("Giảm 10% thử thách chống đẩy")).toBeVisible();
-  await expect(page.getByText("Giảm thử thách chống đẩy")).toBeVisible();
+  await expect(page.getByText("Giảm 10% từ phiếu ưu đãi đã lưu")).toBeVisible();
+  await expect(page.getByText("Giảm phiếu ưu đãi đã lưu")).toBeVisible();
   await expect(page.getByRole("radio", { name: /Thanh toán khi nhận hàng/ })).toBeChecked();
   expect(page.url()).not.toContain("thanh-toan");
 });

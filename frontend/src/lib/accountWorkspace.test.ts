@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountNavEntries,
+  accountRoleTitle,
   accountShellHref,
   accountShellPath,
   accountTabFromLocation,
@@ -10,8 +11,17 @@ import {
 } from "./accountWorkspace";
 
 describe("accountWorkspace", () => {
-  it("uses quản trị shell for admin and tài khoản for HLV", () => {
+  it("names the signed-in workspace without changing who can open it", () => {
+    expect(accountRoleTitle("admin")).toBe("Quản trị");
+    expect(accountRoleTitle("hlv")).toBe("Huấn luyện viên");
+    expect(accountRoleTitle("ctv")).toBe("Cộng tác viên");
+    expect(accountRoleTitle("nv")).toBe("Nhân viên");
+    expect(accountRoleTitle("guest")).toBe("");
+  });
+
+  it("uses quản trị shell for admin and tài khoản for CTV", () => {
     expect(accountShellPath("admin")).toBe("/tai-khoan/quan-tri");
+    expect(accountShellPath("ctv")).toBe("/tai-khoan");
     expect(accountShellPath("hlv")).toBe("/tai-khoan");
   });
 
@@ -25,26 +35,25 @@ describe("accountWorkspace", () => {
 
   it("falls back to role default when tab is missing or forbidden", () => {
     expect(parseAccountTab(null, "admin")).toBe("thong-ke");
-    expect(parseAccountTab("bai-tap", "hlv")).toBe("ke-hoach");
+    expect(parseAccountTab("bai-tap", "ctv")).toBe("ke-hoach");
+    expect(parseAccountTab("bai-tap-toi", "ctv")).toBe("bai-tap-toi");
+    expect(parseAccountTab("ma-giam-gia", "ctv")).toBe("ma-giam-gia");
+    expect(parseAccountTab("thuc-an", "ctv")).toBe("ke-hoach");
+    expect(parseAccountTab("thong-ke", "ctv")).toBe("ke-hoach");
     expect(parseAccountTab("bai-tap-toi", "hlv")).toBe("bai-tap-toi");
-    expect(parseAccountTab("thuc-an", "hlv")).toBe("ke-hoach");
-    expect(parseAccountTab("thong-ke", "hlv")).toBe("ke-hoach");
     expect(accountShellHref("admin", "don-hang")).toBe("/tai-khoan/quan-tri?tab=don-hang");
     expect(accountShellHref("admin", "noi-dung")).toBe("/tai-khoan/quan-tri?tab=noi-dung");
     expect(accountShellHref("admin", "tu-van")).toBe("/tai-khoan/quan-tri?tab=tu-van");
     expect(tabFromLegacyPath("/tai-khoan/quan-tri/noi-dung")).toBe("noi-dung");
     expect(tabFromLegacyPath("/tai-khoan/quan-tri/tu-van")).toBe("tu-van");
-    expect(parseAccountTab("noi-dung", "hlv")).toBe("ke-hoach");
-    expect(parseAccountTab("tu-van", "hlv")).toBe("ke-hoach");
-    expect(parseAccountTab(null, "ctv")).toBe("ma-giam-gia");
-    expect(parseAccountTab("don-hang", "ctv")).toBe("ma-giam-gia");
+    expect(parseAccountTab("noi-dung", "ctv")).toBe("ke-hoach");
+    expect(parseAccountTab("tu-van", "ctv")).toBe("ke-hoach");
+    expect(parseAccountTab(null, "ctv")).toBe("ke-hoach");
+    expect(parseAccountTab("don-hang", "ctv")).toBe("ke-hoach");
     expect(accountShellPath("ctv")).toBe("/tai-khoan");
     expect(accountShellHref("ctv", "ma-giam-gia")).toBe("/tai-khoan?tab=ma-giam-gia");
-    expect(parseAccountTab(null, "ctv")).toBe("ma-giam-gia");
-    expect(parseAccountTab("don-hang", "ctv")).toBe("ma-giam-gia");
-    expect(accountShellHref("ctv", "ma-giam-gia")).toBe("/tai-khoan?tab=ma-giam-gia");
-    expect(accountShellPath("ctv")).toBe("/tai-khoan");
-    expect(parseAccountTab("thong-ke-ctv", "ctv")).toBe("ma-giam-gia");
+    expect(accountShellHref("ctv", "ke-hoach")).toBe("/tai-khoan?tab=ke-hoach");
+    expect(parseAccountTab("thong-ke-ctv", "ctv")).toBe("ke-hoach");
     expect(parseAccountTab("thong-ke-ctv", "admin")).toBe("thong-ke");
     expect(parseAccountTab(null, "nv")).toBe("don-hang");
     expect(parseAccountTab("thong-ke", "nv")).toBe("thong-ke");
@@ -69,15 +78,22 @@ describe("accountWorkspace", () => {
       "bai-viet",
       "dung-cu",
       "kien-thuc",
+      "cau-hoi",
     ]);
     expect(account?.kind === "group" && account.group.items.map((item) => item.tab)).toEqual([
       "ke-hoach",
       "doi-mat-khau",
-      "tao-hlv",
       "cong-tac-vien",
       "nhan-vien",
     ]);
-    expect(accountNavEntries("hlv").every((entry) => entry.kind === "tab")).toBe(true);
+    expect(accountNavEntries("ctv").map((entry) => entry.kind === "tab" && entry.item.tab)).toEqual([
+      "ke-hoach",
+      "bai-tap-toi",
+      "kho-mon",
+      "ma-giam-gia",
+      "doi-mat-khau",
+    ]);
+    expect(parseAccountTab("kho-mon", "ctv")).toBe("kho-mon");
   });
 
   it("keeps lịch editor on the ke-hoach tab", () => {

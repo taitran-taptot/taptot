@@ -236,7 +236,7 @@ def test_period_stats_follow_vietnam_time_and_skip_cancelled():
     assert service.period_stats(ctv.id, "year", "2026", page)["total_vnd"] == 90_000
 
 
-def test_assign_code_once_and_reject_duplicates():
+def test_assign_code_can_change_and_rejects_duplicates():
     db = _session()
     ctv = _user(db, email="ctv@test.com", role="ctv")
     other = _user(db, email="other@test.com", role="ctv")
@@ -245,10 +245,12 @@ def test_assign_code_once_and_reject_duplicates():
     service = CollaboratorPromoService(db)
     created = service.assign_code(ctv.id, " magiamgia ")
     assert created["code"] == "MAGIAMGIA"
-    with pytest.raises(ConflictError, match="đã có mã giảm giá"):
-        service.assign_code(ctv.id, "KHAC1234")
+    changed = service.assign_code(ctv.id, "KHAC1234")
+    assert changed["code"] == "KHAC1234"
+    same = service.assign_code(ctv.id, "khac1234")
+    assert same["code"] == "KHAC1234"
     with pytest.raises(ConflictError, match="đã được dùng"):
-        service.assign_code(other.id, "magiamgia")
+        service.assign_code(other.id, "khac1234")
     with pytest.raises(BadRequestError, match="không hợp lệ"):
         service.assign_code(other.id, "MÃ")
 
@@ -332,9 +334,13 @@ def test_ctv_login_and_order_redaction():
         headers=_bearer(admin_id, Role.ADMIN.value),
         json={"code": "LAN11"},
     )
-    assert again.status_code == 409
+    assert again.status_code == 201, again.text
+    assert again.json()["code"] == "LAN11"
+    old = client.get(f"/api/v1/shop/promo-codes/{code}")
+    assert old.status_code == 400
+    code = again.json()["code"]
 
-    preview = client.get(f"/api/v1/shop/promo-codes/{code}")
+    preview = client.get("/api/v1/shop/promo-codes/LAN11")
     assert preview.status_code == 200
     assert preview.json()["discount_percent"] == 10
 
@@ -512,8 +518,8 @@ def test_http_promo_stats_preview_and_role_gates():
     client, SessionLocal = _app_client()
     db = SessionLocal()
     admin = _staff_user(db, email="admin@example.com", role=Role.ADMIN.value)
-    hlv = _staff_user(db, email="hlv@example.com", role=Role.HLV.value)
-    admin_id, hlv_id = admin.id, hlv.id
+    nv = _staff_user(db, email="nv@example.com", role=Role.NV.value)
+    admin_id, nv_id = admin.id, nv.id
     db.close()
 
     created = client.post(
@@ -580,20 +586,21 @@ def test_http_promo_stats_preview_and_role_gates():
     assert with_promo.json()["total_vnd"] == 90_000
 
     ctv_h = _bearer(ctv_id, Role.CTV.value)
-    hlv_h = _bearer(hlv_id, Role.HLV.value)
+    nv_h = _bearer(nv_id, Role.NV.value)
     stats = client.get(
         "/api/v1/collaborator/promo/stats",
         headers=ctv_h,
         params={"period": "day", "on": "2026-10-28"},
     )
     assert stats.status_code == 200, stats.text
-    hlv_stats = client.get(
+    nv_stats = client.get(
         "/api/v1/collaborator/promo/stats",
-        headers=hlv_h,
+        headers=nv_h,
         params={"period": "day", "on": "2026-10-28"},
     )
-    assert hlv_stats.status_code == 403
-    assert client.get("/api/v1/my-plans", headers=ctv_h).status_code == 403
+    assert nv_stats.status_code == 403
+    assert client.get("/api/v1/my-plans", headers=ctv_h).status_code == 200
+    assert client.get("/api/v1/my-plans", headers=nv_h).status_code == 403
     assert client.get("/api/v1/admin/collaborators", headers=ctv_h).status_code == 403
     assert client.get("/api/v1/admin/shop/orders", headers=ctv_h).status_code == 403
     assert client.get("/api/v1/admin/stats", headers=ctv_h).status_code == 403
@@ -601,10 +608,9 @@ def test_http_promo_stats_preview_and_role_gates():
         "/api/v1/admin/staff",
         headers=_bearer(admin_id, Role.ADMIN.value),
         json={
-            "email": "newhlv@example.com",
+            "email": "newctv@example.com",
             "password": "Secret12",
-            "display_name": "HlvMoi",
-            "role": "ctv",
+            "display_name": "CtvMoi",
         },
     )
-    assert staff_create.status_code in (400, 403, 422)
+    assert staff_create.status_code == 404

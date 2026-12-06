@@ -132,7 +132,11 @@ def _round_half_up(n: float) -> int:
     return int(n + 0.5)
 
 
-def estimate_exercise_minutes_raw(ex: PlanExerciseIn) -> float:
+def estimate_exercise_minutes_raw(
+    ex: PlanExerciseIn,
+    *,
+    work_per_set: float = 1.0,
+) -> float:
     """Unrounded work + between-set rest. Day totals round once after transitions."""
     rest_sec = int(getattr(ex, "rest_seconds", 0) or 0)
     sets = int(getattr(ex, "sets", 1) or 1)
@@ -148,7 +152,8 @@ def estimate_exercise_minutes_raw(ex: PlanExerciseIn) -> float:
         rest_min = rest_sec / 60.0
     else:
         rest_min = 2.0
-    return float(sets * 1.0 + max(0, sets - 1) * rest_min)
+    per = 1.0 if work_per_set is None else float(work_per_set)
+    return float(sets * per + max(0, sets - 1) * rest_min)
 
 
 def estimate_exercise_minutes(ex: PlanExerciseIn) -> float:
@@ -195,13 +200,60 @@ def estimate_transition_minutes(exercises: list[PlanExerciseIn]) -> float:
     return extra
 
 
-def estimate_day_minutes(day: PlanDayIn) -> float:
-    return estimate_exercises_minutes(day.exercises)
+def _clock_work_per_set(
+    ex: PlanExerciseIn,
+    meta_by_id: dict[int, Any] | None,
+    session_minutes: int | None,
+) -> float:
+    if session_minutes is None or not meta_by_id:
+        return 1.0
+    from app.services.schedule_spec_master import session_frame
+
+    frame = session_frame(int(session_minutes))
+    per = float(frame.get("unilateralWorkMin") or 1.0)
+    if per <= 1.0:
+        return 1.0
+    meta = meta_by_id.get(int(getattr(ex, "exercise_id", 0) or 0))
+    if isinstance(meta, dict):
+        names = (meta.get("name_vi"), meta.get("name_en"))
+    else:
+        names = (getattr(meta, "name_vi", None), getattr(meta, "name_en", None))
+    from app.services.workout_generation.minute_frame import is_clock_unilateral
+
+    if is_clock_unilateral(*(str(name) if name else None for name in names)):
+        return per
+    return 1.0
 
 
-def estimate_exercises_minutes(exercises: list[PlanExerciseIn]) -> float:
+def estimate_day_minutes(
+    day: PlanDayIn,
+    *,
+    meta_by_id: dict[int, Any] | None = None,
+    session_minutes: int | None = None,
+) -> float:
+    return estimate_exercises_minutes(
+        day.exercises,
+        meta_by_id=meta_by_id,
+        session_minutes=session_minutes,
+    )
+
+
+def estimate_exercises_minutes(
+    exercises: list[PlanExerciseIn],
+    *,
+    meta_by_id: dict[int, Any] | None = None,
+    session_minutes: int | None = None,
+) -> float:
     ordered = ordered_plan_exercises(exercises)
-    work = float(sum(estimate_exercise_minutes_raw(ex) for ex in ordered))
+    work = float(
+        sum(
+            estimate_exercise_minutes_raw(
+                ex,
+                work_per_set=_clock_work_per_set(ex, meta_by_id, session_minutes),
+            )
+            for ex in ordered
+        )
+    )
     return float(_round_half_up(work + estimate_transition_minutes(ordered)))
 
 
@@ -530,6 +582,57 @@ def _pick_fill_action(
             if _fits():
                 return True
             ex.sets -= 1
+        # Compound accessories only after isolation and resistance are full.
+        # The test lift stays put. Used when a day has no cardio left to extend.
+        first_main = next(
+            (ex for ex in exercises if (ex.section or "main") == "main"),
+            None,
+        )
+        for ex in reversed(exercises):
+            meta = meta_by_id.get(int(ex.exercise_id))
+            role = (meta.movement_role if meta else None) or ""
+            section = ex.section or "main"
+            if section != "main" or ex is first_main:
+                continue
+            if role != "compound":
+                continue
+            if parse_reps_seconds(ex.reps) is not None:
+                continue
+            if not _bump_sets(ex, max_sets=MAX_ISOLATION_SETS):
+                continue
+            if _fits():
+                return True
+            ex.sets -= 1
+        # One more isolation set when four sets still leave a 60-minute day short.
+        if gap >= 4:
+            for ex in reversed(exercises):
+                meta = meta_by_id.get(int(ex.exercise_id))
+                role = (meta.movement_role if meta else None) or ""
+                section = ex.section or "main"
+                if section != "main" or role != "isolation":
+                    continue
+                if not _bump_sets(ex, max_sets=MAX_ISOLATION_SETS + 1):
+                    continue
+                if _fits():
+                    return True
+                ex.sets -= 1
+        # Same extra set on a compound accessory. The test lift stays at its dose.
+        if gap >= 4:
+            for ex in reversed(exercises):
+                meta = meta_by_id.get(int(ex.exercise_id))
+                role = (meta.movement_role if meta else None) or ""
+                section = ex.section or "main"
+                if section != "main" or ex is first_main:
+                    continue
+                if role != "compound":
+                    continue
+                if parse_reps_seconds(ex.reps) is not None:
+                    continue
+                if not _bump_sets(ex, max_sets=MAX_ISOLATION_SETS + 1):
+                    continue
+                if _fits():
+                    return True
+                ex.sets -= 1
 
     def _restore(snapshot: list[tuple[str, int]]) -> None:
         for ex, (prev_reps, prev_sets) in zip(exercises, snapshot):
@@ -1013,26 +1116,6 @@ def fill_session_to_target(
     return day
 
 
-def _cap_continuous_home_cardio_to_budget(day: PlanDayIn, session_minutes: int) -> None:
-    """Shrink continuous phút cardio so leftover matches post-absorb budget."""
-    budget = _home_cardio_budget_minutes(day, session_minutes)
-    cardios = [
-        ex
-        for ex in day.exercises
-        if (ex.section or "") == "cardio" and parse_reps_minutes(ex.reps) is not None
-    ]
-    if not cardios:
-        return
-    if budget < 1:
-        day.exercises = [ex for ex in day.exercises if (ex.section or "") != "cardio"]
-        return
-    per = max(5, int(round(budget / len(cardios))))
-    for ex in cardios:
-        ex.reps = f"{per} phút"
-        ex.sets = 1
-        ex.rest_seconds = 0
-
-
 def _slim_meta_by_id(
     meta_by_id: dict[int, dict[str, Any]] | dict[int, ShortlistItem],
 ) -> dict[int, ShortlistItem]:
@@ -1080,6 +1163,7 @@ def _trim_day_over_target(
     meta_by_id: dict[int, ShortlistItem] | None = None,
     location: str | None = "home",
     drop_exercises: bool = False,
+    session_minutes: int | None = None,
 ) -> None:
     """Fit minutes: cardio first, then compound rest down to 120s. Isolation rest stays ≥90s."""
     cap = int(target)
@@ -1093,7 +1177,14 @@ def _trim_day_over_target(
     )
 
     def over() -> bool:
-        return estimate_day_minutes(day) > cap
+        return (
+            estimate_day_minutes(
+                day,
+                meta_by_id=meta_by_id,
+                session_minutes=session_minutes,
+            )
+            > cap
+        )
 
     while over():
         trimmed = False
@@ -1216,21 +1307,49 @@ def clamp_session_to_target(
     session_minutes: int,
     meta_by_id: dict[int, dict[str, Any]] | dict[int, ShortlistItem],
     location: str | None = "home",
+    trim_only: bool = False,
+    sessions_per_week: int | None = None,
+    deload_weeks: set[int] | None = None,
 ) -> list[PlanDayIn]:
-    """Hard cap every day at session_minutes after volume/top-up passes."""
+    """Hard cap every day at session_minutes after volume/top-up passes.
+
+    ``trim_only`` is the post-expansion pass for 45/60: cut sets and rest, keep
+    every exercise, skip deload weeks, and do not lengthen cardio to fill the clock.
+    """
     target = max(30, int(session_minutes or 45))
     cap = max(30, int(round(target * FILL_MAX_RATIO)))
     slim = _slim_meta_by_id(meta_by_id)
     home = (location or "").strip().lower() == "home"
+    sync_prescriptions = None
+    skipped_weeks = {int(week) for week in (deload_weeks or set())}
+    per_week = max(1, int(sessions_per_week or 1))
+    if trim_only:
+        from app.services.periodization import _sync_set_prescriptions
+
+        sync_prescriptions = _sync_set_prescriptions
     for day in plan_days:
+        if trim_only:
+            title = str(getattr(day, "title_vi", "") or "").lower()
+            try:
+                number = int(getattr(day, "day_number", 0) or 0)
+            except (TypeError, ValueError):
+                number = 0
+            week = (number - 1) // per_week + 1 if number >= 1 else None
+            if "deload" in title or (week is not None and week in skipped_weeks):
+                continue
         _trim_day_over_target(
             day,
             cap,
             meta_by_id=slim,
             location=location,
-            drop_exercises=True,
+            drop_exercises=not trim_only,
+            session_minutes=session_minutes,
         )
-        if home and normalize_split_role(getattr(day, "split_role", None)) != "core":
+        if (
+            not trim_only
+            and home
+            and normalize_split_role(getattr(day, "split_role", None)) != "core"
+        ):
             if any((ex.section or "") == "cardio" for ex in day.exercises):
                 _rescale_interval_cardios_on_day(
                     day, target, convert_continuous=True, meta_by_id=slim
@@ -1242,7 +1361,16 @@ def clamp_session_to_target(
                         meta_by_id=slim,
                         location=location,
                         drop_exercises=True,
+                        session_minutes=session_minutes,
                     )
+        if sync_prescriptions is not None:
+            for ex in day.exercises:
+                ex.set_prescriptions = sync_prescriptions(
+                    getattr(ex, "set_prescriptions", None),
+                    sets=int(getattr(ex, "sets", None) or 1),
+                    reps=getattr(ex, "reps", None),
+                    rest_seconds=int(getattr(ex, "rest_seconds", None) or 0),
+                )
         for i, ex in enumerate(day.exercises, start=1):
             ex.sort_order = i
     return plan_days

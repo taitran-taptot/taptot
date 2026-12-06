@@ -146,6 +146,7 @@ def build_wizard_inputs(
     return {
         "goal": goal,
         "goal_vi": GOAL_LABEL.get(goal, goal),
+        "gender": gender or None,
         "activity": activity or None,
         "gender_vi": gender_vi,
         "age": age_i,
@@ -161,8 +162,10 @@ def build_wizard_inputs(
         "session_minutes": session_minutes,
         "duration_weeks": duration_weeks,
         "experience_level": experience_level,
+        "claimed_experience_level": payload.get("experience_level", experience_level),
         "experience_vi": level_vi,
         "focus_vi": list(focus_labels),
+        "focus_areas": [str(item) for item in (payload.get("focus_areas") or []) if item],
         "kg_per_week": (
             parse_kg_per_week(payload, goal=goal)
             if is_challenge and goal in {"lose_weight", "gain_weight"}
@@ -200,12 +203,12 @@ def _knowledge_nutrition_note_vi(experience_level: int | None, goal: str) -> str
             )
         else:
             bits.append(
-                "Carb cycling: ngày tập tinh bột cao hơn, ngày nghỉ thấp hơn; đạm gần như cố."
+                "Carb cycling: ngày tập tinh bột cao hơn, ngày nghỉ thấp hơn; đạm gần như cố định."
             )
     elif int(experience_level) <= 1:
         bits.append("Macro ổn định theo block — không carb cycling.")
     if any(f.want_refeed for f in flags) and goal_n == "lose_weight":
-        bits.append("Pha 3: 1 ngày refeed ~TDEE.")
+        bits.append("Pha 3: 1 ngày refeed, cộng tối đa 250 kcal và không vượt TDEE.")
     return (" " + " ".join(bits)) if bits else ""
 
 
@@ -226,7 +229,7 @@ def _nutrition_insight_vi(
     if abs(delta) >= 50:
         kind = "thiếu" if delta < 0 else "dư"
         base += f" ({kind} ~{abs(delta)} kcal)."
-    base += " Calo cao hơn ngày tập strength, thấp hơn ngày nghỉ; theo dõi cân trung bình 7 ngày."
+    base += " Ngày tập và ngày nghỉ cùng mức calo, trừ ngày refeed nếu có; theo dõi cân trung bình 7 ngày."
     base += _knowledge_nutrition_note_vi(experience_level, goal)
     return base
 

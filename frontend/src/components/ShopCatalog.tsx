@@ -13,6 +13,7 @@ import {
   EQUIPMENT_GROUP_UI,
   shopGroupForSlug,
 } from "@/lib/equipmentGroupUi";
+import BrandHero from "@/components/BrandHero";
 import BrandWordmark from "@/components/BrandWordmark";
 import CartAddedToast from "@/components/CartAddedToast";
 import { brandRichText } from "@/components/brandRichText";
@@ -37,26 +38,11 @@ function withHighlight(items: ShopProduct[], highlightSlug: string): ShopProduct
 }
 
 
-const HOW_STEPS = [
-  {
-    title: "Tham gia sự kiện nhận ưu đãi giảm giá",
-    description: "Thực hiện chống đẩy, plank để nhận ưu đãi",
-    href: "/sukien",
-    cta: "Thử sức",
-  },
-  {
-    title: "Chọn dụng cụ",
-    description: "Chọn món phù hợp với cách bạn muốn tập.",
-    scrollToCatalog: true,
-    cta: "Chọn ngay",
-  },
-  {
-    title: "Nhận mã tạo lịch tập",
-    description: "Mỗi sản phẩm được giao kèm một mã TAPTOT.",
-    href: "/batdau?nhap-ma=1",
-    cta: "Nhập / Quét mã",
-  },
-] as const;
+const SHOP_STEP_ACTIONS: Array<{ href?: string }> = [
+  { href: "/sukien" },
+  {},
+  { href: "/batdau?nhap-ma=1" },
+];
 
 type ShopCatalogProps = {
   initialProduct?: string;
@@ -73,6 +59,7 @@ export default function ShopCatalog({
   media = SITE_PAGE_MEDIA_DEFAULTS,
   scrollToOffer = false,
 }: ShopCatalogProps) {
+  const shop = media.site_copy.shop;
   const pathname = usePathname();
   const isAccount = pathname.startsWith("/tai-khoan");
   const exerciseBase = isAccount ? "/tai-khoan/bai-tap" : "/bai-tap";
@@ -323,31 +310,27 @@ export default function ShopCatalog({
   return (
     <section className="shop-brand-copy space-y-8 pb-8">
       <CartAddedToast message={toast} />
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-brand-900 px-6 py-9 text-white shadow-soft sm:px-10 sm:py-12">
-        <div className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-brand-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-56 w-56 rounded-full bg-emerald-300/10 blur-3xl" />
-        <div className="relative mx-auto max-w-2xl text-center">
-            <h1 className="type-display flex flex-col items-center gap-1">
-              <BrandWordmark snow />
-              <span className="text-white">DỤNG CỤ</span>
-            </h1>
-            <div className="mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center sm:gap-3">
-              <button
-                type="button"
-                onClick={scrollToCatalog}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                Chọn dụng cụ
-              </button>
-              <Link
-                href={exerciseBase}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/15"
-              >
-                Xem kho bài tập
-              </Link>
-            </div>
-          </div>
-      </div>
+      <BrandHero
+        title={media.page_headers.shop.title}
+        subtitle={media.page_headers.shop.subtitle}
+        imageUrl={media.page_headers.shop.image_url}
+      >
+        <div className="mt-6 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+          <button
+            type="button"
+            onClick={scrollToCatalog}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            Chọn dụng cụ
+          </button>
+          <Link
+            href={exerciseBase}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/15"
+          >
+            Xem kho bài tập
+          </Link>
+        </div>
+      </BrandHero>
 
       <section className="relative overflow-hidden rounded-[2rem] border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-emerald-50 px-6 py-8 shadow-soft sm:px-10 sm:py-10">
         <div
@@ -355,13 +338,15 @@ export default function ShopCatalog({
           aria-hidden
         />
         <h2 className="type-display relative text-center text-slate-900 lg:whitespace-nowrap">
-          Hướng dẫn tạo lịch tập 100 ngày khi sử dụng dụng cụ của <BrandWordmark />
+          {shop.guide_title} <BrandWordmark />
         </h2>
         <div className="relative mt-8 grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
           <div>
             <ol className="space-y-5">
-              {HOW_STEPS.map((step, index) => (
-                <li key={step.title} className="flex gap-4">
+              {shop.steps.map((step, index) => {
+                const action = SHOP_STEP_ACTIONS[index];
+                return (
+                <li key={action.href || "catalog"} className="flex gap-4">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white">
                     {index + 1}
                   </span>
@@ -372,15 +357,15 @@ export default function ShopCatalog({
                         {brandRichText(step.description)}
                       </p>
                     </div>
-                    {"href" in step && step.href ? (
+                    {action.href ? (
                       <Link
-                        href={step.href}
+                        href={action.href}
                         scroll
                         className="inline-flex min-h-10 w-full shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-brand-500 px-3 py-2 text-sm font-bold text-white transition hover:bg-brand-600 sm:w-auto sm:min-w-[8.5rem]"
                       >
                         {step.cta}
                       </Link>
-                    ) : "scrollToCatalog" in step ? (
+                    ) : (
                       <button
                         type="button"
                         onClick={scrollToCatalog}
@@ -388,10 +373,11 @@ export default function ShopCatalog({
                       >
                         {step.cta}
                       </button>
-                    ) : null}
+                    )}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ol>
           </div>
           <div className="overflow-hidden rounded-2xl border border-brand-100 bg-white/90 shadow-sm">
@@ -399,7 +385,7 @@ export default function ShopCatalog({
               <iframe
                 className="absolute inset-0 h-full w-full"
                 src={youtubeEmbedSrc(media.shop_guide_youtube_id)}
-                title="Hướng dẫn tạo lịch tập 100 ngày khi sử dụng dụng cụ của TAPTOT"
+                title={shop.guide_title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 loading="lazy"
@@ -407,7 +393,7 @@ export default function ShopCatalog({
               />
             </div>
             <p className="px-4 py-3 text-center text-sm font-semibold text-slate-900">
-              Cách tạo lịch khi nhận dụng cụ của <BrandWordmark />
+              {shop.video_caption} <BrandWordmark />
             </p>
           </div>
         </div>
@@ -416,7 +402,7 @@ export default function ShopCatalog({
       <div id="danh-sach-san-pham" className="scroll-mt-24">
         <div id="uu-dai" className="scroll-mt-24">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-            <h2 className="type-title text-slate-900">Chọn dụng cụ phù hợp</h2>
+            <h2 className="type-title text-slate-900">{shop.catalog_title}</h2>
             <Link
               href="/gio-hang"
               className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition hover:bg-slate-50 sm:w-auto"
@@ -435,7 +421,7 @@ export default function ShopCatalog({
               <p className="mt-1 text-lg font-black leading-snug sm:text-2xl">
                 {pushupDiscount.kind === "plank"
                   ? `Bạn được giảm ${formatDiscountPercent(pushupDiscount.percent)}% từ sự kiện plank.`
-                  : `Bạn được giảm ${formatDiscountPercent(pushupDiscount.percent)}% từ sự kiện chống đẩy.`}
+                  : `Bạn được giảm ${formatDiscountPercent(pushupDiscount.percent)}% từ phiếu ưu đãi đã lưu.`}
               </p>
             </div>
           ) : null}

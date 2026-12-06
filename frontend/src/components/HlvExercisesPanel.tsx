@@ -127,6 +127,12 @@ export default function HlvExercisesPanel() {
   const [form, setForm] = useState<MyExercisePayload>(empty);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const [muscleFilter, setMuscleFilter] = useState<number | "">("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [sort, setSort] = useState("updated");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -138,17 +144,23 @@ export default function HlvExercisesPanel() {
     setLoading(true);
     setError("");
     try {
-      const res = await myExercisesApi.list(nextPage, PAGE_SIZE);
+      const res = await myExercisesApi.list(nextPage, PAGE_SIZE, {
+        q: query,
+        muscle_group_id: muscleFilter,
+        exercise_type: typeFilter,
+        sort,
+      });
       setItems(res.items);
-      setPages(res.pages);
+      setPages(res.pages || 1);
       setPage(res.page);
+      setTotal(res.total || 0);
     } catch (e) {
       setError((e as Error).message || "Không tải được bài tập");
       setItems([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [query, muscleFilter, typeFilter, sort]);
 
   useEffect(() => {
     void load(1);
@@ -231,11 +243,68 @@ export default function HlvExercisesPanel() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-lg font-bold text-slate-900">Bài tập của tôi</h2>
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Bài tập của tôi</h2>
+          <p className="mt-1 text-sm text-slate-500">Bài riêng của bạn. Không đưa vào thư viện dùng chung.</p>
+        </div>
         <button type="button" onClick={openAdd} className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white">
           Thêm mới
         </button>
       </div>
+      <form
+        className="flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-soft sm:flex-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(q.trim());
+        }}
+      >
+        <input
+          value={q}
+          onChange={(event) => setQ(event.target.value)}
+          placeholder="Tìm theo tên bài"
+          aria-label="Tìm bài tập"
+          className="field min-w-0 flex-1"
+        />
+        <select
+          value={muscleFilter}
+          aria-label="Nhóm cơ"
+          onChange={(event) => setMuscleFilter(event.target.value ? Number(event.target.value) : "")}
+          className="field sm:w-40"
+        >
+          <option value="">Mọi nhóm cơ</option>
+          {muscles.map((muscle) => (
+            <option key={muscle.id} value={muscle.id}>
+              {muscle.label_vi}
+            </option>
+          ))}
+        </select>
+        <select
+          value={typeFilter}
+          aria-label="Phần buổi"
+          onChange={(event) => setTypeFilter(event.target.value)}
+          className="field sm:w-36"
+        >
+          <option value="">Mọi phần</option>
+          {TYPES.map((type) => (
+            <option key={type.value} value={type.value}>
+              {type.label}
+            </option>
+          ))}
+        </select>
+        <select
+          value={sort}
+          aria-label="Sắp xếp"
+          onChange={(event) => setSort(event.target.value)}
+          className="field sm:w-40"
+        >
+          <option value="updated">Mới cập nhật</option>
+          <option value="name">Tên A–Z</option>
+          <option value="name_desc">Tên Z–A</option>
+        </select>
+        <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">
+          Tìm
+        </button>
+      </form>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {loading ? <p className="text-sm text-slate-400">Đang tải…</p> : null}
       <ul className="grid gap-3 sm:grid-cols-2">
@@ -276,31 +345,33 @@ export default function HlvExercisesPanel() {
         ))}
       </ul>
       {!loading && items.length === 0 ? (
-        <p className="text-sm text-slate-400">Chưa có bài riêng. Bấm Thêm mới để tạo.</p>
+        <p className="text-sm text-slate-400">
+          {query || muscleFilter || typeFilter ? "Không có bài nào khớp." : "Chưa có bài riêng. Bấm Thêm mới để tạo."}
+        </p>
       ) : null}
-      {pages > 1 ? (
-        <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center justify-between text-sm text-slate-600">
+        <span>
+          {total} bài · trang {page}/{pages}
+        </span>
+        <div className="flex gap-2">
           <button
             type="button"
-            disabled={page <= 1}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm disabled:opacity-40"
+            disabled={page <= 1 || loading}
+            className="rounded-lg bg-white px-3 py-1.5 font-semibold shadow-soft disabled:opacity-40"
             onClick={() => void load(page - 1)}
           >
             Trước
           </button>
-          <span className="text-sm text-slate-500">
-            Trang {page}/{pages}
-          </span>
           <button
             type="button"
-            disabled={page >= pages}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm disabled:opacity-40"
+            disabled={page >= pages || loading}
+            className="rounded-lg bg-white px-3 py-1.5 font-semibold shadow-soft disabled:opacity-40"
             onClick={() => void load(page + 1)}
           >
             Sau
           </button>
         </div>
-      ) : null}
+      </div>
 
       <Modal open={mode === "add"} onClose={closeModal} title="Thêm bài tập">
         <ExerciseForm

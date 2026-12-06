@@ -1,9 +1,8 @@
-import { isAdmin, isCtv, isHlv, isNv } from "./auth";
+import { isAdmin, isCtv, isNv } from "./auth";
 
 export type AccountTabId =
   | "ke-hoach"
   | "doi-mat-khau"
-  | "tao-hlv"
   | "thong-ke"
   | "bai-tap-toi"
   | "bai-tap"
@@ -15,23 +14,28 @@ export type AccountTabId =
   | "don-hang"
   | "tu-van"
   | "noi-dung"
+  | "cau-hoi"
   | "cong-tac-vien"
   | "nhan-vien"
-  | "ma-giam-gia";
+  | "ma-giam-gia"
+  | "kho-mon";
 
 export const ADMIN_DEFAULT_TAB: AccountTabId = "thong-ke";
-export const HLV_DEFAULT_TAB: AccountTabId = "ke-hoach";
-export const CTV_DEFAULT_TAB: AccountTabId = "ma-giam-gia";
+export const CTV_DEFAULT_TAB: AccountTabId = "ke-hoach";
 export const NV_DEFAULT_TAB: AccountTabId = "don-hang";
 
-export const HLV_TABS: AccountTabId[] = ["ke-hoach", "bai-tap-toi", "doi-mat-khau"];
-export const CTV_TABS: AccountTabId[] = ["ma-giam-gia", "doi-mat-khau"];
+export const CTV_TABS: AccountTabId[] = [
+  "ke-hoach",
+  "bai-tap-toi",
+  "kho-mon",
+  "ma-giam-gia",
+  "doi-mat-khau",
+];
 export const NV_TABS: AccountTabId[] = ["thong-ke", "don-hang", "tu-van"];
 
 export const ADMIN_TABS: AccountTabId[] = [
   "ke-hoach",
   "doi-mat-khau",
-  "tao-hlv",
   "cong-tac-vien",
   "nhan-vien",
   "thong-ke",
@@ -44,6 +48,7 @@ export const ADMIN_TABS: AccountTabId[] = [
   "don-hang",
   "tu-van",
   "noi-dung",
+  "cau-hoi",
 ];
 
 export type AccountNavItem = {
@@ -71,14 +76,14 @@ const ADMIN_NAV_GROUPS: Array<Omit<AccountNavGroup, "items"> & { tabs: AccountTa
     label: "Danh mục",
     short: "Danh mục",
     icon: "/quan-tri/bai-tap",
-    tabs: ["bai-tap", "thuc-an", "bai-viet", "dung-cu", "kien-thuc"],
+    tabs: ["bai-tap", "thuc-an", "bai-viet", "dung-cu", "kien-thuc", "cau-hoi"],
   },
   {
     id: "tai-khoan",
     label: "Tài khoản",
     short: "Tài khoản",
     icon: "/ho-so",
-    tabs: ["ke-hoach", "doi-mat-khau", "tao-hlv", "cong-tac-vien", "nhan-vien"],
+    tabs: ["ke-hoach", "doi-mat-khau", "cong-tac-vien", "nhan-vien"],
   },
 ];
 
@@ -97,13 +102,13 @@ const NAV_BY_TAB: Record<AccountTabId, Omit<AccountNavItem, "tab">> = {
   "ke-hoach": { label: "Lịch của tôi", short: "Lịch", icon: "/ke-hoach" },
   "bai-tap-toi": { label: "Bài tập của tôi", short: "Bài riêng", icon: "/bai-tap" },
   "doi-mat-khau": { label: "Đổi mật khẩu", short: "Mật khẩu", icon: "/ho-so" },
-  "tao-hlv": { label: "Tạo HLV", short: "HLV", icon: "/dang-nhap" },
   "thong-ke": { label: "Thống kê", short: "Thống kê", icon: "/quan-tri/thong-ke" },
   "bai-tap": { label: "Quản trị bài tập", short: "Bài tập", icon: "/quan-tri/bai-tap" },
   "dung-cu": { label: "Quản trị dụng cụ", short: "Dụng cụ", icon: "/quan-tri/dung-cu" },
   "thuc-an": { label: "Quản trị thức ăn", short: "Thức ăn", icon: "/quan-tri/thuc-an" },
   "bai-viet": { label: "Quản trị bài nấu", short: "Bài nấu", icon: "/quan-tri/bai-viet" },
   "kien-thuc": { label: "Kho kiến thức", short: "Kiến thức", icon: "/quan-tri/kien-thuc" },
+  "cau-hoi": { label: "Câu hỏi thường gặp", short: "Câu hỏi", icon: "/quan-tri/cau-hoi" },
   "san-pham": { label: "Quản trị sản phẩm", short: "Sản phẩm", icon: "/quan-tri/san-pham" },
   "don-hang": { label: "Quản trị đơn hàng", short: "Đơn hàng", icon: "/quan-tri/don-hang" },
   "tu-van": { label: "Đăng ký tư vấn", short: "Tư vấn", icon: "/quan-tri/tu-van" },
@@ -111,6 +116,7 @@ const NAV_BY_TAB: Record<AccountTabId, Omit<AccountNavItem, "tab">> = {
   "cong-tac-vien": { label: "Cộng tác viên", short: "Cộng tác", icon: "/quan-tri/ma-qua-tang" },
   "nhan-vien": { label: "Nhân viên", short: "Nhân viên", icon: "/dang-nhap" },
   "ma-giam-gia": { label: "Mã giảm giá", short: "Mã giảm", icon: "/quan-tri/ma-qua-tang" },
+  "kho-mon": { label: "Kho món", short: "Kho món", icon: "/quan-tri/thuc-an" },
 };
 
 const LEGACY_PATHS: Array<{ prefix: string; tab: AccountTabId }> = [
@@ -120,6 +126,7 @@ const LEGACY_PATHS: Array<{ prefix: string; tab: AccountTabId }> = [
   { prefix: "/tai-khoan/quan-tri/thuc-an", tab: "thuc-an" },
   { prefix: "/tai-khoan/quan-tri/bai-viet", tab: "bai-viet" },
   { prefix: "/tai-khoan/quan-tri/kien-thuc", tab: "kien-thuc" },
+  { prefix: "/tai-khoan/quan-tri/cau-hoi", tab: "cau-hoi" },
   { prefix: "/tai-khoan/quan-tri/san-pham", tab: "san-pham" },
   { prefix: "/tai-khoan/quan-tri/don-hang", tab: "don-hang" },
   { prefix: "/tai-khoan/quan-tri/tu-van", tab: "tu-van" },
@@ -130,11 +137,18 @@ const LEGACY_PATHS: Array<{ prefix: string; tab: AccountTabId }> = [
   { prefix: "/tai-khoan/ho-so", tab: "doi-mat-khau" },
 ];
 
+export function accountRoleTitle(role?: string | null): string {
+  if (role === "admin") return "Quản trị";
+  if (role === "hlv") return "Huấn luyện viên";
+  if (role === "ctv") return "Cộng tác viên";
+  if (role === "nv") return "Nhân viên";
+  return "";
+}
+
 export function accountTabsForRole(role?: string | null): AccountTabId[] {
   if (isAdmin(role)) return ADMIN_TABS;
   if (isNv(role)) return NV_TABS;
   if (isCtv(role)) return CTV_TABS;
-  if (isHlv(role)) return HLV_TABS;
   return [];
 }
 
@@ -169,8 +183,7 @@ export function defaultAccountTab(role?: string | null): AccountTabId {
   if (isAdmin(role)) return ADMIN_DEFAULT_TAB;
   if (isNv(role)) return NV_DEFAULT_TAB;
   if (isCtv(role)) return CTV_DEFAULT_TAB;
-  if (isHlv(role)) return HLV_DEFAULT_TAB;
-  return HLV_DEFAULT_TAB;
+  return CTV_DEFAULT_TAB;
 }
 
 export function isAccountShellPath(pathname: string): boolean {

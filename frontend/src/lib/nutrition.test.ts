@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeNutrition,
   foundationWeightGoalCard,
   recapWithChallenge100DaysGoal,
   chipsWithChallenge100DaysGoal,
@@ -109,5 +110,28 @@ describe("formatPlanHeroRecapDisplay", () => {
         "Mục tiêu: Giảm 10,5kg trong 100 ngày",
       ].join("\n"),
     );
+  });
+});
+
+describe("computeNutrition matches the API contract", () => {
+  it("locks the four goals to the same BMR, TDEE, target and macros", () => {
+    const lose = computeNutrition("female", "lose_weight", "sedentary", 48, 158, 28, undefined, 2, 30);
+    expect(lose).toMatchObject({ bmr: 1166, tdee: 1416, target: 1200, protein_g: 86.4, fat_g: 38.4, carbs_g: 127.2 });
+    expect(lose.weekly_kg).toBeCloseTo(-0.2, 2);
+
+    const keep = computeNutrition("male", "maintain", "moderate", 70, 172, 35, undefined, 4, 45);
+    expect(keep).toMatchObject({ bmr: 1605, tdee: 2562, target: 2562, protein_g: 126, fat_g: 56.9, carbs_g: 386.5 });
+    expect(keep.weekly_kg).toBe(0);
+
+    const gain = computeNutrition("male", "gain_weight", "very_active", 80, 175, 30, 2, 6, 60);
+    expect(gain).toMatchObject({ bmr: 1748, tdee: 3493, target: 3993, protein_g: 160, fat_g: 97.6, carbs_g: 618.6 });
+    expect(gain.weekly_kg).toBeCloseTo(0.45, 2);
+
+    const muscle = computeNutrition("male", "gain_muscle", "very_active", 80, 175, 30, undefined, 6, 60);
+    expect(muscle).toMatchObject({ bmr: 1748, tdee: 3493, target: 3713, protein_g: 160, fat_g: 90.8, carbs_g: 564 });
+    expect(muscle.weekly_kg).toBeCloseTo(0.2, 2);
+
+    const half = computeNutrition("male", "maintain", "moderate", 70, 175, 30, undefined, 5, 30);
+    expect(half).toMatchObject({ bmr: 1648, tdee: 2617, target: 2617 });
   });
 });

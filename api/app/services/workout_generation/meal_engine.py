@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import re
@@ -20,6 +21,7 @@ from app.services.workout_generation.nutrition_targets import (
     NutritionBlock,
     NutritionTargets,
     WeeklyCalorieSchedule,
+    _kcal_floor,
     build_weekly_calorie_schedule,
     deload_week_avg_target,
     split_role_category,
@@ -338,6 +340,19 @@ def _merge_complete_meals(pool: list[FoodView], dishes: list[FoodView]) -> list[
     return merged
 
 
+def _selected_complete_dishes(db: Session, payload: dict[str, Any]) -> list[FoodView]:
+    """Prepared dishes enter the plate only when the user picked them."""
+    raw_ids = list(payload.get("food_ids") or [])
+    if not raw_ids:
+        return []
+    try:
+        chosen = _load_foods_by_ids(db, raw_ids)
+    except SQLAlchemyError:
+        logger.exception("selected dish lookup failed")
+        return []
+    return [food for food in chosen if _is_complete_food(food)]
+
+
 def _pool_with_dishes(db: Session, pool: list[FoodView]) -> list[FoodView]:
     """Active prepared dishes stay available as the one-serving option for every main meal."""
     try:
@@ -426,14 +441,26 @@ def _pick(cands: list[FoodView], used: set[int], offset: int) -> FoodView | None
     return rotated[0]
 
 
-def _round_servings(value: float, *, lo: float, hi: float) -> float:
+def _gram_step(item: PickedItem) -> float:
+    food = item.food
+    if _is_pure_oil(food) or _is_avocado(food) or _is_nut_fat(food) or item.role == "fat":
+        return 5.0
+    return 10.0
+
+
+def _round_servings(
+    value: float,
+    *,
+    lo: float,
+    hi: float,
+    item: PickedItem | None = None,
+) -> float:
     clamped = max(lo, min(hi, value))
-    stepped = round(clamped * 4) / 4
-    if stepped < lo:
-        stepped = lo
-    if stepped > hi:
-        stepped = hi
-    return stepped
+    if item is None:
+        return clamped
+    per = _grams_per_serving(item.food)
+    grams = _snap_grams(clamped * per, step=_gram_step(item), lo=lo * per, hi=hi * per)
+    return grams / per
 
 
 def _prefer_complete_slot(
@@ -497,7 +524,9 @@ def _append_second_role(
         for food in _filter(pool, role=role, slot=slot, complete=False, require_slot=require_slot)
         if food.id != first.id and food.id not in used
     ]
-    if len(cands) <= reserve:
+    if role != "protein" and len(cands) <= reserve:
+        return
+    if not cands:
         return
     second = _pick_preferred(cands, preferred_ids, used) or _pick(cands, used, offset)
     if second is None or second.id == first.id:
@@ -625,31 +654,119 @@ _MACRO_FIT_WARNING_VI = (
 )
 
 
-def _serving_bounds(item: PickedItem) -> tuple[float, float]:
-    if item.food.is_complete_meal or item.role == "complete":
-        return 1.0, 1.0
-    per = _grams_per_serving(item.food)
-    if _is_olive_oil(item.food):
-        return 5.0 / per, _OLIVE_OIL_HI_G / per
+def _kcal_per_100(food: FoodView) -> float:
+    return food.calories * 100.0 / _grams_per_serving(food)
+
+
+def _macro_per_100(food: FoodView, field: str) -> float:
+    return float(getattr(food, field) or 0) * 100.0 / _grams_per_serving(food)
+
+
+def _is_pure_oil(food: FoodView) -> bool:
+    slug = (food.slug or "").lower()
+    if slug == _OLIVE_OIL_SLUG:
+        return True
+    kind = (food.food_kind or "ingredient").lower()
+    return "fat" in food.roles and kind == "ingredient" and _macro_per_100(food, "fat_g") >= 90
+
+
+def _is_avocado(food: FoodView) -> bool:
+    slug = (food.slug or "").lower()
+    name = (food.name_vi or "").lower()
+    return "avocado" in slug or "qua-bo" in slug or "quả bơ" in name or "avocado" in name
+
+
+def _is_nut_fat(food: FoodView) -> bool:
+    """Nuts and nut butter. Fatty meat stays out because it has almost no carbs."""
+    if _is_pure_oil(food) or _is_avocado(food) or food.is_complete_meal:
+        return False
+    if "produce" in food.roles or food.food_kind == "dish":
+        return False
+    per = _grams_per_serving(food)
+    carb_100 = food.carbs_g * 100.0 / per
+    cal = max(food.calories, 1.0)
+    fat_share = food.fat_g * 9 / cal
+    return carb_100 >= 5 and fat_share >= 0.45 and ("fat" in food.roles or food.fat_g >= 6)
+
+
+def _is_powder_protein(food: FoodView) -> bool:
+    return _macro_per_100(food, "protein_g") >= 70
+
+
+def _gram_band(item: PickedItem) -> tuple[float, float] | None:
+    """Edible grams for this line. None means the item is not gram-capped."""
+    food = item.food
+    if food.is_complete_meal or item.role == "complete" or food.food_kind == "dish":
+        per = _grams_per_serving(food)
+        return per, per
+    if _is_powder_protein(food) and (item.role == "protein" or "protein" in food.roles):
+        return 25.0, 60.0
+    if _is_pure_oil(food):
+        return 5.0, 20.0
+    if _is_avocado(food):
+        return 50.0, 150.0
+    if _is_nut_fat(food):
+        return 15.0, 45.0
     if _is_protein_portion(item):
-        return _PROTEIN_LO_G / per, _PROTEIN_HI_G / per
+        weight = _FIT_WEIGHT.get()
+        protein_target = _FIT_PROTEIN.get()
+        if weight < 50:
+            return 40.0, 120.0
+        if weight >= 75 or protein_target >= 140:
+            return 80.0, 200.0
+        return 80.0, 150.0
     if _is_produce_portion(item):
-        return _PRODUCE_MEAL_LO_G / per, _PRODUCE_MEAL_HI_G / per
-    if item.role == "carb" or "carb" in item.food.roles:
-        return 0.5, 12.0
-    if item.role in {"snack", "dairy", "fruit"} or "dairy" in item.food.roles or "fruit" in item.food.roles:
+        return 80.0, 200.0
+    if item.role == "fat" or "fat" in food.roles:
+        return 15.0, 45.0
+    if _is_starch_item(item) or item.role == "carb" or "carb" in food.roles:
+        kcal_100 = _kcal_per_100(food)
+        raw = bool(food.raw) or (food.prep_state or "").lower() == "raw"
+        if raw or kcal_100 >= 220:
+            return 30.0, 120.0
+        hi = 250.0 if _FIT_KCAL.get() < 2200 else 400.0
+        return 80.0, hi
+    if item.role == "fruit" or "fruit" in food.roles:
+        return 80.0, 200.0
+    if item.role == "dairy" or "dairy" in food.roles:
+        return 100.0, 250.0
+    return None
+
+
+def _serving_bounds(item: PickedItem) -> tuple[float, float]:
+    band = _gram_band(item)
+    if band is None:
         return 0.5, 2.5
-    if item.role == "fat" or "fat" in item.food.roles:
-        return 0.25, 3.0
-    return 0.5, 2.5
+    per = _grams_per_serving(item.food)
+    lo, hi = band
+    if item.food.is_complete_meal or item.role == "complete" or item.food.food_kind == "dish":
+        return 1.0, 1.0
+    return lo / per, hi / per
 
 
 _PROTEIN_LO_G = 80.0
 _PROTEIN_HI_G = 200.0
-_PRODUCE_MEAL_LO_G = 100.0
+_PRODUCE_MEAL_LO_G = 80.0
 _PRODUCE_MEAL_HI_G = 200.0
-_OLIVE_OIL_HI_G = 28.0
+_OLIVE_OIL_HI_G = 20.0
 _OLIVE_OIL_SLUG = "dau-oliu"
+_FIT_WEIGHT: contextvars.ContextVar[float] = contextvars.ContextVar("meal_fit_weight", default=65.0)
+_FIT_KCAL: contextvars.ContextVar[int] = contextvars.ContextVar("meal_fit_kcal", default=2000)
+_FIT_PROTEIN: contextvars.ContextVar[float] = contextvars.ContextVar("meal_fit_protein", default=100.0)
+_FIT_GENDER: contextvars.ContextVar[str] = contextvars.ContextVar("meal_fit_gender", default="")
+
+_REASON_VI = {
+    "POOL_MISSING_PROTEIN": "Danh sách món không có nguồn đạm.",
+    "POOL_MISSING_CARB": "Danh sách món không có nguồn tinh bột.",
+    "POOL_MISSING_FAT": "Danh sách món không có nguồn chất béo.",
+    "PORTION_CAP_BLOCKS_PROTEIN": "Trần khẩu phần đạm không đủ mục tiêu đạm.",
+    "PORTION_CAP_BLOCKS_CARB": "Trần khẩu phần tinh bột không đủ mục tiêu tinh bột.",
+    "PORTION_CAP_BLOCKS_FAT": "Trần dầu hoặc món béo không đủ mục tiêu chất béo.",
+    "PORTION_CAP_BLOCKS_KCAL": "Trần khẩu phần không đủ calo mục tiêu.",
+    "PORTION_FLOOR_OVERSHOOTS": "Khẩu phần tối thiểu đã vượt calo hoặc macro.",
+    "COMPLETE_DISH_FIXED": "Món nấu sẵn giữ đúng một suất nên không chỉnh thêm.",
+    "PLATE_BELOW_SAFETY_FLOOR": "Tổng đĩa thấp hơn sàn calo an toàn.",
+}
 
 
 def _grams_per_serving(food: FoodView) -> float:
@@ -660,23 +777,25 @@ def _grams_per_serving(food: FoodView) -> float:
 
 
 def _is_olive_oil(food: FoodView) -> bool:
-    slug = (getattr(food, "slug", None) or "").lower()
-    if slug == _OLIVE_OIL_SLUG:
-        return True
-    name = (food.name_vi or "").lower()
-    return "oliu" in name or "olive" in name
+    return _is_pure_oil(food)
 
 
 def _is_produce_portion(item: PickedItem) -> bool:
+    if _is_avocado(item.food) or _is_pure_oil(item.food) or _is_nut_fat(item.food):
+        return False
     if item.meal_type == "snack" or item.role in {"snack", "fruit", "carb", "protein", "fat", "complete"}:
         return False
     return item.role == "produce" or "produce" in item.food.roles
 
 
 def _is_protein_portion(item: PickedItem) -> bool:
+    if _is_pure_oil(item.food) or _is_avocado(item.food) or _is_nut_fat(item.food):
+        return False
     if _is_fixed_serving(item):
         return False
-    if item.role in {"carb", "produce", "snack", "fruit", "fat", "complete"}:
+    if item.role in {"carb", "produce", "snack", "fruit", "fat", "complete", "dairy"}:
+        return False
+    if "dairy" in item.food.roles and not _is_powder_protein(item.food):
         return False
     return item.role == "protein" or "protein" in item.food.roles
 
@@ -780,7 +899,7 @@ def _inject_fat_from_pool(
         lo, hi = _serving_bounds(probe)
         servings = gap / max(food.fat_g, 0.5)
         servings = min(servings, targets.fat_g * 1.08 / max(food.fat_g, 0.5))
-        servings = _round_servings(servings, lo=lo, hi=hi)
+        servings = _round_servings(servings, lo=lo, hi=hi, item=probe)
         gained = servings * food.fat_g
         if _is_olive_oil(food):
             if gained < 5:
@@ -797,11 +916,12 @@ def _within_macro_targets(
     *,
     tolerance: float = _MACRO_TOLERANCE,
 ) -> bool:
-    prot_ok = totals["protein_g"] >= targets.protein_g * (1 - tolerance)
-    fat_ok = totals["fat_g"] >= targets.fat_g * (1 - tolerance)
-    carb_den = max(targets.carbs_g, 1.0)
-    carb_ok = abs(totals["carbs_g"] - targets.carbs_g) / carb_den <= tolerance
-    return prot_ok and fat_ok and carb_ok
+    def _near(got: float, target: float) -> bool:
+        return abs(got - target) / max(target, 1.0) <= tolerance
+
+    return _near(totals["protein_g"], targets.protein_g) and _near(
+        totals["fat_g"], targets.fat_g
+    ) and _near(totals["carbs_g"], targets.carbs_g)
 
 
 def _within_calorie_tolerance(total: float, target: int, *, tolerance: float) -> bool:
@@ -834,7 +954,7 @@ def _uniform_scale(items: list[PickedItem], targets: NutritionTargets) -> list[P
             scaled.append(_clone_item(item, 1.0))
             continue
         lo, hi = _serving_bounds(item)
-        servings = _round_servings(item.servings * factor, lo=lo, hi=hi)
+        servings = _round_servings(item.servings * factor, lo=lo, hi=hi, item=item)
         scaled.append(_clone_item(item, servings))
     return scaled
 
@@ -862,9 +982,7 @@ def _bump_protein(items: list[PickedItem], targets: NutritionTargets) -> list[Pi
         share = max(item.food.protein_g, 1.0) / weight
         extra = deficit * share / max(item.food.protein_g, 1.0)
         lo, hi = _serving_bounds(item)
-        if item.role == "protein":
-            hi = max(hi, 3.0)
-        servings = _round_servings(item.servings + extra, lo=lo, hi=hi)
+        servings = _round_servings(item.servings + extra, lo=lo, hi=hi, item=item)
         bumped.append(_clone_item(item, servings))
     return bumped
 
@@ -887,7 +1005,7 @@ def _trim_carb_over(items: list[PickedItem], targets: NutritionTargets) -> list[
         share = (item.food.calories * item.servings) / carb_kcal
         lo, hi = _serving_bounds(item)
         new_kcal = max(item.food.calories * lo, item.food.calories * item.servings - over * share)
-        servings = _round_servings(new_kcal / max(item.food.calories, 1.0), lo=lo, hi=hi)
+        servings = _round_servings(new_kcal / max(item.food.calories, 1.0), lo=lo, hi=hi, item=item)
         trimmed.append(_clone_item(item, servings))
     return trimmed
 
@@ -908,7 +1026,7 @@ def _boost_carb_under(items: list[PickedItem], need_kcal: float) -> list[PickedI
         share = (item.food.calories * item.servings) / carb_kcal
         lo, hi = _serving_bounds(item)
         add = need_kcal * share / max(item.food.calories, 1.0)
-        servings = _round_servings(item.servings + add, lo=lo, hi=hi)
+        servings = _round_servings(item.servings + add, lo=lo, hi=hi, item=item)
         boosted.append(_clone_item(item, servings))
     return boosted
 
@@ -939,7 +1057,7 @@ def _boost_protein_under(
         share = (item.food.calories * item.servings) / protein_kcal
         lo, hi = _serving_bounds(item)
         add = need_kcal * share / max(item.food.calories, 1.0)
-        servings = _round_servings(item.servings + add, lo=lo, hi=min(hi, max_servings))
+        servings = _round_servings(item.servings + add, lo=lo, hi=hi, item=item)
         boosted.append(_clone_item(item, servings))
     return boosted
 
@@ -964,7 +1082,7 @@ def _boost_macro_on_indices(
         share = max(getattr(item.food, macro), 0.5) / weight
         lo, hi = _serving_bounds(item)
         add = need_g * share / max(getattr(item.food, macro), 0.5)
-        servings = _round_servings(item.servings + add, lo=lo, hi=hi)
+        servings = _round_servings(item.servings + add, lo=lo, hi=hi, item=item)
         out.append(_clone_item(item, servings))
     return out
 
@@ -989,7 +1107,7 @@ def _trim_macro_on_indices(
         lo, hi = _serving_bounds(item)
         cut = excess_g * share
         new_g = max(getattr(item.food, macro) * lo, getattr(item.food, macro) * item.servings - cut)
-        servings = _round_servings(new_g / max(getattr(item.food, macro), 0.5), lo=lo, hi=hi)
+        servings = _round_servings(new_g / max(getattr(item.food, macro), 0.5), lo=lo, hi=hi, item=item)
         out.append(_clone_item(item, servings))
     return out
 
@@ -1005,9 +1123,7 @@ def _extended_uniform_scale(items: list[PickedItem], targets: NutritionTargets) 
             scaled.append(_clone_item(item, 1.0))
             continue
         lo, hi = _serving_bounds(item)
-        if _is_starch_item(item):
-            hi = max(hi, 12.0)
-        servings = _round_servings(item.servings * factor, lo=lo, hi=hi)
+        servings = _round_servings(item.servings * factor, lo=lo, hi=hi, item=item)
         scaled.append(_clone_item(item, servings))
     return scaled
 
@@ -1113,7 +1229,7 @@ def _trim_indexed_calories(
         share = (item.food.calories * item.servings) / kcal
         lo, hi = _serving_bounds(item)
         new_kcal = max(item.food.calories * lo, item.food.calories * item.servings - over * share)
-        servings = _round_servings(new_kcal / max(item.food.calories, 1.0), lo=lo, hi=hi)
+        servings = _round_servings(new_kcal / max(item.food.calories, 1.0), lo=lo, hi=hi, item=item)
         out.append(_clone_item(item, servings))
     return out
 
@@ -1131,7 +1247,7 @@ def _boost_indexed_calories(items: list[PickedItem], indices: list[int], need_kc
         share = (item.food.calories * item.servings) / kcal
         lo, hi = _serving_bounds(item)
         add = need_kcal * share / max(item.food.calories, 1.0)
-        servings = _round_servings(item.servings + add, lo=lo, hi=hi)
+        servings = _round_servings(item.servings + add, lo=lo, hi=hi, item=item)
         out.append(_clone_item(item, servings))
     return out
 
@@ -1150,7 +1266,7 @@ def _reduce_added_fat(items: list[PickedItem], targets: NutritionTargets) -> lis
         item = out[i]
         lo, hi = _serving_bounds(item)
         drop = over / max(item.food.calories, 1.0)
-        servings = _round_servings(item.servings - drop, lo=lo, hi=hi)
+        servings = _round_servings(item.servings - drop, lo=lo, hi=hi, item=item)
         if servings >= item.servings - 1e-6:
             return out
         out[i] = _clone_item(item, servings)
@@ -1393,6 +1509,442 @@ def _nudge_extreme_protein(
     return _repair_calories_with_starch(out, targets)
 
 
+def _snap_grams(grams: float, *, step: float, lo: float, hi: float) -> float:
+    snapped = round(grams / step) * step
+    if snapped > hi:
+        snapped = (hi // step) * step
+    if snapped < lo:
+        snapped = lo if lo <= hi else hi
+    return float(snapped)
+
+
+def _item_grams(item: PickedItem) -> float:
+    return item.servings * _grams_per_serving(item.food)
+
+
+def _enforce_portion_caps(items: list[PickedItem]) -> list[PickedItem]:
+    out: list[PickedItem] = []
+    for item in items:
+        band = _gram_band(item)
+        per = _grams_per_serving(item.food)
+        if band is None:
+            out.append(item)
+            continue
+        if item.food.is_complete_meal or item.role == "complete" or item.food.food_kind == "dish":
+            out.append(_clone_item(item, 1.0))
+            continue
+        step = 5.0 if _is_pure_oil(item.food) or item.role == "fat" or "fat" in item.food.roles else 10.0
+        grams = _snap_grams(_item_grams(item), step=step, lo=band[0], hi=band[1])
+        out.append(_clone_item(item, grams / per))
+
+    def _scale_indices(indices: list[int], hi: float) -> None:
+        specs: list[tuple[int, float, float, float]] = []
+        for i in indices:
+            band = _gram_band(out[i])
+            if band is None:
+                continue
+            specs.append((i, _item_grams(out[i]), band[0], band[1]))
+        if not specs:
+            return
+        total = sum(grams for _, grams, _, _ in specs)
+        if total <= hi + 0.1 or total <= 0:
+            return
+        floor_sum = sum(lo for _, _, lo, _ in specs)
+        floors_fit = floor_sum < hi - 0.1
+        if not floors_fit:
+            scale = hi / total
+            for i, grams, _lo, hi_line in specs:
+                step = _gram_step(out[i])
+                nxt = _snap_grams(grams * scale, step=step, lo=0.0, hi=min(hi_line, hi))
+                out[i] = _clone_item(out[i], nxt / _grams_per_serving(out[i].food))
+        else:
+            spare = total - floor_sum
+            room = hi - floor_sum
+            ratio = room / spare if spare > 0 else 0.0
+            for i, grams, lo, hi_line in specs:
+                step = _gram_step(out[i])
+                nxt = lo + max(0.0, grams - lo) * ratio
+                snapped = _snap_grams(nxt, step=step, lo=lo, hi=min(hi_line, hi))
+                out[i] = _clone_item(out[i], snapped / _grams_per_serving(out[i].food))
+        for _ in range(8):
+            grouped = sum(_item_grams(out[i]) for i, *_rest in specs)
+            if grouped <= hi + 0.1:
+                break
+            donor = max(specs, key=lambda spec: _item_grams(out[spec[0]]))
+            index = donor[0]
+            step = _gram_step(out[index])
+            band = _gram_band(out[index])
+            floor = band[0] if band is not None and floors_fit else 0.0
+            nxt = _item_grams(out[index]) - step
+            if nxt < floor - 0.1:
+                break
+            snapped = _snap_grams(nxt, step=step, lo=floor, hi=band[1] if band else hi)
+            out[index] = _clone_item(out[index], snapped / _grams_per_serving(out[index].food))
+
+    meals: dict[str, list[int]] = {}
+    produce: dict[str, list[int]] = {}
+    for i, item in enumerate(out):
+        if _is_starch_item(item):
+            meals.setdefault(item.meal_type, []).append(i)
+        if _is_produce_portion(item):
+            produce.setdefault(item.meal_type, []).append(i)
+    for indices in meals.values():
+        bands = [band for i in indices if (band := _gram_band(out[i])) is not None]
+        if bands:
+            _scale_indices(indices, max(band[1] for band in bands))
+    for indices in produce.values():
+        _scale_indices(indices, 200.0)
+
+    def _daily(pred, cap: float) -> None:
+        indices = [i for i, item in enumerate(out) if pred(item)]
+        _scale_indices(indices, cap)
+
+    _daily(lambda item: _is_pure_oil(item.food), 20.0)
+    _daily(lambda item: _is_avocado(item.food), 150.0)
+    _daily(lambda item: _is_nut_fat(item.food), 45.0)
+    return out
+
+
+def _top_up_within_caps(items: list[PickedItem], targets: NutritionTargets) -> list[PickedItem]:
+    """Push protein, fat, then starch up to the gram caps when the day is still short."""
+    out = list(items)
+
+    def _add(indices: list[int], need_g: float, field: str) -> None:
+        if need_g <= 0 or not indices:
+            return
+        room = []
+        for i in indices:
+            band = _gram_band(out[i])
+            if band is None:
+                continue
+            gap = band[1] - _item_grams(out[i])
+            per_g = float(getattr(out[i].food, field) or 0) / _grams_per_serving(out[i].food)
+            if gap > 1 and per_g > 0:
+                room.append((i, gap, per_g))
+        if not room:
+            return
+        share = need_g / len(room)
+        for i, gap, per_g in room:
+            grams = min(gap, share / per_g)
+            step = 5.0 if out[i].role == "fat" or "fat" in out[i].food.roles else 10.0
+            band = _gram_band(out[i])
+            if band is None:
+                continue
+            nxt = _snap_grams(_item_grams(out[i]) + grams, step=step, lo=band[0], hi=band[1])
+            out[i] = _clone_item(out[i], nxt / _grams_per_serving(out[i].food))
+
+    for _ in range(4):
+        totals = _totals(out)
+        if totals["protein_g"] < targets.protein_g * (1 - _MACRO_TOLERANCE):
+            _add(
+                [i for i, item in enumerate(out) if _is_protein_portion(item)],
+                targets.protein_g - totals["protein_g"],
+                "protein_g",
+            )
+        totals = _totals(out)
+        if totals["fat_g"] < targets.fat_g * (1 - _MACRO_TOLERANCE):
+            _add(
+                [
+                    i
+                    for i, item in enumerate(out)
+                    if item.role == "fat"
+                    or _is_pure_oil(item.food)
+                    or _is_nut_fat(item.food)
+                    or _is_avocado(item.food)
+                ],
+                targets.fat_g - totals["fat_g"],
+                "fat_g",
+            )
+        totals = _totals(out)
+        if totals["calories"] >= targets.target_calories * (1 - _MEAL_CALORIE_TOLERANCE):
+            break
+        starch = [i for i, item in enumerate(out) if _is_starch_item(item)]
+        if not starch:
+            break
+        before = totals["calories"]
+        _add(starch, targets.target_calories - totals["calories"], "calories")
+        if _totals(out)["calories"] <= before + 1:
+            break
+    return out
+
+
+def _balance_starch_share(items: list[PickedItem]) -> list[PickedItem]:
+    """No adjustable main meal keeps more than ~40% of the day's adjustable starch."""
+    mains = ("breakfast", "lunch", "dinner")
+    locked = {
+        item.meal_type
+        for item in items
+        if item.meal_type in mains and _is_fixed_serving(item)
+    }
+    by_meal: dict[str, list[int]] = {}
+    for index, item in enumerate(items):
+        if item.meal_type in mains and item.meal_type not in locked and _is_starch_item(item):
+            by_meal.setdefault(item.meal_type, []).append(index)
+    meals = list(by_meal)
+    if len(meals) < 2:
+        return items
+    share = 0.5 if len(meals) == 2 else 0.4
+    out = list(items)
+
+    def _carb_grams(item: PickedItem) -> float:
+        per = _grams_per_serving(item.food)
+        if per <= 0:
+            return 0.0
+        return _item_grams(item) * float(item.food.carbs_g or 0) / per
+
+    def _carb_density(item: PickedItem) -> float:
+        per = _grams_per_serving(item.food)
+        if per <= 0:
+            return 0.0
+        return float(item.food.carbs_g or 0) / per
+
+    def meal_carbs(meal: str) -> float:
+        return sum(_carb_grams(out[i]) for i in by_meal[meal])
+
+    for _ in range(4):
+        totals = {meal: meal_carbs(meal) for meal in meals}
+        grand = sum(totals.values())
+        if grand <= 0:
+            break
+        cap = share * grand
+        donor = max(meals, key=lambda meal: totals[meal])
+        receiver = min(meals, key=lambda meal: totals[meal])
+        if donor == receiver or totals[donor] <= cap + 2 or totals[receiver] >= cap - 2:
+            break
+        move_carb = min(totals[donor] - cap, cap - totals[receiver])
+        donor_lines = sorted(by_meal[donor], key=lambda i: _carb_grams(out[i]), reverse=True)
+        recv_lines = by_meal[receiver]
+        if not donor_lines or not recv_lines:
+            break
+        src = donor_lines[0]
+        dst = recv_lines[0]
+        src_band = _gram_band(out[src])
+        dst_band = _gram_band(out[dst])
+        src_density = _carb_density(out[src])
+        dst_density = _carb_density(out[dst])
+        if src_band is None or dst_band is None or src_density <= 0 or dst_density <= 0:
+            break
+        recv_bands = [band for i in by_meal[receiver] if (band := _gram_band(out[i])) is not None]
+        meal_hi = max(band[1] for band in recv_bands) if recv_bands else dst_band[1]
+        meal_used = sum(_item_grams(out[i]) for i in by_meal[receiver])
+        src_room = _item_grams(out[src]) - src_band[0]
+        dst_room = min(dst_band[1] - _item_grams(out[dst]), meal_hi - meal_used)
+        moved_carb = min(move_carb, src_room * src_density, dst_room * dst_density)
+        if moved_carb < 2:
+            break
+        before = _totals(out)["calories"]
+        old_src = out[src]
+        old_dst = out[dst]
+        src_g = _snap_grams(
+            _item_grams(out[src]) - moved_carb / src_density,
+            step=_gram_step(out[src]),
+            lo=src_band[0],
+            hi=src_band[1],
+        )
+        dst_g = _snap_grams(
+            _item_grams(out[dst]) + moved_carb / dst_density,
+            step=_gram_step(out[dst]),
+            lo=dst_band[0],
+            hi=min(dst_band[1], _item_grams(out[dst]) + max(0.0, dst_room)),
+        )
+        out[src] = _clone_item(out[src], src_g / _grams_per_serving(out[src].food))
+        out[dst] = _clone_item(out[dst], dst_g / _grams_per_serving(out[dst].food))
+        if abs(_totals(out)["calories"] - before) > 20:
+            out[src] = old_src
+            out[dst] = old_dst
+            break
+    return out
+
+
+def _line_at_cap(item: PickedItem) -> bool:
+    band = _gram_band(item)
+    return band is not None and _item_grams(item) >= band[1] - 1.0
+
+
+def _starch_at_cap(items: list[PickedItem]) -> bool:
+    """True when a main-meal starch line, or a meal's combined starch, is at its cap."""
+    grouped: dict[str, list[PickedItem]] = {}
+    for item in items:
+        if item.meal_type not in {"breakfast", "lunch", "dinner"} or not _is_starch_item(item):
+            continue
+        if _line_at_cap(item):
+            return True
+        grouped.setdefault(item.meal_type, []).append(item)
+    for group in grouped.values():
+        if len(group) < 2:
+            continue
+        hi = max(((_gram_band(item) or (0.0, 0.0))[1]) for item in group)
+        if sum(_item_grams(item) for item in group) >= hi - 1:
+            return True
+    return False
+
+
+def _protein_at_cap(items: list[PickedItem]) -> bool:
+    levers = [
+        item
+        for item in items
+        if item.meal_type in {"breakfast", "lunch", "dinner"} and _is_protein_portion(item)
+    ]
+    return bool(levers) and all(_line_at_cap(item) for item in levers)
+
+
+def _maybe_second_snack(
+    items: list[PickedItem],
+    pool: list[FoodView] | None,
+    targets: NutritionTargets,
+) -> list[PickedItem]:
+    if not pool:
+        return items
+    if _totals(items)["calories"] >= targets.target_calories * (1 - _MEAL_CALORIE_TOLERANCE):
+        return items
+    protein_met = _totals(items)["protein_g"] >= targets.protein_g * (1 - _MACRO_TOLERANCE)
+    if not _starch_at_cap(items):
+        return items
+    if not protein_met and not _protein_at_cap(items):
+        return items
+    if sum(1 for item in items if item.meal_type == "snack") >= 2:
+        return items
+    used = {item.food.id for item in items}
+    extra = [
+        food
+        for food in pool
+        if food.id not in used and ("fruit" in food.roles or "dairy" in food.roles)
+    ]
+    fruits = [food for food in extra if "fruit" in food.roles]
+    dairies = [food for food in extra if "dairy" in food.roles]
+    ordered = (fruits or dairies) if protein_met else (dairies or fruits)
+    if not ordered:
+        return items
+    food = ordered[0]
+    role = "fruit" if "fruit" in food.roles else "dairy"
+    per = _grams_per_serving(food)
+    kcal_per_g = (food.calories / per) if per > 0 else 0.0
+    lo, hi = (80.0, 200.0) if role == "fruit" else (100.0, 250.0)
+    gap = max(0.0, targets.target_calories - _totals(items)["calories"])
+    grams = hi if kcal_per_g <= 0 else min(hi, max(lo, gap / kcal_per_g))
+    protein_per_g = (float(food.protein_g or 0) / per) if per > 0 else 0.0
+    if protein_per_g > 0:
+        room = max(0.0, 2.2 * _FIT_WEIGHT.get() - _totals(items)["protein_g"])
+        grams = min(grams, room / protein_per_g)
+    if grams < lo - 0.1:
+        return items
+    grams = _snap_grams(grams, step=10.0, lo=lo, hi=min(hi, grams))
+    return items + [_item(food, "snack", role, grams / per if per > 0 else 1.0)]
+
+
+def _plate_reason_codes(
+    items: list[PickedItem],
+    totals: dict[str, float],
+    targets: NutritionTargets,
+    pool: list[FoodView] | None,
+) -> list[str]:
+    foods = list(pool) if pool else [item.food for item in items]
+    codes: list[str] = []
+
+    missing_protein = targets.protein_g > 0 and not any(
+        "protein" in food.roles or _is_powder_protein(food) for food in foods
+    )
+    missing_carb = targets.carbs_g > 0 and not any("carb" in food.roles for food in foods)
+    missing_fat = targets.fat_g > 0 and not any(
+        _is_pure_oil(food) or _is_avocado(food) or _is_nut_fat(food) or "fat" in food.roles
+        for food in foods
+    )
+    if missing_protein:
+        codes.append("POOL_MISSING_PROTEIN")
+    if missing_carb:
+        codes.append("POOL_MISSING_CARB")
+    if missing_fat:
+        codes.append("POOL_MISSING_FAT")
+
+    def at_cap(item: PickedItem) -> bool:
+        band = _gram_band(item)
+        if band is None:
+            return False
+        return _item_grams(item) >= band[1] - 1.0
+
+    def meal_starch_capped() -> bool:
+        grouped: dict[str, list[PickedItem]] = {}
+        for item in items:
+            if _is_starch_item(item):
+                grouped.setdefault(item.meal_type, []).append(item)
+        for group in grouped.values():
+            if len(group) < 2:
+                continue
+            hi = max(((_gram_band(item) or (0.0, 0.0))[1]) for item in group)
+            if sum(_item_grams(item) for item in group) >= hi - 1:
+                return True
+        return False
+
+    starch_blocked = any(at_cap(item) for item in items if _is_starch_item(item)) or meal_starch_capped()
+    kcal_short = totals["calories"] < targets.target_calories * (1 - _MEAL_CALORIE_TOLERANCE)
+    kcal_over = totals["calories"] > targets.target_calories * (1 + _MEAL_CALORIE_TOLERANCE)
+    if kcal_short and (
+        starch_blocked or any(at_cap(item) for item in items if _is_protein_portion(item))
+    ):
+        codes.append("PORTION_CAP_BLOCKS_KCAL")
+    if (
+        not missing_protein
+        and totals["protein_g"] < targets.protein_g * (1 - _MACRO_TOLERANCE)
+        and any(at_cap(item) for item in items if _is_protein_portion(item))
+    ):
+        codes.append("PORTION_CAP_BLOCKS_PROTEIN")
+    if (
+        not missing_carb
+        and totals["carbs_g"] < targets.carbs_g * (1 - _MACRO_TOLERANCE)
+        and starch_blocked
+    ):
+        codes.append("PORTION_CAP_BLOCKS_CARB")
+    if (
+        not missing_fat
+        and totals["fat_g"] < targets.fat_g * (1 - _MACRO_TOLERANCE)
+        and any(at_cap(item) for item in items if _is_pure_oil(item.food) or _is_nut_fat(item.food) or item.role == "fat")
+    ):
+        codes.append("PORTION_CAP_BLOCKS_FAT")
+    def at_floor(item: PickedItem) -> bool:
+        band = _gram_band(item)
+        return (
+            band is not None
+            and not _is_fixed_serving(item)
+            and _item_grams(item) <= band[0] + 1.0
+        )
+
+    protein_over = totals["protein_g"] > targets.protein_g * (1 + _MACRO_TOLERANCE)
+    carb_over = totals["carbs_g"] > targets.carbs_g * (1 + _MACRO_TOLERANCE)
+    fat_over = totals["fat_g"] > targets.fat_g * (1 + _MACRO_TOLERANCE)
+    if (
+        (kcal_over and any(at_floor(item) for item in items if _is_protein_portion(item) or _is_starch_item(item)))
+        or (protein_over and any(at_floor(item) for item in items if _is_protein_portion(item)))
+        or (carb_over and any(at_floor(item) for item in items if _is_starch_item(item)))
+        or (
+            fat_over
+            and any(
+                at_floor(item)
+                for item in items
+                if item.role == "fat" or _is_pure_oil(item.food) or _is_nut_fat(item.food) or _is_avocado(item.food)
+            )
+        )
+    ):
+        codes.append("PORTION_FLOOR_OVERSHOOTS")
+    if any(_is_fixed_serving(item) for item in items) and (
+        kcal_short or kcal_over or not _within_macro_targets(totals, targets)
+    ):
+        codes.append("COMPLETE_DISH_FIXED")
+    gender = _FIT_GENDER.get()
+    if gender in {"male", "female"}:
+        floor = _kcal_floor(gender, float(targets.bmr))
+    else:
+        floor = max(1200, int(targets.bmr))
+    if totals["calories"] + 1 < floor:
+        codes.append("PLATE_BELOW_SAFETY_FLOOR")
+    return codes
+
+
+def _reason_warning(codes: list[str]) -> str | None:
+    if not codes:
+        return None
+    return " ".join(f"{code}. {_REASON_VI[code]}" for code in codes)
+
+
 def fit_meals_to_target(
     items: list[PickedItem],
     targets: NutritionTargets,
@@ -1401,11 +1953,43 @@ def fit_meals_to_target(
     fallback_fat: FoodView | None = None,
     tolerance: float = _MEAL_CALORIE_TOLERANCE,
     weight_kg: float | None = None,
+    gender: str | None = None,
 ) -> tuple[list[PickedItem], str | None]:
     """Scale portions so meal totals land within tolerance of target_calories."""
     if not items:
         return items, None
 
+    token_w = _FIT_WEIGHT.set(float(weight_kg) if weight_kg is not None else _FIT_WEIGHT.get())
+    token_k = _FIT_KCAL.set(int(targets.target_calories))
+    token_p = _FIT_PROTEIN.set(float(targets.protein_g))
+    gender_key = str(gender or "").strip().lower()
+    token_g = _FIT_GENDER.set(gender_key) if gender_key in {"male", "female"} else None
+    try:
+        return _fit_meals_locked(
+            items,
+            targets,
+            pool=pool,
+            fallback_fat=fallback_fat,
+            tolerance=tolerance,
+            weight_kg=weight_kg,
+        )
+    finally:
+        _FIT_WEIGHT.reset(token_w)
+        _FIT_KCAL.reset(token_k)
+        _FIT_PROTEIN.reset(token_p)
+        if token_g is not None:
+            _FIT_GENDER.reset(token_g)
+
+
+def _fit_meals_locked(
+    items: list[PickedItem],
+    targets: NutritionTargets,
+    *,
+    pool: list[FoodView] | None = None,
+    fallback_fat: FoodView | None = None,
+    tolerance: float = _MEAL_CALORIE_TOLERANCE,
+    weight_kg: float | None = None,
+) -> tuple[list[PickedItem], str | None]:
     scaled = _uniform_scale(items, targets)
     scaled = _bump_protein(scaled, targets)
 
@@ -1474,37 +2058,18 @@ def fit_meals_to_target(
             elif total_kcal > target * (1 + tolerance):
                 scaled = _trim_carb_over(scaled, targets)
 
-    scaled = _clamp_plate_grams(scaled)
     scaled = _balance_starch_and_oil(scaled, targets)
-    scaled = _clamp_plate_grams(scaled)
-    scaled = _nudge_extreme_protein(scaled, targets, weight_kg)
-
+    scaled = _enforce_portion_caps(scaled)
+    scaled = _top_up_within_caps(scaled, targets)
+    scaled = _balance_starch_share(scaled)
+    scaled = _enforce_portion_caps(scaled)
+    scaled = _maybe_second_snack(scaled, pool, targets)
+    scaled = _enforce_portion_caps(scaled)
     totals = _totals(scaled)
-    warning = None
-    if not _within_calorie_tolerance(totals["calories"], targets.target_calories, tolerance=tolerance):
-        target = max(targets.target_calories, 1)
-        pct = int(round(abs(totals["calories"] - target) / target * 100))
-        warning = _CALORIE_FIT_WARNING_VI.format(pct=pct)
-        logger.warning(
-            "meal calorie fit off target: got %.0f vs %d (%.0f%%)",
-            totals["calories"],
-            targets.target_calories,
-            abs(totals["calories"] - target) / target * 100,
-        )
-    if not _within_macro_targets(totals, targets):
-        if warning:
-            warning = f"{warning} {_MACRO_FIT_WARNING_VI}"
-        else:
-            warning = _MACRO_FIT_WARNING_VI
-        logger.warning(
-            "meal macro fit off target: P %.0f/%.0f F %.0f/%.0f C %.0f/%.0f",
-            totals["protein_g"],
-            targets.protein_g,
-            totals["fat_g"],
-            targets.fat_g,
-            totals["carbs_g"],
-            targets.carbs_g,
-        )
+    codes = _plate_reason_codes(scaled, totals, targets, pool)
+    warning = _reason_warning(codes)
+    if warning:
+        logger.warning("meal fit reasons: %s", warning)
     return scaled, warning
 
 
@@ -1558,6 +2123,16 @@ def _meals_to_items(
             )
         )
     return items
+
+
+def _strip_reason_notes(meal_notes: dict[str, str]) -> dict[str, str]:
+    cleaned: dict[str, str] = {}
+    for key, text in meal_notes.items():
+        note = text
+        for code, sentence in _REASON_VI.items():
+            note = note.replace(f"{code}. {sentence}", " ")
+        cleaned[key] = " ".join(note.split())
+    return cleaned
 
 
 def _append_fit_warning(meal_notes: dict[str, str], warning: str) -> dict[str, str]:
@@ -1630,11 +2205,44 @@ def build_day_templates(
     slots: list[MealSlot] = ["breakfast", "lunch", "dinner"]
     if any("fruit" in (food.roles or frozenset()) for food in pool):
         slots.append("snack")
-    templates: list[DayTemplate] = []
     n = max(1, min(3, count))
     pref = _relocate_fruit_picks(preferred_by_slot, pool) or {}
     has_complete = any(_is_complete_food(f) for f in pool)
-    for idx in range(n):
+    token_w = _FIT_WEIGHT.set(float(weight_kg) if weight_kg is not None else _FIT_WEIGHT.get())
+    token_k = _FIT_KCAL.set(int(targets.target_calories))
+    token_p = _FIT_PROTEIN.set(float(targets.protein_g))
+    try:
+        return _build_day_templates_locked(
+            pool,
+            targets,
+            slots=slots,
+            count=n,
+            pref=pref,
+            rotation_index=rotation_index,
+            fallback_fat=fallback_fat,
+            weight_kg=weight_kg,
+            has_complete=has_complete,
+        )
+    finally:
+        _FIT_WEIGHT.reset(token_w)
+        _FIT_KCAL.reset(token_k)
+        _FIT_PROTEIN.reset(token_p)
+
+
+def _build_day_templates_locked(
+    pool: list[FoodView],
+    targets: NutritionTargets,
+    *,
+    slots: list[MealSlot],
+    count: int,
+    pref: dict[str, list[int]],
+    rotation_index: int,
+    fallback_fat: FoodView | None,
+    weight_kg: float | None,
+    has_complete: bool,
+) -> list[DayTemplate]:
+    templates: list[DayTemplate] = []
+    for idx in range(count):
         used: set[int] = set()
         picked: list[PickedItem] = []
         for slot_i, slot in enumerate(slots):
@@ -1695,6 +2303,7 @@ def apply_meals_with_schedule(
     *,
     foods_by_id: dict[int, FoodView] | None = None,
     weight_kg: float | None = None,
+    gender: str | None = None,
 ) -> list[PlanDayIn]:
     if not days or not templates_by_kind:
         return days
@@ -1705,12 +2314,16 @@ def apply_meals_with_schedule(
         tmpl = templates_by_kind.get(kind) or next(iter(templates_by_kind.values()))
         day_targets = slot.targets if slot else None
         meals = [m.model_copy() for m in tmpl.meals]
-        meal_notes = dict(tmpl.meal_notes)
+        meal_notes = _strip_reason_notes(tmpl.meal_notes)
         if day_targets and foods_by_id:
             items = _meals_to_items(meals, foods_by_id)
             if items:
                 fitted, fit_warn = fit_meals_to_target(
-                    items, day_targets, pool=list(foods_by_id.values()), weight_kg=weight_kg
+                    items,
+                    day_targets,
+                    pool=list(foods_by_id.values()),
+                    weight_kg=weight_kg,
+                    gender=gender,
                 )
                 meals = _to_plan_meals(fitted)
                 if fit_warn:
@@ -1818,6 +2431,11 @@ def _session_to_dict(day: PlanDayIn) -> dict[str, Any]:
         "target_fat_g": day.target_fat_g,
         "meals": [m.model_dump() for m in day.meals],
         "meal_notes": dict(day.meal_notes or {}),
+        "fit_reasons": [
+            code
+            for code in _REASON_VI
+            if code in " ".join((day.meal_notes or {}).values())
+        ],
     }
 
 
@@ -1883,8 +2501,9 @@ def generate_meals_with_blocks(
             warning_vi="Kho thức ăn chưa đủ món an toàn để ráp thực đơn.",
             used_ai_pool=used_ai,
         )
-    pool = _pool_with_dishes(db, pool)
-    olive = _load_olive_oil(db)
+    if used_ai:
+        pool = _merge_complete_meals(pool, _selected_complete_dishes(db, payload))
+    olive = next((food for food in pool if _is_pure_oil(food)), None)
 
     from app.models.entities import Food
 
@@ -1902,6 +2521,7 @@ def generate_meals_with_blocks(
     gender = (payload.get("gender") or "male").lower()
     if gender not in {"male", "female"}:
         gender = "male"
+    gender_token = _FIT_GENDER.set(gender)
 
     for block in blocks:
         pref = None
@@ -1914,7 +2534,7 @@ def generate_meals_with_blocks(
             preferred=pref,
             rotation_index=rotation,
             fallback_fat=olive,
-            weight_kg=_payload_weight_kg(payload),
+            weight_kg=block.projected_weight_kg,
         )
         days_copy = [d.model_copy(deep=True) for d in template_days]
         applied = apply_meals_with_schedule(
@@ -1922,7 +2542,8 @@ def generate_meals_with_blocks(
             block.schedule,
             templates_by_kind,
             foods_by_id=foods_map,
-            weight_kg=_payload_weight_kg(payload),
+            weight_kg=block.projected_weight_kg,
+            gender=gender,
         )
         for m in rest_tpl.meals if rest_tpl else []:
             all_food_ids.add(int(m.food_id))
@@ -1965,24 +2586,31 @@ def generate_meals_with_blocks(
                     bmr=float(block.targets.bmr),
                     base=block.targets,
                 )
-                d_templates, _ = _templates_for_schedule(
+                d_templates, deload_rest_tpl = _templates_for_schedule(
                     pool,
                     deload_schedule,
                     preferred=pref,
                     rotation_index=rotation,
                     fallback_fat=olive,
+                    weight_kg=block.projected_weight_kg,
                 )
                 d_days = apply_meals_with_schedule(
                     [d.model_copy(deep=True) for d in template_days],
                     deload_schedule,
                     d_templates,
                     foods_by_id=foods_map,
+                    weight_kg=block.projected_weight_kg,
+                    gender=gender,
                 )
                 for d in d_days:
                     for m in d.meals:
                         all_food_ids.add(int(m.food_id))
+                for m in deload_rest_tpl.meals if deload_rest_tpl else []:
+                    all_food_ids.add(int(m.food_id))
                 insight["deload_sessions"] = [_session_to_dict(d) for d in d_days]
                 insight["deload_avg_target_calories"] = deload_avg
+                insight["_deload_rest_tpl"] = deload_rest_tpl
+                insight["_deload_schedule"] = deload_schedule
 
         block_insights.append(insight)
         if block.block_index == 0:
@@ -2007,15 +2635,24 @@ def generate_meals_with_blocks(
             preferred=rest_pref,
             rotation_index=int(insight["block_index"]),
             fallback_fat=olive,
+            weight_kg=block.projected_weight_kg,
         )
         rest_nut, rest_meals = _rest_insight_from_template(block.schedule, rest_tpl, foods_map)
         insight["rest_day_nutrition"] = rest_nut
         insight["rest_day_meals"] = rest_meals
+        deload_tpl = insight.pop("_deload_rest_tpl", None)
+        deload_schedule = insight.pop("_deload_schedule", None)
+        if deload_tpl is not None and deload_schedule is not None:
+            deload_nut, deload_meals = _rest_insight_from_template(
+                deload_schedule, deload_tpl, foods_map
+            )
+            insight["deload_rest_day_nutrition"] = deload_nut
+            insight["deload_rest_day_meals"] = deload_meals
 
     cadence = "theo pha (≈ mỗi tháng)" if (include_deload_meals or block_size >= 4) else "mỗi 2 tuần"
     warning = (
         f"Calo và khẩu phần điều chỉnh {cadence} theo cân dự kiến; "
-        "trong tuần vẫn cao hơn ngày tập strength, thấp hơn ngày nghỉ."
+        "ngày tập và ngày nghỉ dùng cùng mức calo."
     )
     if (include_deload_meals or block_size >= 4) and goal_n == "lose_weight":
         warning += " Tuần deload gần maintenance để phục hồi."
@@ -2024,6 +2661,7 @@ def generate_meals_with_blocks(
     else:
         warning = "Thực đơn ráp từ món bạn chọn — " + warning
 
+    _FIT_GENDER.reset(gender_token)
     return MealPlanResult(
         templates=list(first_templates.values()),
         warning_vi=warning,
@@ -2137,12 +2775,15 @@ def generate_meals(
             warning_vi="Kho thức ăn chưa đủ món an toàn để ráp thực đơn.",
             used_ai_pool=used_ai,
         )
-    pool = _pool_with_dishes(db, pool)
-    olive = _load_olive_oil(db)
+    if used_ai:
+        pool = _merge_complete_meals(pool, _selected_complete_dishes(db, payload))
+    olive = next((food for food in pool if _is_pure_oil(food)), None)
 
     foods_map = {f.id: f for f in pool}
     if olive is not None:
         foods_map.setdefault(olive.id, olive)
+    raw_gender = (payload.get("gender") or "male").lower()
+    gender_token = _FIT_GENDER.set(raw_gender if raw_gender in {"male", "female"} else "male")
     schedule: WeeklyCalorieSchedule | None = None
     templates_by_kind: dict[str, DayTemplate] = {}
     rest_day_template: DayTemplate | None = None
@@ -2193,12 +2834,13 @@ def generate_meals(
             )
         warning = (
             "Thực đơn theo loại buổi (strength/cardio/full body) + mẫu riêng ngày nghỉ; "
-            "calo thay đổi nhưng trung bình tuần giữ mục tiêu."
+            "ngày tập và ngày nghỉ dùng cùng mức calo."
         )
         if used_ai:
             warning = "Thực đơn mẫu từ nguyên liệu tươi — " + warning
         else:
             warning = "Thực đơn ráp từ món bạn chọn — " + warning
+        _FIT_GENDER.reset(gender_token)
         return MealPlanResult(
             templates=list(templates_by_kind.values()),
             warning_vi=warning,
@@ -2217,6 +2859,7 @@ def generate_meals(
         warning = "Thực đơn mẫu từ nguyên liệu tươi — lặp 2 mẫu trong tuần."
     else:
         warning = "Thực đơn ráp từ món bạn chọn — lặp 2 mẫu trong tuần."
+    _FIT_GENDER.reset(gender_token)
     return MealPlanResult(
         templates=templates,
         warning_vi=warning,

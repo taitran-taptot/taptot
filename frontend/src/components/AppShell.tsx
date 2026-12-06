@@ -8,6 +8,7 @@ import { AUTH_EVENT, LOGOUT_EVENT } from "@/lib/http";
 import { BRAND_SLOGAN } from "@/lib/brand";
 import {
   accountNavEntries,
+  accountRoleTitle,
   accountShellHref,
   accountTabFromLocation,
   isAccountShellPath,
@@ -26,6 +27,7 @@ import BrandWordmark from "./BrandWordmark";
 import BrandMark from "./BrandMark";
 import { brandRichText } from "./brandRichText";
 import Footer from "./Footer";
+import { SITE_COPY_DEFAULTS, fetchSitePageMedia, type SiteCopy } from "@/lib/sitePageMedia";
 
 interface NavItem {
   href: string;
@@ -59,6 +61,7 @@ const NAV: NavItem[] = [
       { href: "/thu-thach-100-ngay", label: "Thử thách 100 ngày" },
       { href: "/may-tinh-calo", label: "Máy tính calo" },
       { href: "/gop-y", label: "Góp ý" },
+      { href: "/cau-hoi-thuong-gap", label: "Câu hỏi thường gặp" },
     ],
   },
 ];
@@ -68,8 +71,37 @@ function isAccountTabActive(activeTab: string, item: AccountNavItem) {
 }
 
 /** Public top-nav — không nhồi Tìm HLV vào 5 tab */
-function buildPublicNav(): NavItem[] {
-  return [...NAV];
+function buildPublicNav(labels: SiteCopy["nav"] = SITE_COPY_DEFAULTS.nav): NavItem[] {
+  return NAV.map((item) => {
+    if (item.href === "/batdau") return { ...item, label: labels.start, short: labels.start };
+    if (item.href === "/ve-taptot") return { ...item, label: labels.about, short: labels.about };
+    if (item.href === "/mua-dung-cu") return { ...item, label: labels.shop, short: labels.shop };
+    if (item.href === "/bai-tap") {
+      return {
+        ...item,
+        label: labels.explore,
+        short: labels.explore,
+        children: [
+          { href: "/bai-tap", label: labels.explore_exercises },
+          { href: "/thuc-an", label: labels.explore_foods },
+          { href: "/kien-thuc", label: labels.explore_knowledge },
+        ],
+      };
+    }
+    return {
+      ...item,
+      label: labels.community,
+      short: labels.community,
+      children: [
+        { href: "/lien-he", label: labels.community_trainer },
+        { href: "/sukien", label: labels.community_events },
+        { href: "/thu-thach-100-ngay", label: labels.community_challenge },
+        { href: "/may-tinh-calo", label: labels.community_calories },
+        { href: "/gop-y", label: labels.community_feedback },
+        { href: "/cau-hoi-thuong-gap", label: labels.community_faq },
+      ],
+    };
+  });
 }
 
 function isActive(pathname: string, href: string, children?: { href: string }[]) {
@@ -208,6 +240,13 @@ function Icon({ href, className }: { href: string; className: string }) {
         <path d="m10 9 5 3-5 3z" />
       </>
     ),
+    "/quan-tri/cau-hoi": (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.5 9a2.5 2.5 0 1 1 3.2 2.4c-.8.3-1.2.8-1.2 1.6" />
+        <path d="M12 17h.01" />
+      </>
+    ),
     "/quan-tri/ma-qua-tang": (
       <>
         <rect x="4" y="4" width="16" height="16" rx="2" />
@@ -236,15 +275,6 @@ function HeaderUserMenu({ user }: { user: AuthUser }) {
 
   return (
     <div className="relative flex items-center gap-2">
-      {isNv(user.role) ? (
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
-        >
-          Đăng xuất
-        </button>
-      ) : null}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -252,6 +282,13 @@ function HeaderUserMenu({ user }: { user: AuthUser }) {
         title={user.email || ""}
       >
         {user.display_name || user.email}
+      </button>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        className="rounded-lg px-3 py-1.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+      >
+        Đăng xuất
       </button>
       {open && (
         <>
@@ -315,7 +352,11 @@ function AccountNavGroupBlock({
   onSelect: (tab: string) => void;
 }) {
   const childActive = group.items.some((item) => item.tab === activeTab);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(childActive);
+
+  useEffect(() => {
+    if (childActive) setOpen(true);
+  }, [activeTab, childActive]);
 
   return (
     <div>
@@ -352,20 +393,35 @@ function AccountNavGroupBlock({
 function AccountTabList({
   entries,
   activeTab,
+  role,
   onSelect,
   variant,
 }: {
   entries: AccountNavEntry[];
   activeTab: string;
+  role: string;
   onSelect: (tab: string) => void;
   variant: "side" | "mobile";
 }) {
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const roleTitle = accountRoleTitle(role);
+  const groupIdForTab = (tab: string) => {
+    const match = entries.find(
+      (entry) => entry.kind === "group" && entry.group.items.some((item) => item.tab === tab),
+    );
+    return match?.kind === "group" ? match.group.id : null;
+  };
+  const [openGroup, setOpenGroup] = useState<string | null>(() => groupIdForTab(activeTab));
+
+  useEffect(() => {
+    const next = groupIdForTab(activeTab);
+    if (next) setOpenGroup(next);
+  }, [activeTab, entries]);
 
   if (variant === "mobile") {
     const opened = entries.find((entry) => entry.kind === "group" && entry.group.id === openGroup);
     return (
       <nav className="mb-4 md:hidden" aria-label="Mục tài khoản">
+        {roleTitle ? <p className="mb-2 text-sm font-semibold text-slate-500">{roleTitle}</p> : null}
         <div className="flex gap-2 overflow-x-auto pb-1">
           {entries.map((entry) => {
             if (entry.kind === "tab") {
@@ -435,6 +491,7 @@ function AccountTabList({
         className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-1 overflow-y-auto rounded-2xl bg-white p-3 shadow-soft"
         aria-label="Mục tài khoản"
       >
+        {roleTitle ? <p className="px-3 pb-2 text-sm font-semibold text-slate-500">{roleTitle}</p> : null}
         {entries.map((entry) =>
           entry.kind === "tab" ? (
             <AccountTabButton key={entry.item.tab} item={entry.item} activeTab={activeTab} onSelect={onSelect} />
@@ -474,9 +531,9 @@ function AccountNavBody({
 
   return (
     <AccountTabProvider value={{ tab, setTab: selectTab, user }}>
-      <AccountTabList entries={entries} activeTab={tab} onSelect={selectTab} variant="side" />
+      <AccountTabList entries={entries} activeTab={tab} role={user.role} onSelect={selectTab} variant="side" />
       <div className="min-w-0 flex-1">
-        <AccountTabList entries={entries} activeTab={tab} onSelect={selectTab} variant="mobile" />
+        <AccountTabList entries={entries} activeTab={tab} role={user.role} onSelect={selectTab} variant="mobile" />
         <main className="min-w-0">{children}</main>
       </div>
     </AccountTabProvider>
@@ -562,8 +619,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [openNav, setOpenNav] = useState<string | null>(null);
+  const [navLabels, setNavLabels] = useState(SITE_COPY_DEFAULTS.nav);
   const [cartCount, setCartCount] = useState(0);
   const isAccount = isAccountRoute(pathname);
+
+  useEffect(() => {
+    let live = true;
+    void fetchSitePageMedia().then((media) => {
+      if (live) setNavLabels(media.site_copy.nav);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -702,11 +770,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const publicNav = buildPublicNav();
+  const publicNav = buildPublicNav(navLabels);
   const wideWhiteCanvas =
     pathname === "/ve-taptot" ||
     pathname === "/lien-he" ||
     pathname === "/gop-y" ||
+    pathname === "/cau-hoi-thuong-gap" ||
     pathname === "/thu-thach-100-ngay" ||
     pathname === "/sukien" ||
     pathname.startsWith("/sukien/");

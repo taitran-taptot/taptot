@@ -85,10 +85,10 @@ def test_admin_saves_and_reset_restores_default():
     headers = _bearer(admin_id, Role.ADMIN.value)
     denied = client.put("/api/v1/admin/site/legal/khieu-nai", json=DOC)
     assert denied.status_code in {401, 403}
-    staff_id = _user(Session, Role.HLV.value)
+    staff_id = _user(Session, Role.CTV.value)
     forbidden = client.put(
         "/api/v1/admin/site/legal/khieu-nai",
-        headers=_bearer(staff_id, Role.HLV.value),
+        headers=_bearer(staff_id, Role.CTV.value),
         json=DOC,
     )
     assert forbidden.status_code == 403

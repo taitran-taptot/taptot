@@ -181,7 +181,7 @@ export default function CatalogExerciseAdmin() {
   }
 
   if (!allowed) {
-    return <p className="py-12 text-center text-slate-500">Chỉ HLV và Admin mới vào được trang này.</p>;
+    return <p className="py-12 text-center text-slate-500">Chỉ cộng tác viên và Admin mới vào được trang này.</p>;
   }
 
   const canHide =
@@ -194,7 +194,7 @@ export default function CatalogExerciseAdmin() {
       <h1 className="text-2xl font-semibold text-slate-900">Quản trị bài tập</h1>
       <p className="mt-1 text-sm text-slate-500">
         Sửa metadata generator V1.6 (pattern, role, venue, độ khó, dụng cụ). Ẩn bài = tắt active, không xóa cứng.
-        HLV chỉ ẩn được bài do mình thêm.
+        Cộng tác viên chỉ ẩn được bài do mình thêm.
       </p>
 
       <div className="mt-4 flex gap-2">

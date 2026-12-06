@@ -37,6 +37,7 @@ import {
   recommendedBmiChallengePace,
 } from "@/lib/nutrition";
 import type { Activity, Food, Gender, WeightGoal } from "@/lib/types";
+import { wizardAgeError } from "@/lib/wizardAge";
 import {
   collapsePublicEquipmentKeys,
   collapseToWizardEquipmentGroups,
@@ -58,6 +59,7 @@ import {
 } from "@/lib/sessionPolicy";
 import { FOUNDATION_WIZARD_INTRO } from "@/lib/directionTreeContent";
 import BrandHero from "@/components/BrandHero";
+import { usePageHeader } from "@/lib/usePageHeader";
 import BrandWordmark from "@/components/BrandWordmark";
 import { brandRichText } from "@/components/brandRichText";
 import DirectionTree from "@/components/DirectionTree";
@@ -382,6 +384,7 @@ export default function PlanAiBuilder({
   initialGiftCode?: string;
   codeFromPath?: boolean;
 } = {}) {
+  const startHeader = usePageHeader("start");
   const router = useRouter();
   const pathname = usePathname();
   const skipDurationSyncRef = useRef(false);
@@ -933,11 +936,8 @@ export default function PlanAiBuilder({
   }
 
   function validatePersonalization(): string | null {
-    const ageRaw = age.trim();
-    if (!ageRaw) return "Vui lòng nhập tuổi.";
-    if (!/^\d+$/.test(ageRaw)) return "Tuổi chỉ gồm số nguyên, không thập phân hay ký tự lạ.";
-    const a = Number(ageRaw);
-    if (a < 16 || a > 150) return "Tuổi phải từ 16 đến 150.";
+    const ageError = wizardAgeError(age);
+    if (ageError) return ageError;
 
     const heightRaw = height.trim();
     if (!heightRaw) return "Vui lòng nhập chiều cao.";
@@ -1338,7 +1338,7 @@ export default function PlanAiBuilder({
   return (
     <section className="space-y-6">
       {loading && <GenerationOverlay elapsed={genElapsed} />}
-      <BrandHero title="Bắt đầu" />
+      <BrandHero title={startHeader.title} subtitle={startHeader.subtitle} imageUrl={startHeader.image_url} />
       {giftLookup?.valid ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 px-3 py-2.5">
             <p className="text-sm text-brand-900">
@@ -1428,7 +1428,7 @@ export default function PlanAiBuilder({
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
-                    placeholder="16–150"
+                    placeholder="0–65"
                     value={age}
                     onChange={(e) => setAge(sanitizeIntegerInput(e.target.value, 3))}
                   />

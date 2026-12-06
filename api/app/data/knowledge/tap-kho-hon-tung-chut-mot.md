@@ -2,7 +2,7 @@
 
 > Mức: **Cơ bản** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
 
-**Việc bài này làm:** Hiểu vì sao bài quen dần trở nên dễ, và cách tăng thử thách từng chút khi mới tập.
+Bài này giải thích vì sao bài quen dần trở nên dễ, và cách tăng thử thách từng chút khi mới tập.
 
 Khi mức tạ không còn tăng mỗi tuần, cách tiếp tục tiến bộ nằm ở bài **Làm bài khó hơn khi đã không tăng tạ mỗi tuần**.
 

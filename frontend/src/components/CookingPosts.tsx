@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cookingPostsApi } from "@/lib/cookingPostsApi";
-import { cookPostHref, COOK_HREF, FOOD_AI_REFERENCE_NOTE } from "@/lib/foodRoutes";
+import BrandHero from "@/components/BrandHero";
+import { usePageHeader } from "@/lib/usePageHeader";
+import { cookPostHref, COOK_HREF } from "@/lib/foodRoutes";
 import { mediaUrl, viNum } from "@/lib/labels";
 import type { CookingPost } from "@/lib/types";
 import FoodBrowseTabs from "./FoodBrowseTabs";
-import BrandHero from "@/components/BrandHero";
-import { brandRichText } from "@/components/brandRichText";
 
 const PAGE_SIZE = 9;
 
@@ -45,6 +45,7 @@ function postDetailHref(basePath: string, slug: string): string {
 }
 
 export default function CookingPosts({ basePath = "/cach-nau" }: { basePath?: string }) {
+  const cookingHeader = usePageHeader("cooking");
   const [items, setItems] = useState<CookingPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -104,9 +105,7 @@ export default function CookingPosts({ basePath = "/cach-nau" }: { basePath?: st
 
   return (
     <section>
-      <BrandHero title="Cách nấu món ăn ngon" className="mb-6" wide>
-        <p className="mt-4 text-sm leading-relaxed text-white/85 lg:whitespace-nowrap lg:text-[13px]">{brandRichText(FOOD_AI_REFERENCE_NOTE)}</p>
-      </BrandHero>
+      <BrandHero title={cookingHeader.title} subtitle={cookingHeader.subtitle} imageUrl={cookingHeader.image_url} className="mb-6" wide />
 
       <FoodBrowseTabs />
 

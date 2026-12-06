@@ -690,9 +690,26 @@ def test_ring_push_gates_ignore_gender_and_experience():
     assert "Ring Dip" in strong[1]
     assert mid[0] == ["Ring Push-Up"]
     assert all("Ring Dip" not in slot for slot in mid)
-    assert weak[0] == ["Push Up"]
+    assert weak[0][0] == "Wall Push-up"
+    assert "Bodyweight Knee Push Ups" in weak[0]
     assert ["Ring Push-Up"] not in weak
     assert all("Ring Dip" not in slot for slot in weak)
+    assert all("Pike Push-Up" not in slot for slot in weak)
+    assert all("Diamond Push Ups" not in slot for slot in weak)
+    assert all("Ring Chest Fly" not in slot for slot in weak)
+    knee = _ens(
+        bar_rings_slots(
+            "push",
+            pushups_max=16,
+            pullups_max=0,
+            experience_level=1,
+            slots=resistance_slot_count(60),
+            pushup_variant="knee",
+        )
+    )
+    assert knee[0][0] == "Bodyweight Knee Push Ups"
+    assert "Wall Push-up" in knee[0]
+    assert all("Ring Dip" not in slot for slot in knee)
     assert not is_home_denied_exercise(
         name_en="Ring Dip",
         name_vi="Dip vòng treo",
@@ -704,7 +721,7 @@ def test_ring_push_gates_ignore_gender_and_experience():
     )
 
 
-def test_ring_legs_always_use_bulgarian_and_hamstring():
+def test_ring_legs_follow_squat_and_experience_gate():
     trained = _ens(
         bar_rings_slots(
             "legs",
@@ -712,6 +729,7 @@ def test_ring_legs_always_use_bulgarian_and_hamstring():
             pullups_max=0,
             experience_level=2,
             slots=resistance_slot_count(45),
+            squats_max=31,
         )
     )
     newer = _ens(
@@ -721,15 +739,17 @@ def test_ring_legs_always_use_bulgarian_and_hamstring():
             pullups_max=0,
             experience_level=1,
             slots=resistance_slot_count(45),
+            squats_max=40,
         )
     )
     hour = _ens(
         bar_rings_slots(
             "legs",
-            pushups_max=8,
+            pushups_max=0,
             pullups_max=0,
             experience_level=1,
             slots=resistance_slot_count(60),
+            squats_max=0,
         )
     )
     assert [slot[0] for slot in trained] == [
@@ -739,13 +759,17 @@ def test_ring_legs_always_use_bulgarian_and_hamstring():
         "Walking Lunge",
         "Glute Bridge",
     ]
-    assert [slot[0] for slot in newer] == [slot[0] for slot in trained]
-    assert [slot[0] for slot in hour][:3] == [
+    assert [slot[0] for slot in newer] == [
         "Bodyweight Squat",
-        "Bulgarian Ring Squat",
-        "Ring Hamstring Curl",
+        "Glute Bridge",
+        "Walking Lunge",
+        "Glute Bridge",
+        "Standing Calf Raise",
     ]
-    assert hour[3][0] == "Walking Lunge"
+    assert "Bulgarian Ring Squat" not in [name for slot in hour for name in slot]
+    assert "Ring Hamstring Curl" not in [name for slot in hour for name in slot]
+    assert hour[0][0] == "Bodyweight Squat"
+    assert hour[1][0] == "Glute Bridge"
 
 
 def _db_catalog(names):
@@ -932,8 +956,21 @@ def test_bar_rings_accessories_rotate_keep_test_lifts():
     assert pull0[0] == "Pull Ups"
     assert pull1[0] == "Pull Ups"
     assert pull0[1] == "Ring Row"
-    assert pull1[1] == "Ring Face-down Row"
+    assert pull1[1] == "Pull Ups"
     assert pull0[2] != pull1[2]
+    weak_pull = [slot[0] for slot in _ens(
+        bar_rings_slots(
+            "pull",
+            pushups_max=0,
+            pullups_max=0,
+            experience_level=1,
+            slots=4,
+            variety=0,
+        )
+    )]
+    assert weak_pull[0] == "Ring Row"
+    assert "Pull Ups" not in weak_pull
+    assert "Ring Pull-Up" not in weak_pull
 
 
 def _rings_catalog():
@@ -958,6 +995,9 @@ def _rings_catalog():
         "Ring Hamstring Curl",
         "Walking Lunge",
         "Glute Bridge",
+        "Frog Pump",
+        "Pause Squat",
+        "Bulgarian Split Squat",
         "Standing Calf Raise",
         "Single Leg Glute Bridge",
         "Bodyweight Alternating Reverse Lunges",
@@ -1165,7 +1205,11 @@ def test_rotate_ring_leg_finisher_across_weeks():
         days,
         db,
         equipment_slugs=["gymnastic-rings", "pull-up-bar"],
-        fitness_baseline={"test_kit": "bar_rings"},
+        fitness_baseline={
+            "test_kit": "bar_rings",
+            "experience_level": 2,
+            "squats_max": 31,
+        },
         session_minutes=60,
         meta_by_id={},
         home_session=True,
@@ -1177,6 +1221,52 @@ def test_rotate_ring_leg_finisher_across_weeks():
     assert days[1].exercises[1].exercise_id == ids["Bulgarian Ring Squat"]
     assert days[1].exercises[2].exercise_id == ids["Ring Hamstring Curl"]
     assert days[1].exercises[3].exercise_id == ids["Bodyweight Alternating Reverse Lunges"]
+    db.close()
+
+
+def test_challenge_ring_legs_rotate_bodyweight_by_week():
+    db, ids = _rings_catalog()
+
+    def cloned_legs(day_number: int) -> PlanDayIn:
+        return PlanDayIn(
+            day_number=day_number,
+            split_role="legs",
+            exercises=[
+                PlanExerciseIn(exercise_id=ids["Bodyweight Squat"], sets=3, reps="8-12", section="main"),
+                PlanExerciseIn(exercise_id=ids["Bulgarian Ring Squat"], sets=3, reps="8-12", section="main"),
+                PlanExerciseIn(exercise_id=ids["Ring Hamstring Curl"], sets=3, reps="8-12", section="main"),
+                PlanExerciseIn(exercise_id=ids["Glute Bridge"], sets=3, reps="8-12", section="main"),
+            ],
+        )
+
+    days = [cloned_legs(n) for n in (3, 6, 9, 12, 15)]
+    rotate_db_accessories_across_days(
+        days,
+        db,
+        equipment_slugs=["gymnastic-rings", "pull-up-bar"],
+        fitness_baseline={
+            "test_kit": "bar_rings",
+            "squats_max": 34,
+            "experience_level": 2,
+        },
+        session_minutes=60,
+        meta_by_id={},
+        home_session=True,
+        challenge_session=True,
+        sessions_per_week=3,
+    )
+    fourth = [day.exercises[3].exercise_id for day in days]
+    assert fourth == [
+        ids["Glute Bridge"],
+        ids["Frog Pump"],
+        ids["Pause Squat"],
+        ids["Bulgarian Split Squat"],
+        ids["Glute Bridge"],
+    ]
+    for day in days:
+        assert day.exercises[0].exercise_id == ids["Bodyweight Squat"]
+        assert day.exercises[1].exercise_id == ids["Bulgarian Ring Squat"]
+        assert day.exercises[2].exercise_id == ids["Ring Hamstring Curl"]
     db.close()
 
 
@@ -1597,14 +1687,95 @@ def test_challenge_kind_list_phase0_vs_phase1():
     assert challenge_strength_kinds("pull", 1) == ["back", "back", "rear", "rear", "biceps"]
     assert challenge_strength_kinds("legs", 0) == ["legs", "quad"]
     assert challenge_strength_kinds("legs", 2) == ["legs", "quad", "ham"]
-    assert kit_kind_list("dumbbell", "legs", 4, phase_index=0) == ["legs", "quad", "sumo"]
-    assert kit_kind_list("dumbbell", "legs", 4, phase_index=1) == ["legs", "quad", "ham"]
+    assert kit_kind_list("bar_rings", "legs", 4, phase_index=0) == [
+        "legs",
+        "quad",
+        "ham",
+        "bw",
+    ]
+    assert kit_kind_list("bar_rings", "legs", 4, phase_index=2) == [
+        "legs",
+        "quad",
+        "ham",
+        "bw",
+    ]
+
+    def _leg_names(variety: int, phase: int) -> list[str]:
+        slots = bar_rings_slots(
+            "legs",
+            pushups_max=20,
+            pullups_max=8,
+            experience_level=2,
+            slots=4,
+            variety=variety,
+            phase_index=phase,
+            squats_max=40,
+        )
+        return [slot[0][0] for slot in slots]
+
+    beginner = [
+        slot[0][0]
+        for slot in bar_rings_slots(
+            "legs",
+            pushups_max=0,
+            pullups_max=0,
+            experience_level=1,
+            slots=4,
+            variety=0,
+            phase_index=0,
+            squats_max=0,
+        )
+    ]
+    assert beginner[0] == "Bodyweight Squat"
+    assert "Bulgarian Ring Squat" not in beginner
+    assert "Ring Hamstring Curl" not in beginner
+    assert "Glute Bridge" in beginner
+
+    assert _leg_names(0, 0) == [
+        "Bodyweight Squat",
+        "Bulgarian Ring Squat",
+        "Ring Hamstring Curl",
+        "Glute Bridge",
+    ]
+    assert _leg_names(1, 0)[3] == "Frog Pump"
+    assert _leg_names(2, 0)[3] == "Pause Squat"
+    assert _leg_names(3, 1)[3] == "Bulgarian Split Squat"
+    assert _leg_names(4, 1)[3] == "Glute Bridge"
+    assert "Split Squat Isometric Hold" not in _leg_names(0, 0)
+    assert kit_kind_list("dumbbell", "legs", 4, phase_index=0) == ["legs", "quad", "hinge"]
+    assert kit_kind_list("dumbbell", "legs", 4, phase_index=1) == [
+        "legs",
+        "quad",
+        "ham",
+        "calf",
+    ]
     p1_legs = gear_plan("dumbbell", "legs", 4, phase_index=0)
-    assert [kind for kind, _c in p1_legs] == ["legs", "quad", "sumo"]
-    assert p1_legs[2][1][0][0] == "Dumbbell Sumo Squat"
+    assert [kind for kind, _c in p1_legs] == ["legs", "quad", "hinge"]
+    assert p1_legs[2][1][0][0] == "Kickstand Dumbbell Romanian Deadlift"
     p2_legs = gear_plan("dumbbell", "legs", 4, phase_index=1)
-    assert [kind for kind, _c in p2_legs] == ["legs", "quad", "ham"]
+    assert [kind for kind, _c in p2_legs] == ["legs", "quad", "ham", "calf"]
     assert "sumo" not in [kind for kind, _c in p2_legs]
+    assert kit_kind_list("dumbbell", "pull", 5, phase_index=1) == [
+        "back",
+        "back",
+        "rear",
+        "row_support",
+        "biceps",
+    ]
+    p2_pull = gear_plan("dumbbell", "pull", 5, phase_index=1)
+    assert [kind for kind, _c in p2_pull] == [
+        "back",
+        "back",
+        "rear",
+        "row_support",
+        "biceps",
+    ]
+    assert p2_pull[3][1][0][0] == "Chest-Supported Dumbbell Row"
+    assert [kind for kind, _c in gear_plan("dumbbell", "pull", 4, phase_index=0)].count("rear") == 1
+    band_p2 = gear_plan("band", "push", 5, phase_index=1)
+    shoulder = [name for kind, cands in band_p2 if kind == "shoulder" for name, _vi in cands]
+    assert shoulder[0] == "Band Overhead Press"
+    assert "Band Front Raise" not in shoulder
     assert kit_kind_list("band", "legs", 4, phase_index=0) == [
         "legs",
         "quad",
@@ -1657,6 +1828,22 @@ def test_challenge_kind_list_phase0_vs_phase1():
         "Ring Dip",
         "Pike Push-Up",
         "Ring Chest Fly",
+        "Ring Triceps Extension",
+    ]
+    easy_p2 = bar_rings_slots(
+        "push",
+        pushups_max=None,
+        pullups_max=0,
+        experience_level=1,
+        slots=5,
+        phase_index=1,
+        session_minutes=45,
+    )
+    assert [slot[0][0] for slot in easy_p2] == [
+        "Wall Push-up",
+        "Ring Chest Fly",
+        "Bodyweight Knee Push Ups",
+        "Incline Push Up",
         "Ring Triceps Extension",
     ]
 
@@ -1758,5 +1945,280 @@ def test_bump_focus_p3_prefers_chest_accessory():
     assert day.exercises[0].sets == 3
     assert day.exercises[1].sets == 4
     assert day.exercises[2].sets == 3
+
+
+def test_beginner_rings_avoid_skills_they_have_not_earned():
+    from app.services.workout_generation.bar_rings_dose import bar_rings_working_reps
+
+    zero_push = _ens(
+        bar_rings_slots(
+            "upper",
+            pushups_max=0,
+            pullups_max=None,
+            experience_level=1,
+            slots=4,
+            phase_index=0,
+            squats_max=0,
+        )
+    )
+    names = [name for slot in zero_push for name in slot]
+    assert "Wall Push-up" in names
+    assert "Pike Push-Up" not in names
+    assert "Ring Dip" not in names
+    assert "Diamond Push Ups" not in names
+    assert "Pull Ups" not in names
+    push = {"name_en": "Push Up", "name_vi": "Chống đẩy", "movement_role": "compound"}
+    squat = {
+        "name_en": "Bodyweight Squat",
+        "name_vi": "Ngồi xổm không tạ",
+        "movement_role": "compound",
+    }
+    assert bar_rings_working_reps(push, {"pushups_max": 0}) == (2, 6)
+    assert bar_rings_working_reps(squat, {"squats_max": 0}) == (2, 6)
+    wall = {"name_en": "Wall Push-up", "name_vi": "Chống đẩy tường", "movement_role": "compound"}
+    assert bar_rings_working_reps(wall, {"pushups_max": 0}) == (8, 12)
+    knee_name = {
+        "name_en": "Bodyweight Knee Push Ups",
+        "name_vi": "Chống đẩy chống gối",
+        "movement_role": "compound",
+    }
+    assert bar_rings_working_reps(knee_name, {"pushups_max": 0}) == (2, 6)
+    assert bar_rings_working_reps(
+        knee_name, {"pushups_max": 0, "pushup_variant": "knee"}
+    ) == (2, 6)
+    one = bar_rings_working_reps(knee_name, {"pushups_max": 1})
+    assert one is not None and one[1] >= 6
+    knee16 = bar_rings_working_reps(
+        knee_name, {"pushups_max": 16, "pushup_variant": "knee"}
+    )
+    assert knee16 is not None and knee16[1] >= 8
+    failed_knee = _ens(
+        bar_rings_slots(
+            "push",
+            pushups_max=0,
+            pullups_max=0,
+            experience_level=1,
+            slots=4,
+            pushup_variant="knee",
+        )
+    )
+    assert failed_knee[0][0] == "Wall Push-up"
+    band = {
+        "name_en": "Band Glute Bridge",
+        "name_vi": "Cầu mông với dây",
+        "movement_role": "compound",
+    }
+    assert bar_rings_working_reps(band, {"squats_max": 0}) is None
+
+
+def test_saved_home_plan_keeps_beginner_female_load():
+    from app.services.plan_service import _rotate_expanded_db_accessories, _saved_plan_goal
+
+    assert _saved_plan_goal({"inputs": {"goal": "gain_muscle"}}) == "gain_muscle"
+    assert _saved_plan_goal({"goal": "lose_weight", "inputs": {"goal": "gain_muscle"}}) == (
+        "lose_weight"
+    )
+    db, ids = _db_catalog(["Dumbbell Bench Press", "Dumbbell Goblet Squat"])
+    bench = ids["Dumbbell Bench Press"]
+    squat = ids["Dumbbell Goblet Squat"]
+    days = [
+        PlanDayIn(
+            day_number=1,
+            split_role="push",
+            exercises=[
+                PlanExerciseIn(exercise_id=bench, sets=3, reps="8-12", section="main"),
+            ],
+        ),
+        PlanDayIn(
+            day_number=2,
+            split_role="legs",
+            exercises=[
+                PlanExerciseIn(exercise_id=squat, sets=3, reps="8-12", section="main"),
+            ],
+        ),
+    ]
+    insights = {
+        "inputs": {
+            "location": "home",
+            "gender_vi": "Nữ",
+            "experience_level": 1,
+            "equipment_list": ["dumbbell"],
+            "fitness_baseline": {"test_kit": "dumbbell"},
+            "goal": "gain_muscle",
+        },
+        "session_minutes": 45,
+        "sessions_per_week": 3,
+        "volume_meta": {
+            str(bench): {
+                "name_en": "Dumbbell Bench Press",
+                "name_vi": "Đẩy ngực tạ đơn",
+                "movement_role": "compound",
+                "movement_pattern": "h_push",
+            },
+            str(squat): {
+                "name_en": "Dumbbell Goblet Squat",
+                "name_vi": "Ngồi xổm ôm tạ đơn",
+                "movement_role": "compound",
+                "movement_pattern": "squat",
+            },
+        },
+    }
+    _rotate_expanded_db_accessories(db, days, insights_json=insights)
+    press = days[0].exercises[0].set_prescriptions[0].load_note_vi
+    squat_note = days[1].exercises[0].set_prescriptions[0].load_note_vi
+    assert "2.5" in press or "2,5" in press
+    assert "7.5" not in press and "7,5" not in press
+    assert "5kg" in squat_note or "5 kg" in squat_note
+    db.close()
+
+
+def test_zero_squat_leg_reps_stay_low_with_load_hints():
+    from types import SimpleNamespace
+
+    from app.services.workout_generation.dose_bounds import apply_challenge_leg_reps
+    from app.services.workout_generation.load_estimate import apply_challenge_load
+
+    base = apply_challenge_load(
+        {"test_kit": "bar_rings", "squats_max": 0},
+        equipment_list=["pull-up-bar", "gymnastic-rings"],
+        experience_level=1,
+        easy=True,
+    )
+    day = SimpleNamespace(
+        split_role="legs",
+        exercises=[
+            SimpleNamespace(
+                exercise_id=1,
+                section="main",
+                reps="8-12",
+                set_prescriptions=None,
+            )
+        ],
+    )
+    apply_challenge_leg_reps(
+        [day],
+        fitness_baseline=base,
+        meta_by_id={
+            1: {
+                "name_en": "Bodyweight Squat",
+                "name_vi": "Ngồi xổm không tạ",
+                "movement_role": "compound",
+                "movement_pattern": "squat",
+            }
+        },
+        experience_level=1,
+    )
+    assert day.exercises[0].reps == "2-6"
+    day.exercises[0].reps = "9"
+    apply_challenge_leg_reps(
+        [day],
+        fitness_baseline=base,
+        meta_by_id={
+            1: {
+                "name_en": "Bodyweight Squat",
+                "name_vi": "Ngồi xổm không tạ",
+                "movement_role": "compound",
+                "movement_pattern": "squat",
+            }
+        },
+        experience_level=1,
+    )
+    assert day.exercises[0].reps == "9"
+
+
+def test_catalog_knee_name_resolves_and_beginner_pull_keeps_curl():
+    from app.services.plan_service import _rotate_expanded_db_accessories
+    from app.services.workout_generation.kit_schedule import _lookup_named
+
+    db, ids = _db_catalog(
+        [
+            "Wall Push-up",
+            "Bodyweight Knee Push Ups",
+            "Ring Row",
+            "Ring Rear Delt Fly",
+            "Ring Face Pull",
+            "Ring Biceps Curl",
+        ]
+    )
+    found = _lookup_named(db, [("Knee Push-up", "Chống đẩy gối"), ("Bodyweight Knee Push Ups", "Chống đẩy chống gối")])
+    assert found is not None
+    assert found.id == ids["Bodyweight Knee Push Ups"]
+    day = PlanDayIn(
+        day_number=1,
+        split_role="pull",
+        exercises=[
+            PlanExerciseIn(exercise_id=ids["Ring Row"], sets=3, reps="8-12", section="main"),
+        ],
+    )
+    apply_kit_mains(
+        day,
+        db,
+        equipment_slugs=["pull-up-bar", "gymnastic-rings"],
+        fitness_baseline={"test_kit": "bar_rings", "pushups_max": 0},
+        experience_level=1,
+        session_minutes=45,
+        meta_by_id={},
+        home_session=True,
+        challenge_session=True,
+        phase_index=0,
+    )
+    _rotate_expanded_db_accessories(
+        db,
+        [day],
+        insights_json={
+            "challenge_100_days": True,
+            "session_minutes": 45,
+            "sessions_per_week": 3,
+            "inputs": {
+                "location": "home",
+                "experience_level": 1,
+                "equipment_list": ["pull-up-bar", "gymnastic-rings"],
+                "fitness_baseline": {"test_kit": "bar_rings", "pushups_max": 0},
+            },
+        },
+    )
+    saved = [ex.exercise_id for ex in day.exercises if ex.section == "main"]
+    assert ids["Ring Biceps Curl"] in saved
+    assert ids["Pull Ups"] not in saved if "Pull Ups" in ids else True
+    db.close()
+
+
+def test_saved_load_uses_claimed_level_not_effective_level():
+    from app.services.plan_service import _rotate_expanded_db_accessories
+
+    db, ids = _db_catalog(["Dumbbell Bench Press"])
+    bench = ids["Dumbbell Bench Press"]
+    day = PlanDayIn(
+        day_number=1,
+        split_role="push",
+        exercises=[PlanExerciseIn(exercise_id=bench, sets=3, reps="8-12", section="main")],
+    )
+    _rotate_expanded_db_accessories(
+        db,
+        [day],
+        insights_json={
+            "session_minutes": 45,
+            "inputs": {
+                "location": "home",
+                "gender": "female",
+                "experience_level": 1,
+                "claimed_experience_level": 2,
+                "equipment_list": ["dumbbell"],
+                "fitness_baseline": {"test_kit": "dumbbell"},
+            },
+            "volume_meta": {
+                str(bench): {
+                    "name_en": "Dumbbell Bench Press",
+                    "name_vi": "Đẩy ngực tạ đơn",
+                    "movement_role": "compound",
+                    "movement_pattern": "h_push",
+                }
+            },
+        },
+    )
+    note = day.exercises[0].set_prescriptions[0].load_note_vi
+    assert "5kg" in note or "5 kg" in note
+    assert "2.5" not in note and "2,5" not in note
+    db.close()
 
 

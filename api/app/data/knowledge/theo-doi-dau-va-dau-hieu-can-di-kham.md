@@ -2,7 +2,7 @@
 
 > Mức: **Cơ bản** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
 
-**Việc bài này làm:** Nhận ra cảm giác nào chỉ cần chỉnh buổi tập, và dấu hiệu nào nên đi khám.
+Bài này giúp bạn nhận ra cảm giác nào chỉ cần chỉnh buổi tập, và dấu hiệu nào nên đi khám.
 
 Cách hiểu mỏi cơ sau buổi tập, và khi nào vẫn tập tiếp, nằm ở bài **Mỏi cơ sau tập và đau cần dừng**.
 

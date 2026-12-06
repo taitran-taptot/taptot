@@ -11,10 +11,10 @@ from app.services.workout_generation.session_duration import (
 )
 
 GOAL_VI = {
-    "lose_weight": "Giảm cân",
+    "lose_weight": "Giảm cân/Giảm mỡ",
     "maintain": "Giữ cân",
-    "gain_weight": "Tăng cân",
-    "gain_muscle": "Tăng cơ",
+    "gain_weight": "Tăng cân/Tăng cơ",
+    "gain_muscle": "Tăng cân/Tăng cơ",
 }
 
 EXTRA_GOAL_VI = {

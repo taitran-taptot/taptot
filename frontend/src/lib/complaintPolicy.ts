@@ -5,11 +5,11 @@ import {
 import type { LegalSection } from "@/lib/legalMeta";
 
 export const COMPLAINT_TITLE = "Tiếp nhận và giải quyết khiếu nại";
-export const COMPLAINT_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 18 tháng 11 năm 2026.";
-export const COMPLAINT_VERSION = "2026-11-18";
+export const COMPLAINT_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 29 tháng 11 năm 2026.";
+export const COMPLAINT_VERSION = "2026-11-29";
 
 export const COMPLAINT_INTRO =
-  "Trang này là cách gửi phản ánh, yêu cầu và khiếu nại về phụ kiện, lịch tập, thực đơn và dữ liệu cá nhân. Thời hạn trả lời dưới đây là cam kết vận hành của TAPTOT, không phải thời hạn do luật ấn định.";
+  "Trang này là cách gửi phản ánh, yêu cầu và khiếu nại về phụ kiện, lịch tập, thực đơn và dữ liệu cá nhân. Mốc 3 ngày và 15 ngày là cam kết vận hành của TAPTOT. Yêu cầu thương lượng của người tiêu dùng được tiếp nhận và đưa vào thương lượng trong 7 ngày làm việc. Nếu luật hoặc cơ quan nhà nước đặt thời hạn ngắn hơn, thời hạn đó được áp dụng.";
 
 export const COMPLAINT_SECTIONS: LegalSection[] = [
   {
@@ -47,9 +47,11 @@ export const COMPLAINT_SECTIONS: LegalSection[] = [
     id: "4",
     title: "Thời hạn cam kết",
     paragraphs: [
-      "Chúng tôi xác nhận đã nhận yêu cầu trong 3 ngày làm việc kể từ khi email, Zalo hoặc form tới nơi.",
-      "Chúng tôi trả lời hướng xử lý trong 15 ngày làm việc kể từ khi nhận đủ thông tin để đối soát. Nếu thiếu ảnh, mã đơn hoặc biên lai, thời hạn tính từ lúc bạn gửi bổ sung.",
-      "Hai mốc này là cam kết của TAPTOT. Nếu luật hoặc cơ quan nhà nước đặt thời hạn ngắn hơn cho một vụ việc cụ thể, thời hạn đó được áp dụng.",
+      "Nếu yêu cầu của bạn là khiếu nại của người tiêu dùng và bạn muốn thương lượng, TAPTOT tiếp nhận và tiến hành thương lượng trong 7 ngày làm việc kể từ khi nhận đủ nội dung yêu cầu.",
+      "Với yêu cầu hỗ trợ không thuộc diện thương lượng đó, chúng tôi xác nhận đã nhận yêu cầu trong 3 ngày làm việc kể từ khi email, Zalo hoặc form tới nơi.",
+      "Với yêu cầu hỗ trợ đó, chúng tôi trả lời hướng xử lý trong 15 ngày làm việc kể từ khi nhận đủ thông tin để đối soát. Nếu thiếu ảnh, mã đơn hoặc biên lai, thời hạn tính từ lúc bạn gửi bổ sung. Mốc 15 ngày không dùng cho yêu cầu thương lượng của người tiêu dùng.",
+      "Sản phẩm đứt, bung, gãy hoặc có dấu hiệu có thể gây chấn thương được xử lý trước. TAPTOT không chờ hết 15 ngày để báo cách ngừng dùng và phương án đổi hoặc thu hồi.",
+      "Nếu luật hoặc cơ quan nhà nước đặt thời hạn ngắn hơn cho một vụ việc cụ thể, thời hạn đó được áp dụng.",
     ],
   },
   {

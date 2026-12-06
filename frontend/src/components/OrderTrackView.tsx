@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { formatVnd } from "@/lib/labels";
+import { orderPayableVnd } from "@/lib/shopMoney";
 import { shopApi } from "@/lib/shopApi";
 import type { ShopOrder } from "@/lib/types";
 
@@ -33,7 +34,7 @@ function OrderDetail({ order }: { order: ShopOrder }) {
     <div className="rounded-2xl bg-white p-5 shadow-soft ring-1 ring-slate-100">
       <p className="text-lg font-bold text-slate-900">{order.public_code}</p>
       <p className="mt-1 text-sm text-slate-500">
-        {STATUS_LABEL[order.order_status] || order.order_status} · {formatVnd(order.total_vnd)}
+        {STATUS_LABEL[order.order_status] || order.order_status} · {formatVnd(orderPayableVnd(order))}
         {order.created_at ? ` · ${formatOrderDate(order.created_at)}` : ""}
       </p>
       {order.order_status !== "cancelled" && order.order_status !== "returned" ? (

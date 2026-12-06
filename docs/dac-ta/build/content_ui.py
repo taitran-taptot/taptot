@@ -44,7 +44,7 @@ SCREENS = [
     ("SC-40", "/tai-khoan/quan-tri?tab=don-hang", "Quản trị đơn hàng", "Quản trị", "Admin", "Lọc, chi tiết, đổi trạng thái đơn lẻ/hàng loạt, in bìa kích hoạt.", "GET /admin/shop/orders; PATCH /admin/shop/orders/{id}; POST /admin/shop/orders/bulk-status; activation-covers.pdf"),
     ("SC-41", "/tai-khoan/quan-tri?tab=tu-van", "Đăng ký tư vấn", "Quản trị", "Admin", "Danh sách lead, lọc, Zalo, trạng thái, ghi chú.", "GET /admin/trainer-contacts; PATCH /admin/trainer-contacts/{id}"),
     ("SC-42", "/tai-khoan/quan-tri?tab=noi-dung", "Nội dung web", "Quản trị", "Admin", "Ảnh và video trang; câu chuyện thành công; chân trang; 6 văn bản pháp lý.", "GET /site/page-media; PATCH /admin/site/page-media; PUT/DELETE /admin/site/legal/{slug}"),
-    ("SC-43", "/tai-khoan/quan-tri?tab=tao-hlv", "Tạo HLV", "Quản trị", "Admin", "Tên hiển thị, email, mật khẩu.", "POST /admin/staff"),
+    ("SC-43", "/tai-khoan/quan-tri?tab=cong-tac-vien", "Tạo cộng tác viên", "Quản trị", "Admin", "Tên hiển thị, email, mật khẩu, % giảm. Tài khoản vừa lập kế hoạch vừa có mã giảm giá.", "POST /admin/collaborators"),
     ("SC-44", "/tai-khoan/quan-tri?tab=cong-tac-vien", "Cộng tác viên", "Quản trị", "Admin", "Danh sách CTV, tạo/sửa/xóa, gán mã, xem đơn.", "GET/POST /admin/collaborators; PATCH/DELETE /admin/collaborators/{id}; POST .../code; GET .../orders"),
 ]
 
@@ -170,7 +170,7 @@ API_DESC = {
     "GET /shop/redeem-codes": "Danh sách mã (lọc theo lô, sản phẩm, trạng thái)",
     "POST /shop/redeem-codes/{code_id}/void": "Hủy mã chưa dùng",
     "GET /admin/collaborators": "Danh sách CTV kèm thống kê",
-    "POST /admin/collaborators": "Tạo CTV",
+    "POST /admin/collaborators": "Tạo cộng tác viên (lập kế hoạch và mã giảm giá)",
     "PATCH /admin/collaborators/{user_id}": "Sửa CTV",
     "DELETE /admin/collaborators/{user_id}": "Xóa CTV",
     "POST /admin/collaborators/{user_id}/code": "Gán mã giảm giá (một lần)",
@@ -186,7 +186,6 @@ API_DESC = {
     "PATCH /admin/trainer-contacts/{lead_id}": "Cập nhật trạng thái/ghi chú lead",
     "GET /admin/stats": "Thống kê tài chính & tồn kho",
     "PUT /admin/stats/month-costs": "Nhập chi phí tháng",
-    "POST /admin/staff": "Tạo tài khoản HLV",
     "GET /admin/exercises": "Danh mục bài tập (quản trị)",
     "GET /admin/exercises/{exercise_id}/equipment": "Dụng cụ của bài tập",
     "PUT /admin/exercises/{exercise_id}/equipment": "Thay liên kết dụng cụ",

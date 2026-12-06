@@ -79,13 +79,6 @@ export const authApi = {
       { auth: true },
     ),
 
-  createStaff: (email: string, password: string, display_name: string) =>
-    apiFetch<AuthUser>(
-      "/admin/staff",
-      { method: "POST", body: JSON.stringify({ email, password, display_name, role: "hlv" }) },
-      { auth: true },
-    ),
-
   createEmployee: (email: string, password: string, display_name: string) =>
     apiFetch<AuthUser>(
       "/admin/employees",

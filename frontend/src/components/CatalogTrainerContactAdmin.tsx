@@ -267,9 +267,9 @@ export default function CatalogTrainerContactAdmin() {
                           <span className="text-slate-500">Mục tiêu: </span>
                           <span className="font-medium text-slate-800">
                             {row.goal === "lose_fat"
-                              ? "Giảm cân / Giảm mỡ"
+                              ? "Giảm cân/Giảm mỡ"
                               : row.goal === "gain"
-                                ? "Tăng cân / Tăng cơ"
+                                ? "Tăng cân/Tăng cơ"
                                 : "—"}
                           </span>
                         </p>

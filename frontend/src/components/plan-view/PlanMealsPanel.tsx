@@ -16,13 +16,47 @@ import {
   type FlexibleMealScope,
 } from "@/lib/mealFlexible";
 import { aggregateMealsByFood } from "@/lib/mealDisplay";
-import type { WeekGroup } from "@/lib/planWeeks";
+import { weekGroupForDay, type WeekGroup } from "@/lib/planWeeks";
 import { viNum } from "@/lib/labels";
 import MacroBar from "../MacroBar";
 import PlanMealRow from "./PlanMealRow";
 import PlanMealAccordion, { mealSlotKcal } from "./PlanMealAccordion";
 
 type MealListMode = "detail" | "summary" | "notes";
+
+function restCardForWeek(
+  insights: PlanInsights | null | undefined,
+  day: PlanDay | null | undefined,
+  weekGroups: WeekGroup[],
+) {
+  const fallback = {
+    nutrition: insights?.rest_day_nutrition ?? null,
+    meals: insights?.rest_day_meals ?? [],
+  };
+  if (!insights || !day) return fallback;
+  const group = weekGroupForDay(weekGroups, day.day_number);
+  const sessions = Math.max(1, insights.sessions_per_week || 1);
+  const week = group?.week ?? Math.floor((day.day_number - 1) / sessions) + 1;
+  const deloadWeeks = insights.curriculum?.deload_weeks ?? [];
+  const isDeload = Boolean(group?.isDeload || deloadWeeks.includes(week));
+  const block = (insights.nutrition_blocks ?? []).find((item) =>
+    (item.weeks ?? []).includes(week),
+  );
+  if (!block) return fallback;
+  if (isDeload && block.deload_rest_day_nutrition) {
+    return {
+      nutrition: block.deload_rest_day_nutrition,
+      meals: block.deload_rest_day_meals ?? block.rest_day_meals ?? fallback.meals,
+    };
+  }
+  if (block.rest_day_nutrition) {
+    return {
+      nutrition: block.rest_day_nutrition,
+      meals: block.rest_day_meals ?? fallback.meals,
+    };
+  }
+  return fallback;
+}
 
 const MEAL_NOTES: { title: string; body: string }[] = [
   {
@@ -191,7 +225,9 @@ export default function PlanMealsPanel({
   const dayCarbs = displayMeals.reduce((sum, m) => sum + (m.carbs_g ?? 0), 0);
   const dayFat = displayMeals.reduce((sum, m) => sum + (m.fat_g ?? 0), 0);
   const hasDayMacros = dayProtein > 0 || dayCarbs > 0 || dayFat > 0;
-  const restMeals = insights?.rest_day_meals ?? [];
+  const restCard = restCardForWeek(insights, day, weekGroups);
+  const restMeals = restCard.meals;
+  const restNutrition = restCard.nutrition;
   const restMealKcal = restMeals.reduce((sum, m) => sum + (m.calories || 0), 0);
 
   return (
@@ -338,26 +374,25 @@ export default function PlanMealsPanel({
         </div>
       )}
 
-      {insights?.rest_day_nutrition && listMode !== "notes" && (
+      {restNutrition && listMode !== "notes" && (
         <div className="rounded-2xl bg-white p-4 shadow-soft sm:p-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-base font-bold text-slate-800">Ngày nghỉ</h2>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
               {viNum(
-                restMealKcal > 0 ? restMealKcal : insights.rest_day_nutrition.target_calories,
+                restMealKcal > 0 ? restMealKcal : restNutrition.target_calories,
               )}{" "}
               calo
             </span>
           </div>
           <div className="mb-3 flex flex-wrap gap-2 text-xs font-medium text-slate-500">
-            <span>Đạm {viNum(insights.rest_day_nutrition.protein_g)}g</span>
+            <span>Đạm {viNum(restNutrition.protein_g)}g</span>
             <span>·</span>
-            <span>Tinh bột {viNum(insights.rest_day_nutrition.carbs_g)}g</span>
+            <span>Tinh bột {viNum(restNutrition.carbs_g)}g</span>
             <span>·</span>
-            <span>Chất béo {viNum(insights.rest_day_nutrition.fat_g)}g</span>
+            <span>Chất béo {viNum(restNutrition.fat_g)}g</span>
           </div>
           {(() => {
-            const restMeals = insights.rest_day_meals ?? [];
             if (listMode === "summary") {
               return (
                 <ul className="space-y-2">

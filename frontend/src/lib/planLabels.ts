@@ -184,12 +184,47 @@ export function shouldShowAdviceTip(tip: string, sessionsPerWeek?: number | null
   return true;
 }
 
+const CLOCK_UNILATERAL_KEYS = [
+  "mot chan",
+  "single leg",
+  "single-leg",
+  "unilateral",
+  "bulgarian",
+  "split squat",
+  "lunge",
+  "chung chan",
+  "step-up",
+  "step up",
+  "buoc len",
+  "kickstand",
+  "chan tru",
+  "kickback",
+  "da mong",
+  "single arm",
+  "single-arm",
+  "mot tay",
+  "one arm",
+  "one-arm",
+];
+
+function foldClockName(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function isClockUnilateral(nameVi?: string | null, nameEn?: string | null): boolean {
+  const blob = foldClockName(`${nameVi || ""} ${nameEn || ""}`);
+  return CLOCK_UNILATERAL_KEYS.some((key) => blob.includes(key));
+}
+
 /** Minutes for one exercise — same rounding as PlanDetailEditor / backend generate. */
 export function estimatePlanExerciseMinutesRaw(ex: {
   sets: number;
   reps?: string | number | null;
   rest_seconds?: number | null;
   body_part?: string | null;
+  name_vi?: string | null;
+  name_en?: string | null;
+  sessionMinutes?: number | null;
 }): number {
   const parsed = parseReps(ex.reps);
   const rest = ex.rest_seconds ?? 0;
@@ -202,7 +237,9 @@ export function estimatePlanExerciseMinutesRaw(ex: {
     return (ex.sets * parsed.value + Math.max(0, ex.sets - 1) * rest) / 60;
   }
   if (rest > 0) {
-    return exerciseMinutesByRestSeconds(ex.sets, rest);
+    const per =
+      ex.sessionMinutes === 30 && isClockUnilateral(ex.name_vi, ex.name_en) ? 2 : 1;
+    return ex.sets * per + Math.max(0, ex.sets - 1) * (rest / 60);
   }
   if (ex.body_part) return exerciseMinutes(ex.body_part, ex.sets);
   return ex.sets * 2;
@@ -213,6 +250,9 @@ export function estimatePlanExerciseMinutes(ex: {
   reps?: string | number | null;
   rest_seconds?: number | null;
   body_part?: string | null;
+  name_vi?: string | null;
+  name_en?: string | null;
+  sessionMinutes?: number | null;
 }): number {
   return Math.max(1, Math.round(estimatePlanExerciseMinutesRaw(ex)));
 }
@@ -256,10 +296,16 @@ export function estimatePlanDayMinutes(
     reps?: string | number | null;
     rest_seconds?: number | null;
     body_part?: string | null;
+    name_vi?: string | null;
+    name_en?: string | null;
   }>,
+  sessionMinutes?: number | null,
 ): number {
   const ordered = orderPlanDayExercises(exercises);
-  const work = ordered.reduce((sum, ex) => sum + estimatePlanExerciseMinutesRaw(ex), 0);
+  const work = ordered.reduce(
+    (sum, ex) => sum + estimatePlanExerciseMinutesRaw({ ...ex, sessionMinutes }),
+    0,
+  );
   return Math.round(work + estimateExerciseTransitionMinutes(ordered));
 }
 

@@ -119,8 +119,12 @@ def test_guest_checkout_bank_transfer():
     assert order["payment_status"] == "awaiting_transfer"
     code = order["public_code"].replace("-", "")
     memo = f"SEVQR {code}"
+    assert order["total_vnd"] == 0
+    assert order["amount_due_vnd"] == product.price_vnd
+    assert order["bank_transfer"]["amount_vnd"] == product.price_vnd
     assert order["bank_transfer"]["transfer_content"] == memo
     assert f"addInfo={quote(memo)}" in order["bank_transfer"]["qr_image_url"]
+    assert f"amount={product.price_vnd}" in order["bank_transfer"]["qr_image_url"]
 
 
 def test_track_requires_phone_and_code():
@@ -247,6 +251,27 @@ def test_bulk_update_order_status():
     assert shipping["error_count"] == 1
     assert db.get(ShopOrder, a["id"]).order_status == "shipping"
     assert db.get(ShopOrder, b["id"]).order_status == "packing"
+
+
+def test_last_unit_sells_and_the_overlapping_claim_cannot_go_negative():
+    db = _session()
+    product = _product(db, stock=2)
+    service = ShopService(db)
+    service._take_stock(product, 2)
+    db.commit()
+    db.refresh(product)
+    assert product.stock_qty == 0
+    with pytest.raises(ConflictError, match="chỉ còn 0"):
+        service._take_stock(product, 1)
+    db.refresh(product)
+    assert product.stock_qty == 0
+
+    one_left = _product(db, stock=1, name="Dây")
+    service.add_to_cart(USER_ID, one_left.id, 1)
+    order = service.checkout(USER_ID)
+    db.refresh(one_left)
+    assert order["items"][0]["quantity"] == 1
+    assert one_left.stock_qty == 0
 
 
 def test_checkout_409_when_stock_insufficient():
@@ -613,7 +638,7 @@ def test_checkout_applies_pushup_ticket_once():
     order = service.checkout(USER_ID, pushup_ticket=ticket, **_ship(payment_method="bank_transfer"))
     assert order["discount_percent"] == 5
     assert order["discount_vnd"] == 5000
-    assert order["total_vnd"] == 95000
+    assert order["total_vnd"] == 0
     assert order["bank_transfer"]["amount_vnd"] == 95000
 
     service.add_to_cart(USER_ID, product.id, 1)
@@ -897,21 +922,27 @@ def _bank_order(db):
     )
 
 
+def _due(order: dict) -> int:
+    return int(order["bank_transfer"]["amount_vnd"])
+
+
 def test_sepay_matches_memo_without_hyphen():
     db = _session()
     order = _bank_order(db)
+    assert order["total_vnd"] == 0
     memo = order["bank_transfer"]["transfer_content"]
     result = ShopService(db).apply_sepay_transfer(
         {
             "id": 9010,
             "transferType": "in",
-            "transferAmount": order["total_vnd"],
+            "transferAmount": _due(order),
             "content": f"CK {memo} FT123456",
         }
     )
     assert result["reason"] == "paid"
     row = db.get(ShopOrder, order["id"])
     assert row.payment_status == "paid"
+    assert row.total_vnd == _due(order)
     assert row.public_code == order["public_code"]
 
 
@@ -921,13 +952,14 @@ def test_sepay_marks_paid_and_ignores_same_id():
     payload = {
         "id": 9001,
         "transferType": "in",
-        "transferAmount": order["total_vnd"],
+        "transferAmount": _due(order),
         "content": f"MBVCB {order['public_code']} tai khoan",
     }
     result = ShopService(db).apply_sepay_transfer(payload)
     assert result["reason"] == "paid"
     row = db.get(ShopOrder, order["id"])
     assert row.payment_status == "paid"
+    assert row.total_vnd == _due(order)
     assert row.sepay_transaction_id == "9001"
     again = ShopService(db).apply_sepay_transfer(payload)
     assert again["reason"] == "already_paid"
@@ -943,7 +975,7 @@ def test_sepay_uses_code_field_before_content():
         {
             "id": 9002,
             "transferType": "in",
-            "transferAmount": order["total_vnd"],
+            "transferAmount": _due(order),
             "code": order["public_code"].lower(),
             "content": "TAPTOT-ZZZZZ",
         }
@@ -961,26 +993,27 @@ def test_sepay_rejects_wrong_amount_missing_code_and_outgoing():
         {
             "id": 9003,
             "transferType": "in",
-            "transferAmount": order["total_vnd"] - 1,
+            "transferAmount": _due(order) - 1,
             "content": order["public_code"],
         }
     )
     assert wrong["reason"] == "amount_mismatch"
     missing = service.apply_sepay_transfer(
-        {"id": 9004, "transferType": "in", "transferAmount": order["total_vnd"], "content": "chuyen tien"}
+        {"id": 9004, "transferType": "in", "transferAmount": _due(order), "content": "chuyen tien"}
     )
     assert missing["reason"] == "no_code"
     outgoing = service.apply_sepay_transfer(
         {
             "id": 9005,
             "transferType": "out",
-            "transferAmount": order["total_vnd"],
+            "transferAmount": _due(order),
             "content": order["public_code"],
         }
     )
     assert outgoing["reason"] == "ignored_direction"
     row = db.get(ShopOrder, order["id"])
     assert row.payment_status == "awaiting_transfer"
+    assert row.total_vnd == 0
     assert row.sepay_transaction_id is None
 
 

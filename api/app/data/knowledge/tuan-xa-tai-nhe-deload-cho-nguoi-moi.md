@@ -2,7 +2,7 @@
 
 > Mức: **Cơ bản** · Đọc khoảng 7–9 phút · TAPTOT Knowledge Base
 
-**Việc bài này làm:** Hiểu tuần xả tải là gì, và cách tập nhẹ hơn trong vài buổi sau khi đã quyết định giảm tải.
+Bài này giải thích tuần xả tải là gì, và cách tập nhẹ hơn trong vài buổi sau khi bạn đã quyết định giảm tải.
 
 Cách quyết định có nên tập nhẹ tuần này hay không nằm ở bài **Khi nào nên tập nhẹ một tuần?**
 

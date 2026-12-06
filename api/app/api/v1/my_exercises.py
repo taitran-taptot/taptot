@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -41,8 +41,19 @@ def list_my_exercises(
     pagination: Annotated[PaginationParams, Depends()],
     user=Depends(require_staff),
     db: Session = Depends(get_db),
+    q: str | None = Query(default=None),
+    muscle_group_id: int | None = None,
+    exercise_type: str | None = None,
+    sort: str = Query(default="updated"),
 ):
-    items, total = CustomExerciseService(db).list_mine(user.id, pagination)
+    items, total = CustomExerciseService(db).list_mine(
+        user.id,
+        pagination,
+        q=q,
+        muscle_group_id=muscle_group_id,
+        exercise_type=exercise_type,
+        sort=sort,
+    )
     return PaginatedResponse.create(items, total, pagination.page, pagination.page_size)
 
 

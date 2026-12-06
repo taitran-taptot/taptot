@@ -18,6 +18,7 @@ from app.core.security import (
     hash_password,
     hash_token,
     is_account_role,
+    parse_role,
     verify_password,
 )
 from app.services.email_service import EmailService
@@ -55,35 +56,6 @@ class AuthService:
             raise UnauthorizedError("Invalid email or password")
         self._assert_staff_login(user)
         return self.issue_tokens(user)
-
-    def create_staff(
-        self,
-        email: str,
-        password: str,
-        display_name: str,
-        role: str = Role.HLV.value,
-    ) -> User:
-        if role != Role.HLV.value:
-            raise BadRequestError("Chỉ có thể tạo tài khoản HLV")
-        if self.db.query(User).filter(User.email == email).first():
-            raise ConflictError("Email đã được dùng")
-
-        user_id = str(uuid.uuid4())
-        now = datetime.now(UTC)
-        user = User(
-            id=user_id,
-            email=email,
-            password_hash=hash_password(password),
-            display_name=display_name,
-            role=Role.HLV.value,
-            created_at=now,
-            email_verified_at=now,
-        )
-        profile = UserProfile(user_id=user_id, experience_level="beginner", updated_at=now)
-        self.db.add(user)
-        self.db.add(profile)
-        self.db.commit()
-        return user
 
     def create_collaborator(
         self,
@@ -157,34 +129,15 @@ class AuthService:
         status: str | None = None,
         sort: str = "created_desc",
     ) -> dict:
-        ordering = _EMPLOYEE_SORTS.get(sort)
-        if ordering is None:
-            raise BadRequestError("Cách sắp xếp không hợp lệ")
-        query = self.db.query(User).filter(User.role == Role.NV.value)
-        term = (q or "").strip()
-        if term:
-            like = f"%{term}%"
-            query = query.filter(or_(User.display_name.ilike(like), User.email.ilike(like)))
-        if created_from:
-            query = query.filter(User.created_at >= _vn_day_start(created_from))
-        if created_to:
-            query = query.filter(User.created_at < _vn_day_start(created_to) + timedelta(days=1))
-        flag = (status or "").strip().lower()
-        if flag == "active":
-            query = query.filter(User.is_active.is_(True))
-        elif flag == "inactive":
-            query = query.filter(User.is_active.is_(False))
-        elif flag:
-            raise BadRequestError("Trạng thái lọc không hợp lệ")
-        total = query.count()
-        rows = query.order_by(*ordering).offset(pagination.offset).limit(pagination.page_size).all()
-        page = PaginatedResponse.create(
-            [self._employee_dict(row) for row in rows],
-            total,
-            pagination.page,
-            pagination.page_size,
+        return self._list_accounts(
+            Role.NV.value,
+            pagination,
+            q=q,
+            created_from=created_from,
+            created_to=created_to,
+            status=status,
+            sort=sort,
         )
-        return page.model_dump()
 
     def update_employee(
         self,
@@ -223,8 +176,50 @@ class AuthService:
         self.db.refresh(user)
         return self._employee_dict(user)
 
+    def _list_accounts(
+        self,
+        role: str,
+        pagination: PaginationParams,
+        *,
+        q: str | None,
+        created_from: date | None,
+        created_to: date | None,
+        status: str | None,
+        sort: str,
+    ) -> dict:
+        ordering = _EMPLOYEE_SORTS.get(sort)
+        if ordering is None:
+            raise BadRequestError("Cách sắp xếp không hợp lệ")
+        query = self.db.query(User).filter(User.role == role)
+        term = (q or "").strip()
+        if term:
+            like = f"%{term}%"
+            query = query.filter(or_(User.display_name.ilike(like), User.email.ilike(like)))
+        if created_from:
+            query = query.filter(User.created_at >= _vn_day_start(created_from))
+        if created_to:
+            query = query.filter(User.created_at < _vn_day_start(created_to) + timedelta(days=1))
+        flag = (status or "").strip().lower()
+        if flag == "active":
+            query = query.filter(User.is_active.is_(True))
+        elif flag == "inactive":
+            query = query.filter(User.is_active.is_(False))
+        elif flag:
+            raise BadRequestError("Trạng thái lọc không hợp lệ")
+        total = query.count()
+        rows = query.order_by(*ordering).offset(pagination.offset).limit(pagination.page_size).all()
+        page = PaginatedResponse.create(
+            [self._employee_dict(row) for row in rows],
+            total,
+            pagination.page,
+            pagination.page_size,
+        )
+        return page.model_dump()
+
     def delete_employee(self, user_id: str) -> None:
-        user = self._require_employee(user_id)
+        self._delete_account(self._require_employee(user_id))
+
+    def _delete_account(self, user: User) -> None:
         self.db.query(AuthSession).filter(AuthSession.user_id == user.id).delete()
         self.db.query(EmailVerificationToken).filter(EmailVerificationToken.user_id == user.id).delete()
         self.db.query(UserProfile).filter(UserProfile.user_id == user.id).delete()
@@ -256,8 +251,8 @@ class AuthService:
 
     def _assert_staff_login(self, user: User) -> None:
         if not is_account_role(user.role):
-            raise ForbiddenError("Chỉ HLV, cộng tác viên, nhân viên và Admin được đăng nhập.")
-        if user.role == Role.NV.value and user.is_active is False:
+            raise ForbiddenError("Chỉ cộng tác viên, nhân viên và Admin được đăng nhập.")
+        if parse_role(user.role) in (Role.NV, Role.CTV) and user.is_active is False:
             raise ForbiddenError("Tài khoản đã ngừng hoạt động.")
 
     def refresh(self, refresh_token: str) -> tuple[str, str]:

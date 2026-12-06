@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import BrandHero from "@/components/BrandHero";
+import { usePageHeader } from "@/lib/usePageHeader";
+import { useEventCards } from "@/lib/useSiteCopy";
 
 type EventCard = {
   href: string;
@@ -11,21 +13,8 @@ type EventCard = {
   tone: "orange" | "emerald";
 };
 
-const EVENTS: EventCard[] = [
-  {
-    href: "/sukien/chongday-giamgia",
-    title: "Chống đẩy giảm giá",
-    summary: "Chống đẩy càng nhiều trong 1 phút, mức giảm khi mua dụng cụ càng cao.",
-    reward: "Tùy theo sức của bạn",
-    tone: "orange",
-  },
-  {
-    href: "/sukien/plank-giamgia",
-    title: "Plank giảm giá",
-    summary: "Giữ plank đủ 1 phút để nhận ưu đãi cố định khi mua dụng cụ.",
-    reward: "Giảm 10%",
-    tone: "emerald",
-  },
+const EVENT_LINKS: Array<{ href: string; tone: EventCard["tone"]; cardIndex: number }> = [
+  { href: "/sukien/plank-giamgia", tone: "emerald", cardIndex: 1 },
 ];
 
 const TONE = {
@@ -42,17 +31,26 @@ const TONE = {
 } as const;
 
 export default function FitnessTestHub() {
+  const eventHeader = usePageHeader("events");
+  const cards = useEventCards();
   return (
     <div className="space-y-6">
-      <BrandHero title="SỰ KIỆN" />
+      <BrandHero title={eventHeader.title} subtitle={eventHeader.subtitle} imageUrl={eventHeader.image_url} />
 
+      {cards == null ? null : EVENT_LINKS.every((link) => cards[link.cardIndex]?.visible === false) ? (
+        <p className="rounded-3xl bg-white px-6 py-8 text-center text-sm font-semibold text-slate-600 shadow-soft ring-1 ring-slate-200">
+          Hiện chưa có sự kiện.
+        </p>
+      ) : (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-        {EVENTS.map((event) => {
-          const tone = TONE[event.tone];
+        {EVENT_LINKS.map((link) => {
+          const event = cards[link.cardIndex];
+          if (!event || event.visible === false) return null;
+          const tone = TONE[link.tone];
           return (
             <Link
-              key={event.href}
-              href={event.href}
+              key={link.href}
+              href={link.href}
               className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md"
             >
               <div className={`relative px-5 py-5 text-white sm:px-6 sm:py-6 ${tone.banner}`}>
@@ -78,6 +76,7 @@ export default function FitnessTestHub() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

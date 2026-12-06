@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FOODS_HREF, cookPostHref, FOOD_LIBRARY_REFERENCE_NOTE, foodAisleHref } from "@/lib/foodRoutes";
+import { FOODS_HREF, cookPostHref, foodAisleHref } from "@/lib/foodRoutes";
 import BrandHero from "@/components/BrandHero";
-import { brandRichText } from "@/components/brandRichText";
+import { usePageHeader } from "@/lib/usePageHeader";
 import { api } from "@/lib/api";
 import { cookingPostsApi } from "@/lib/cookingPostsApi";
 import {
@@ -262,6 +262,7 @@ export default function FoodLibrary() {
 }
 
 function FoodLibraryInner() {
+  const foodsHeader = usePageHeader("foods");
   const pathname = usePathname() || FOODS_HREF;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -460,9 +461,7 @@ function FoodLibraryInner() {
 
   return (
     <section>
-      <BrandHero title="Kho thực phẩm Việt" className="mb-5" wide>
-        <p className="mt-4 text-sm leading-relaxed text-white/85 lg:whitespace-nowrap lg:text-[13px]">{brandRichText(FOOD_LIBRARY_REFERENCE_NOTE)}</p>
-      </BrandHero>
+      <BrandHero title={foodsHeader.title} subtitle={foodsHeader.subtitle} imageUrl={foodsHeader.image_url} className="mb-5" wide />
 
       <FoodBrowseTabs />
 

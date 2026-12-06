@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getStoredUser } from "@/lib/auth";
 import { formatDiscountPercent } from "@/lib/fitness-tracker";
 import { formatVnd } from "@/lib/labels";
+import { orderPayableVnd } from "@/lib/shopMoney";
 import { shopApi } from "@/lib/shopApi";
 import type { ShopOrder, ShopProduct } from "@/lib/types";
 
@@ -513,7 +514,7 @@ export default function CatalogShopOrderAdmin() {
                       {o.created_at ? new Date(o.created_at).toLocaleString("vi-VN") : ""}
                     </span>
                     <span className="w-24 shrink-0 text-right text-sm font-bold text-brand-700">
-                      {formatVnd(o.total_vnd)}
+                      {formatVnd(orderPayableVnd(o))}
                     </span>
                     <span className="w-4 shrink-0 text-center text-slate-400">{open ? "▾" : "▸"}</span>
                     </button>

@@ -3,7 +3,7 @@ import { angleDeg, inclineFromFloorDeg, isVisible } from "@/lib/fitness-tracker/
 import { DEBOUNCE_FRAMES, FrameDebouncer } from "@/lib/fitness-tracker/pose/debounce";
 import { PushUpDetector, PUSHUP_MIN_REP_MS } from "@/lib/fitness-tracker/detectors/PushUpDetector";
 import { PlankDetector } from "@/lib/fitness-tracker/detectors/PlankDetector";
-import { discountPercentForReps, formatDiscountPercent, parsePushupTicket, plankFormBreakDue, priceAfterDiscount, PUSHUP_IDLE_MS, PUSHUP_PREP_SEC, PUSHUP_ROUND_MS, pushupIdleCountdownDue, pushupRoundExpired } from "@/lib/fitness-tracker/session/discount";
+import { discountPercentForReps, formatDiscountPercent, parsePushupTicket, plankFormBreakDue, plankRoundStatus, priceAfterDiscount, PUSHUP_IDLE_MS, PUSHUP_PREP_SEC, PUSHUP_ROUND_MS, pushupIdleCountdownDue, pushupRoundExpired } from "@/lib/fitness-tracker/session/discount";
 import { cameraErrorMessage } from "@/lib/fitness-tracker/pose/PoseEngine";
 import { LM } from "@/lib/fitness-tracker/pose/landmarks";
 import type { Point2D } from "@/lib/fitness-tracker/types";
@@ -462,6 +462,34 @@ describe("PlankDetector", () => {
     expect(det.getProgress().durationSec ?? 0).toBe(0);
   });
 
+  it("does not count hands planted with the belly on the floor", () => {
+    let t = 0;
+    const det = new PlankDetector(() => t);
+    const good = skeleton(plankBody);
+    feed(det, good, 1);
+    t = 2000;
+    feed(det, good, 1);
+    const held = det.getProgress().durationSec ?? 0;
+    expect(held).toBeGreaterThan(1.5);
+    const bellyDown = skeleton({
+      ...plankBody,
+      [LM.RIGHT_HIP]: pt(0.58, 0.58),
+      [LM.RIGHT_KNEE]: pt(0.75, 0.65),
+      [LM.RIGHT_ANKLE]: pt(0.92, 0.72),
+      [LM.LEFT_HIP]: pt(0.58, 0.56),
+      [LM.LEFT_KNEE]: pt(0.75, 0.63),
+      [LM.LEFT_ANKLE]: pt(0.92, 0.7),
+    });
+    t = 4000;
+    feed(det, bellyDown, 1);
+    expect(det.getProgress().isValidForm).toBe(false);
+    expect(det.getProgress().statusText).toMatch(/bụng chạm sàn/);
+    const paused = det.getProgress().durationSec ?? 0;
+    t = 8000;
+    feed(det, bellyDown, 1);
+    expect(det.getProgress().durationSec ?? 0).toBeCloseTo(paused, 5);
+  });
+
   it("counts a plank that is not one straight line", () => {
     let t = 0;
     const det = new PlankDetector(() => t);
@@ -518,6 +546,13 @@ describe("discount", () => {
     expect(plankFormBreakDue(null, 5_000)).toBe(false);
     expect(plankFormBreakDue(0, 4_999)).toBe(false);
     expect(plankFormBreakDue(0, 5_000)).toBe(true);
+  });
+
+  it("keeps the plank minute running through a short form break", () => {
+    expect(plankRoundStatus(0, 0, 4_900)).toBe("running");
+    expect(plankRoundStatus(0, 0, 5_000)).toBe("failed");
+    expect(plankRoundStatus(0, null, 60_000)).toBe("success");
+    expect(plankRoundStatus(0, 56_000, 60_000)).toBe("success");
   });
 
   it("ends the discount round after 60s", () => {

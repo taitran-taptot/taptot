@@ -15,6 +15,7 @@ import {
   type KnowledgePath,
 } from "@/lib/knowledgePath";
 import BrandHero from "@/components/BrandHero";
+import { usePageHeader } from "@/lib/usePageHeader";
 import { brandRichText } from "@/components/brandRichText";
 
 function goKnowledgeOverview(
@@ -174,6 +175,7 @@ function PathRows() {
 }
 
 export default function KnowledgeBase({ initialSlug = "" }: { initialSlug?: string }) {
+  const knowledgeHeader = usePageHeader("knowledge");
   const pathname = usePathname() || "";
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -343,13 +345,7 @@ export default function KnowledgeBase({ initialSlug = "" }: { initialSlug?: stri
 
   return (
     <div className="pb-4">
-      <BrandHero title="Kho kiến thức" className="mb-5" wide>
-        <p className="mt-4 text-sm leading-relaxed text-white/85 lg:whitespace-nowrap lg:text-[13px]">
-          {brandRichText(
-            "Mọi thông tin, bài viết trên kho kiến thức của TAPTOT chỉ nhằm mục đích chia sẻ kiến thức, tham khảo và nâng cao sức khỏe cộng đồng.",
-          )}
-        </p>
-      </BrandHero>
+      <BrandHero title={knowledgeHeader.title} subtitle={knowledgeHeader.subtitle} imageUrl={knowledgeHeader.image_url} className="mb-5" wide />
 
       {error && (
         <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600 ring-1 ring-rose-100">

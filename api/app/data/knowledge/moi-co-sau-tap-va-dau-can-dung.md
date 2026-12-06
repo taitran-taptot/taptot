@@ -2,7 +2,7 @@
 
 > Mức: **Cơ bản** · Đọc khoảng 7–9 phút · TAPTOT Knowledge Base
 
-**Việc bài này làm:** Hiểu mỏi cơ sau tập là gì, khi nào vẫn vận động, và khi nào phải dừng bài.
+Bài này giải thích mỏi cơ sau tập là gì, khi nào vẫn vận động được, và khi nào phải dừng bài.
 
 Những dấu hiệu cần được kiểm tra y tế nằm ở bài **Theo dõi đau và dấu hiệu cần đi khám**.
 

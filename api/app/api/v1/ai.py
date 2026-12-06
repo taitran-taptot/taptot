@@ -62,7 +62,7 @@ class FitnessBaselineIn(BaseModel):
 class WorkoutScheduleRequest(BaseModel):
     goal: str = "maintain"
     gender: str = "male"
-    age: int = Field(ge=16, le=150)
+    age: int = Field(ge=0, le=65)
     height_cm: float = Field(ge=50, le=250)
     weight_kg: float = Field(ge=20, le=400)
     activity: str = "moderate"

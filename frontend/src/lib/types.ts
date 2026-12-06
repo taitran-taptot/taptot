@@ -243,6 +243,7 @@ export interface ShopOrder {
   order_status: string;
   fulfillment_status?: string;
   total_vnd: number;
+  amount_due_vnd?: number;
   shipping_fee_vnd?: number;
   note: string | null;
   recipient_name?: string | null;

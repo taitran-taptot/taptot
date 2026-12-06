@@ -10,7 +10,6 @@ from app.models.base import Base
 from app.models.entities import (
     AiGeneration,
     Equipment,
-    Export,
     Food,
     FoodCategory,
     MuscleGroup,
@@ -164,12 +163,6 @@ def _seed(db):
             sort_order=0,
         )
     )
-    db.add(
-        Export(
-            user_id=user_id,
-            created_at=now,
-        )
-    )
     db.commit()
     return user_id, mg.id, cat.id, eq.id, food.id, ex.id
 
@@ -197,7 +190,6 @@ def test_execute_wipes_plans_keeps_catalog():
     assert result["after"]["user_daily_plans"] == 0
     assert result["after"]["ai_generations"] == 0
     assert result["after"]["user_daily_plan_days"] == 0
-    assert result["after"]["exports_daily_plan"] == 0
     assert db.query(User).filter(User.id == user_id).count() == 1
     assert db.query(Food).filter(Food.id == food_id).count() == 1
     assert db.query(MuscleGroup).filter(MuscleGroup.id == mg_id).count() == 1

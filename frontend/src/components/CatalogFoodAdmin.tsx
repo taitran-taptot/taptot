@@ -212,7 +212,7 @@ export default function CatalogFoodAdmin() {
       <h1 className="text-2xl font-bold tracking-tight">Quản trị thức ăn</h1>
       <p className="mt-1 text-sm text-slate-500">
         Sửa tên, quầy, khẩu phần, calo theo 100g. Ẩn món thì thư viện `/thuc-an` không còn hiện.
-        HLV chỉ ẩn được món do mình thêm.
+        Cộng tác viên chỉ ẩn được món do mình thêm.
       </p>
 
       <div className="mt-4 flex gap-2">

@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.database import get_db
-from app.core.migrations.ensures import ensure_user_roles_normalized
+from app.core.migrations.ensures import ensure_merge_hlv_into_ctv, ensure_user_roles_normalized
 from app.core.security import Role, create_access_token, hash_password
 from app.main import create_app
 from app.models.base import Base
@@ -50,16 +50,18 @@ def _cookies(response) -> str:
 
 
 def test_role_enum_has_no_trainer():
-    from app.core.security import ACCOUNT_ROLES, STAFF_ROLES
+    from app.core.security import ACCOUNT_ROLES, STAFF_ROLES, parse_role
 
-    assert Role.HLV.value == "hlv"
     assert Role.ADMIN.value == "admin"
     assert Role.CTV.value == "ctv"
     assert Role.NV.value == "nv"
-    assert [r.value for r in Role] == ["user", "admin", "hlv", "ctv", "nv"]
-    assert STAFF_ROLES == frozenset({Role.ADMIN, Role.HLV})
-    assert ACCOUNT_ROLES == frozenset({Role.ADMIN, Role.HLV, Role.CTV, Role.NV})
+    assert [r.value for r in Role] == ["user", "admin", "ctv", "nv"]
+    assert STAFF_ROLES == frozenset({Role.ADMIN, Role.CTV})
+    assert ACCOUNT_ROLES == frozenset({Role.ADMIN, Role.CTV, Role.NV})
     assert not hasattr(Role, "TRAINER")
+    assert not hasattr(Role, "HLV")
+    assert parse_role("hlv") is Role.CTV
+    assert parse_role("trainer") is Role.CTV
 
 
 def test_register_route_is_gone():
@@ -92,7 +94,7 @@ def test_login_sets_cookies_not_jwt_body():
             email="login@example.com",
             password_hash=hash_password("Secret12"),
             display_name="Login",
-            role=Role.HLV.value,
+            role=Role.CTV.value,
             created_at=datetime.now(UTC),
         )
     )
@@ -120,7 +122,7 @@ def test_csrf_rejects_foreign_origin_with_cookie():
             email="csrf@example.com",
             password_hash=hash_password("Secret12"),
             display_name="CSRF",
-            role=Role.HLV.value,
+            role=Role.CTV.value,
             created_at=datetime.now(UTC),
         )
     )
@@ -147,7 +149,7 @@ def test_hlv_cookie_can_create_food_but_not_public_exercise():
             email="hlv@example.com",
             password_hash=hash_password("Secret12"),
             display_name="HLV",
-            role=Role.HLV.value,
+            role=Role.CTV.value,
             created_at=datetime.now(UTC),
         )
     )
@@ -237,19 +239,26 @@ def test_admin_bearer_skips_step_up():
     assert res.status_code == 201, res.text
 
 
-def test_former_trainer_roles_become_hlv():
+def test_former_trainer_roles_become_ctv():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     uid = str(uuid4())
     with engine.begin() as conn:
         conn.execute(
             text(
-                "INSERT INTO users (id, email, role, created_at) "
-                "VALUES (:id, :email, 'trainer', :created)"
+                "INSERT INTO users (id, email, role, created_at, is_active) "
+                "VALUES (:id, :email, 'hlv', :created, 1)"
             ),
             {"id": uid, "email": "ex-hlv@example.com", "created": datetime.now(UTC)},
         )
     ensure_user_roles_normalized(engine)
+    ensure_merge_hlv_into_ctv(engine)
     with engine.begin() as conn:
         role = conn.execute(text("SELECT role FROM users WHERE id = :id"), {"id": uid}).scalar_one()
-    assert role == "hlv"
+        promo = conn.execute(
+            text("SELECT discount_percent, code FROM collaborator_promos WHERE user_id = :id"),
+            {"id": uid},
+        ).one()
+    assert role == "ctv"
+    assert promo[0] == 10
+    assert promo[1] is None

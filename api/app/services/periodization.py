@@ -307,6 +307,7 @@ def expand_plan_days_for_weeks(
     curriculum: bool = False,
     mesocycle_weeks: int = 4,
     goal: str | None = None,
+    session_minutes: int | None = None,
 ) -> list[Any]:
     """Clone weekly day templates across N weeks with tiered progressive overload.
 
@@ -323,6 +324,14 @@ def expand_plan_days_for_weeks(
     weeks = max(1, min(CHALLENGE_WEEKS, int(duration_weeks or 1)))
     if weeks <= 1 or not days:
         return days
+    freeze_sets = False
+    if session_minutes is not None:
+        from app.services.schedule_spec_master import session_frame
+
+        try:
+            freeze_sets = bool(session_frame(int(session_minutes)).get("lockSets"))
+        except (TypeError, ValueError):
+            freeze_sets = False
 
     profile = resolve_overload_profile(experience_level, strength_tier=strength_tier)
     templates = week_templates if week_templates else None
@@ -399,6 +408,7 @@ def expand_plan_days_for_weeks(
                     global_week=week,
                     deload_weeks=deload_weeks,
                     ramp_reps=ramp_reps,
+                    freeze_sets=freeze_sets,
                 )
                 expanded.append(day)
             else:
@@ -427,6 +437,7 @@ def expand_plan_days_for_weeks(
                         e.rest_seconds,
                         week=local_week,
                         is_deload=is_deload,
+                        freeze_sets=freeze_sets,
                         profile=profile,
                         section=section,
                         extra_rep_even=extra_rep_even,
@@ -468,6 +479,7 @@ def _bump_exercises_dict(
     global_week: int | None = None,
     deload_weeks: set[int] | None = None,
     ramp_reps: bool = True,
+    freeze_sets: bool = False,
 ) -> None:
     for section in ("warmup", "main", "cooldown", "cardio", "exercises"):
         items = day.get(section)
@@ -494,6 +506,7 @@ def _bump_exercises_dict(
                 global_week=global_week,
                 deload_weeks=deload_weeks,
                 ramp_reps=ramp_reps,
+                freeze_sets=freeze_sets,
             )
             item["sets"] = ns
             item["reps"] = nr
@@ -608,6 +621,7 @@ def _adjust_load(
     global_week: int | None = None,
     deload_weeks: set[int] | None = None,
     ramp_reps: bool = True,
+    freeze_sets: bool = False,
 ) -> tuple[int, Any, int]:
     try:
         s = int(sets or 3)
@@ -646,7 +660,9 @@ def _adjust_load(
         for _ in range(bumps):
             reps = _bump_reps(reps)
 
-    bonus = _compute_set_bonus(week, profile, is_deload=is_deload)
+    if freeze_sets:
+        extra_set_late = False
+    bonus = 0 if freeze_sets else _compute_set_bonus(week, profile, is_deload=is_deload)
     set_ceiling = 4 if curriculum else int(profile.max_sets)
     s = min(set_ceiling, s + bonus)
     if extra_set_late and not is_deload and week >= 3:
@@ -673,6 +689,9 @@ def _adjust_load(
             s = max(2, int(round(s * 0.6)))
         if rest > 0:
             rest = min(180, int(rest * profile.deload_rest_multiplier))
+        return s, reps, snap_rest_seconds(rest)
+
+    if freeze_sets:
         return s, reps, snap_rest_seconds(rest)
 
     if profile.max_rest_reduction_pct > 0:

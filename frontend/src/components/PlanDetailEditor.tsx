@@ -118,6 +118,9 @@ interface DraftMeal {
   serving_grams: number;
   serving_size: string | null;
   kcal_100g: number;
+  protein_100g: number;
+  carbs_100g: number;
+  fat_100g: number;
   image_url: string | null;
 }
 
@@ -152,16 +155,35 @@ function formatDate(iso: string | null | undefined) {
   }
 }
 
-function exMinutes(ex: DraftExercise): number {
-  return estimatePlanExerciseMinutes(ex);
+function exMinutes(ex: DraftExercise, sessionMinutes?: number | null): number {
+  return estimatePlanExerciseMinutes({ ...ex, sessionMinutes });
 }
 
-function dayMinutes(day: DraftDay): number {
-  return estimatePlanDayMinutes(day.exercises);
+function dayMinutes(day: DraftDay, sessionMinutes?: number | null): number {
+  return estimatePlanDayMinutes(day.exercises, sessionMinutes);
 }
 
 function mealLineKcal(m: DraftMeal): number {
   return kcalFromGrams(m.kcal_100g, m.grams);
+}
+
+function macroFromGrams(per100g: number, grams: number): number {
+  if (!Number.isFinite(per100g) || !Number.isFinite(grams) || grams <= 0) return 0;
+  return Math.round((per100g * grams) / 100);
+}
+
+function densityPer100g(
+  explicit: number | null | undefined,
+  perServing: number | null | undefined,
+  grams: number,
+): number {
+  if (explicit != null && Number.isFinite(explicit) && explicit >= 0) return explicit;
+  if (perServing == null || !Number.isFinite(grams) || grams <= 0) return 0;
+  return (perServing * 100) / grams;
+}
+
+function mealLineText(m: DraftMeal): string {
+  return `${viNum(mealLineKcal(m))} kcal · Đạm ${viNum(macroFromGrams(m.protein_100g, m.grams))} g · Tinh bột ${viNum(macroFromGrams(m.carbs_100g, m.grams))} g · Chất béo ${viNum(macroFromGrams(m.fat_100g, m.grams))} g`;
 }
 
 function dayCalories(day: DraftDay): number {
@@ -369,6 +391,9 @@ function toDraft(detail: PlanDetail): DraftDay[] {
         serving_grams: servingGrams,
         serving_size: m.serving_size || null,
         kcal_100g: kcal100,
+        protein_100g: densityPer100g(null, m.protein_g, grams),
+        carbs_100g: densityPer100g(null, m.carbs_g, grams),
+        fat_100g: densityPer100g(null, m.fat_g, grams),
         image_url: m.image_url || null,
       };
     }),
@@ -545,9 +570,10 @@ export default function PlanDetailEditor({
     [detail.description_vi],
   );
   const day = draft[activeDay];
+  const planSessionMinutes = detail.insights?.inputs?.session_minutes ?? null;
   const targetCal =
-    detail.days[activeDay]?.target_calories ?? detail.target_calories;
-  const usedMin = day ? dayMinutes(day) : 0;
+    detail.target_calories != null && detail.target_calories > 0 ? detail.target_calories : null;
+  const usedMin = day ? dayMinutes(day, planSessionMinutes) : 0;
   const flexScopeDays = day
     ? dayNumbersForFlexibleScope({
         days: draft,
@@ -561,6 +587,9 @@ export default function PlanDetailEditor({
     ? mealsFromDays(draft, flexScopeDays).map((x) => x.meal)
     : day?.meals ?? [];
   const mealCal = pooledMeals.reduce((s: number, m) => s + mealLineKcal(m), 0);
+  const menuProtein = pooledMeals.reduce((s, m) => s + macroFromGrams(m.protein_100g, m.grams), 0);
+  const menuCarbs = pooledMeals.reduce((s, m) => s + macroFromGrams(m.carbs_100g, m.grams), 0);
+  const menuFat = pooledMeals.reduce((s, m) => s + macroFromGrams(m.fat_100g, m.grams), 0);
   const calorieTarget =
     targetCal != null ? targetCal * (pooling ? Math.max(1, flexScopeDays.length) : 1) : null;
   const overCal = calorieTarget != null && mealCal > calorieTarget && pooledMeals.length > 0;
@@ -709,6 +738,9 @@ export default function PlanDetailEditor({
           serving_grams: servingGrams,
           serving_size: food.serving_size || null,
           kcal_100g: kcal100,
+          protein_100g: densityPer100g(food.protein_100g, food.protein_g, servingGrams),
+          carbs_100g: densityPer100g(food.carbs_100g, food.carbs_g, servingGrams),
+          fat_100g: densityPer100g(food.fat_100g, food.fat_g, servingGrams),
           image_url: food.image_url || null,
         },
       ],
@@ -939,7 +971,7 @@ export default function PlanDetailEditor({
                     )}
                     {ex.name_vi}
                   </p>
-                  <p className="text-[11px] text-slate-400">~{exMinutes(ex)}′</p>
+                  <p className="text-[11px] text-slate-400">~{exMinutes(ex, planSessionMinutes)}′</p>
                   {cue && <p className="text-[11px] font-medium text-slate-500">{cue}</p>}
                 </div>
                 <div className="flex shrink-0 gap-2">
@@ -1292,9 +1324,7 @@ export default function PlanDetailEditor({
                 <MealThumb imageUrl={m.image_url} name={m.name_vi} />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-amber-950">{m.name_vi}</p>
-                  <p className="text-xs text-amber-800">
-                    {viNum(Math.round(m.kcal_100g))} kcal/100g
-                  </p>
+                  <p className="text-xs text-amber-800">{mealLineText(m)}</p>
                 </div>
               </div>
               <button
@@ -1588,24 +1618,6 @@ export default function PlanDetailEditor({
                 />
               </label>
               <PlanShareLinkBar plan={detail} slug={shareSlug} onSlugChange={setShareSlug} />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={addDay}
-                  disabled={draft.length >= 100}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-brand-400"
-                >
-                  + Thêm ngày
-                </button>
-                <button
-                  type="button"
-                  onClick={removeActiveDay}
-                  disabled={draft.length <= 1}
-                  className="rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40"
-                >
-                  Xóa ngày này
-                </button>
-              </div>
             </div>
           }
           activeTab={activeTab}
@@ -1645,6 +1657,24 @@ export default function PlanDetailEditor({
 
           {activeTab === "train" && (
             <div className="space-y-3 pb-28 md:pb-0">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={addDay}
+                  disabled={draft.length >= 100}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-brand-400"
+                >
+                  + Thêm ngày
+                </button>
+                <button
+                  type="button"
+                  onClick={removeActiveDay}
+                  disabled={draft.length <= 1}
+                  className="rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                >
+                  Xóa ngày này
+                </button>
+              </div>
               {durationCard}
               <div className="rounded-2xl bg-white p-4 shadow-soft">
                 <div className="mb-3">
@@ -1664,6 +1694,13 @@ export default function PlanDetailEditor({
           {activeTab === "meals" && (
             <div className="space-y-3 pb-28 md:pb-0">
               {calorieCard}
+              <div className="rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-100">
+                <p className="text-xs font-semibold text-slate-500">Tổng thực đơn đã chọn</p>
+                <p className="mt-1 text-sm font-bold text-slate-800">
+                  {viNum(mealCal)} kcal · Đạm {viNum(menuProtein)} g · Tinh bột {viNum(menuCarbs)} g · Chất béo{" "}
+                  {viNum(menuFat)} g
+                </p>
+              </div>
               <div className="rounded-2xl bg-white p-4 shadow-soft">
                 <div className="mb-3">
                   <input

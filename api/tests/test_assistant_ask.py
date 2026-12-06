@@ -21,7 +21,8 @@ def _labels(suggestions: list[dict[str, str]]) -> list[str]:
 def test_menu_answers_event_order_track_and_challenge():
     event, event_menu = answer_question("Cách tham gia sự kiện giảm giá")
     assert event[0].href == "/sukien"
-    assert "Chống đẩy giảm giá" in event[0].body
+    assert "Chống đẩy giảm giá" not in event[0].body
+    assert "Plank đủ 1 phút giảm 10%" in event[0].body
     assert _labels(event_menu) == [
         "1. Cách tham gia sự kiện giảm giá",
         "2. Cách đặt hàng",
@@ -32,14 +33,18 @@ def test_menu_answers_event_order_track_and_challenge():
     order, _ = answer_question("Cách đặt hàng")
     assert order[0].kind == "guide"
     assert order[0].href == "/mua-dung-cu#danh-sach-san-pham"
+    assert "Thêm vào giỏ" in order[0].body
+    assert "Tiếp tục" in order[0].body
     assert "TAPTOT-" in order[0].body
 
     track, _ = answer_question("Cách tra cứu đơn hàng")
     assert "TAPTOT-" in track[0].body
+    assert track[0].action == "order_track"
 
     challenge, _ = answer_question("Cách tạo lịch thử thách 100 ngày")
     assert challenge[0].href == "/batdau"
-    assert "TT-" in challenge[0].body
+    assert challenge[0].body.index("TT-") < challenge[0].body.index("4 bài kiểm tra")
+    assert "kho thực phẩm" in challenge[0].body
 
     retired, _ = answer_question("Cách dùng dây kháng lực")
     assert retired[0].kind == "empty"
@@ -61,6 +66,36 @@ def test_off_menu_returns_the_question_menu():
     assert moves[0].kind == "empty"
     article, _ = answer_question("deload là gì")
     assert article[0].kind == "empty"
+
+
+def test_saved_faqs_replace_the_scripted_menu():
+    guides = [
+        {
+            "question": "Câu mới",
+            "answer": "Trả lời mới",
+            "href": "/batdau",
+            "show_in_chat": True,
+            "action": None,
+            "sort_order": 2,
+            "title": "",
+        },
+        {
+            "question": "Nếu muốn xem lại lịch thì phải làm sao?",
+            "answer": "Dùng mã được cấp, điền vào taptot.vn/lich/TT-XXXX-XXXX.",
+            "href": None,
+            "show_in_chat": False,
+            "action": None,
+            "sort_order": 1,
+            "title": "",
+        },
+    ]
+    hits, menu = answer_question("Câu mới", guides)
+    assert hits[0].body == "Trả lời mới"
+    assert hits[0].href == "/batdau"
+    assert _labels(menu) == ["1. Câu mới"]
+    hidden, hidden_menu = answer_question("Nếu muốn xem lại lịch thì phải làm sao?", guides)
+    assert hidden[0].kind == "empty"
+    assert _labels(hidden_menu) == ["1. Câu mới"]
 
 
 def test_chat_device_and_gap_caps(monkeypatch):

@@ -93,10 +93,10 @@ EX_BODY = {
 
 def test_hlv_creates_food_and_exercise():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="hlv@example.com", role=Role.HLV.value)
+    hlv_id = _add_user(Session, email="hlv@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
     mg_id = _seed_muscle(Session)
-    headers = _bearer(hlv_id, Role.HLV.value)
+    headers = _bearer(hlv_id, Role.CTV.value)
 
     food = client.post("/api/v1/admin/foods", json=FOOD_BODY, headers=headers)
     assert food.status_code == 201, food.text
@@ -121,15 +121,15 @@ def test_hlv_creates_food_and_exercise():
 
 def test_hlv_updates_others_but_cannot_hide():
     client, Session = _app_client()
-    owner = _add_user(Session, email="owner@example.com", role=Role.HLV.value)
-    other = _add_user(Session, email="other@example.com", role=Role.HLV.value)
+    owner = _add_user(Session, email="owner@example.com", role=Role.CTV.value)
+    other = _add_user(Session, email="other@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
     mg_id = _seed_muscle(Session)
 
     created_food = client.post(
         "/api/v1/admin/foods",
         json=FOOD_BODY,
-        headers=_bearer(owner, Role.HLV.value),
+        headers=_bearer(owner, Role.CTV.value),
     )
     food_id = created_food.json()["id"]
     created_ex = client.post(
@@ -139,14 +139,28 @@ def test_hlv_updates_others_but_cannot_hide():
     )
     ex_id = created_ex.json()["id"]
 
-    other_h = _bearer(other, Role.HLV.value)
+    other_h = _bearer(other, Role.CTV.value)
+    macros = client.patch(
+        f"/api/v1/admin/foods/{food_id}",
+        json={"kcal_100g": 140, "protein_100g": 3.1},
+        headers=other_h,
+    )
+    assert macros.status_code == 200, macros.text
+    assert macros.json()["kcal_100g"] == 140
+    assert macros.json()["protein_100g"] == 3.1
+    assert macros.json()["name_vi"] == "Cơm HLV"
     renamed = client.patch(
         f"/api/v1/admin/foods/{food_id}",
         json={"name_vi": "Cơm sửa"},
         headers=other_h,
     )
-    assert renamed.status_code == 200, renamed.text
-    assert renamed.json()["name_vi"] == "Cơm sửa"
+    assert renamed.status_code == 403, renamed.text
+    image = client.patch(
+        f"/api/v1/admin/foods/{food_id}",
+        json={"image_url": "/uploads/doi-anh.png"},
+        headers=other_h,
+    )
+    assert image.status_code == 403, image.text
 
     hide_food = client.patch(
         f"/api/v1/admin/foods/{food_id}",
@@ -165,11 +179,11 @@ def test_hlv_updates_others_but_cannot_hide():
 
 def test_hlv_hides_own_other_hlv_cannot():
     client, Session = _app_client()
-    owner = _add_user(Session, email="a@example.com", role=Role.HLV.value)
-    other = _add_user(Session, email="b@example.com", role=Role.HLV.value)
+    owner = _add_user(Session, email="a@example.com", role=Role.CTV.value)
+    other = _add_user(Session, email="b@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
     mg_id = _seed_muscle(Session)
-    owner_h = _bearer(owner, Role.HLV.value)
+    owner_h = _bearer(owner, Role.CTV.value)
 
     food = client.post("/api/v1/admin/foods", json=FOOD_BODY, headers=owner_h)
     food_id = food.json()["id"]
@@ -199,14 +213,14 @@ def test_hlv_hides_own_other_hlv_cannot():
     restore = client.patch(
         f"/api/v1/admin/foods/{food_id}",
         json={"status": "active"},
-        headers=_bearer(other, Role.HLV.value),
+        headers=_bearer(other, Role.CTV.value),
     )
     assert restore.status_code == 403
 
 
 def test_hlv_cannot_hide_seed_exercise():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="hlv@example.com", role=Role.HLV.value)
+    hlv_id = _add_user(Session, email="hlv@example.com", role=Role.CTV.value)
     mg_id = _seed_muscle(Session)
     now = datetime.now(UTC)
     db = Session()
@@ -225,14 +239,14 @@ def test_hlv_cannot_hide_seed_exercise():
     res = client.patch(
         f"/api/v1/admin/exercises/{ex_id}",
         json={"is_active": False},
-        headers=_bearer(hlv_id, Role.HLV.value),
+        headers=_bearer(hlv_id, Role.CTV.value),
     )
     assert res.status_code == 403, res.text
 
     ok = client.patch(
         f"/api/v1/admin/exercises/{ex_id}",
         json={"name_vi": "Seed push sửa"},
-        headers=_bearer(hlv_id, Role.HLV.value),
+        headers=_bearer(hlv_id, Role.CTV.value),
     )
     assert ok.status_code == 200, ok.text
     assert ok.json()["name_vi"] == "Seed push sửa"
@@ -241,16 +255,16 @@ def test_hlv_cannot_hide_seed_exercise():
 
 def test_mine_list_only_own():
     client, Session = _app_client()
-    a = _add_user(Session, email="a@example.com", role=Role.HLV.value)
-    b = _add_user(Session, email="b@example.com", role=Role.HLV.value)
+    a = _add_user(Session, email="a@example.com", role=Role.CTV.value)
+    b = _add_user(Session, email="b@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
     mg_id = _seed_muscle(Session)
 
-    client.post("/api/v1/admin/foods", json=FOOD_BODY, headers=_bearer(a, Role.HLV.value))
+    client.post("/api/v1/admin/foods", json=FOOD_BODY, headers=_bearer(a, Role.CTV.value))
     client.post(
         "/api/v1/admin/foods",
         json={**FOOD_BODY, "name_vi": "Cơm B"},
-        headers=_bearer(b, Role.HLV.value),
+        headers=_bearer(b, Role.CTV.value),
     )
     client.post(
         "/api/v1/admin/exercises",
@@ -263,12 +277,12 @@ def test_mine_list_only_own():
         headers=_bearer(admin_id, Role.ADMIN.value),
     )
 
-    foods = client.get("/api/v1/admin/foods?mine=true", headers=_bearer(a, Role.HLV.value))
+    foods = client.get("/api/v1/admin/foods?mine=true", headers=_bearer(a, Role.CTV.value))
     assert foods.status_code == 200, foods.text
     names = [i["name_vi"] for i in foods.json()["items"]]
     assert names == ["Cơm HLV"]
 
-    exs = client.get("/api/v1/admin/exercises?mine=true", headers=_bearer(a, Role.HLV.value))
+    exs = client.get("/api/v1/admin/exercises?mine=true", headers=_bearer(a, Role.CTV.value))
     assert exs.status_code == 200, exs.text
     assert [i["name_vi"] for i in exs.json()["items"]] == []
 
@@ -280,12 +294,12 @@ def test_mine_list_only_own():
 
 def test_admin_hides_hlv_item_hlv_forbidden_on_stats():
     client, Session = _app_client()
-    hlv_id = _add_user(Session, email="hlv@example.com", role=Role.HLV.value)
+    hlv_id = _add_user(Session, email="hlv@example.com", role=Role.CTV.value)
     admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
     mg_id = _seed_muscle(Session)
 
     food = client.post(
-        "/api/v1/admin/foods", json=FOOD_BODY, headers=_bearer(hlv_id, Role.HLV.value)
+        "/api/v1/admin/foods", json=FOOD_BODY, headers=_bearer(hlv_id, Role.CTV.value)
     )
     food_id = food.json()["id"]
     ex = client.post(
@@ -309,7 +323,7 @@ def test_admin_hides_hlv_item_hlv_forbidden_on_stats():
     )
     assert hid_ex.status_code == 200, hid_ex.text
 
-    stats = client.get("/api/v1/admin/stats", headers=_bearer(hlv_id, Role.HLV.value))
+    stats = client.get("/api/v1/admin/stats", headers=_bearer(hlv_id, Role.CTV.value))
     assert stats.status_code == 403
 
 
@@ -323,12 +337,12 @@ def test_food_service_hlv_cannot_deprecate_others():
     owner_id = str(uuid4())
     other_id = str(uuid4())
     created = AdminFoodService(db).create(**FOOD_BODY, created_by=owner_id)
-    actor = CurrentUser(id=other_id, role=Role.HLV, email="o@x.com")
+    actor = CurrentUser(id=other_id, role=Role.CTV, email="o@x.com")
     try:
         AdminFoodService(db).update(created["id"], {"status": "deprecated"}, actor=actor)
         raise AssertionError("expected ForbiddenError")
     except ForbiddenError:
         pass
-    owner = CurrentUser(id=owner_id, role=Role.HLV, email="a@x.com")
+    owner = CurrentUser(id=owner_id, role=Role.CTV, email="a@x.com")
     updated = AdminFoodService(db).update(created["id"], {"status": "deprecated"}, actor=owner)
     assert updated["status"] == "deprecated"

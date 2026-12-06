@@ -95,11 +95,14 @@ from app.core.migrations.ensures import (
     ensure_shop_finance_settings,
     ensure_shop_month_costs,
     ensure_shop_checkout,
+    ensure_bank_transfer_unpaid_totals_are_zero,
     ensure_shop_cart_option_key,
     ensure_shop_checkout_idempotency,
     ensure_collaborator_promo,
+    ensure_merge_hlv_into_ctv,
     ensure_site_page_media,
     ensure_site_legal_documents,
+    ensure_site_faqs,
     ensure_shop_three_kits,
     ensure_shop_product_options,
     ensure_traditional_dish_seeds,
@@ -201,11 +204,14 @@ __all__ = [
     "ensure_shop_finance_settings",
     "ensure_shop_month_costs",
     "ensure_shop_checkout",
+    "ensure_bank_transfer_unpaid_totals_are_zero",
     "ensure_shop_cart_option_key",
     "ensure_shop_checkout_idempotency",
     "ensure_collaborator_promo",
+    "ensure_merge_hlv_into_ctv",
     "ensure_site_page_media",
     "ensure_site_legal_documents",
+    "ensure_site_faqs",
     "ensure_shop_three_kits",
     "ensure_shop_product_options",
     "ensure_traditional_dish_seeds",
@@ -273,9 +279,11 @@ def run_startup_migrations(engine: Engine, *, logger=None) -> None:
     ensure_knowledge_from_markdown(engine)
     ensure_shop_tables(engine)
     ensure_shop_checkout(engine)
+    ensure_bank_transfer_unpaid_totals_are_zero(engine)
     ensure_shop_cart_option_key(engine)
     ensure_shop_checkout_idempotency(engine)
     ensure_collaborator_promo(engine)
+    ensure_merge_hlv_into_ctv(engine)
     ensure_product_redeem_codes(engine)
     ensure_order_redeem_codes(engine)
     ensure_muscle_groups_hierarchy(engine)
@@ -311,6 +319,7 @@ def run_startup_migrations(engine: Engine, *, logger=None) -> None:
     ensure_drop_dead_profile_food_cols(engine)
     ensure_site_page_media(engine)
     ensure_site_legal_documents(engine)
+    ensure_site_faqs(engine)
     ensure_drop_dead_site_story_cols(engine)
     ensure_drop_dead_unused_cols(engine)
     ensure_drop_dead_write_only_cols(engine)

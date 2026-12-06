@@ -48,7 +48,7 @@ test("traditional dish path lands on the food library", async ({ page }) => {
 });
 
 const EVENT_PAGES: { path: string; heading: string; url: RegExp }[] = [
-  { path: "/sukien/chongday-giamgia", heading: "Quy tắc sự kiện", url: /chongday-giamgia/ },
+  { path: "/sukien/chongday-giamgia", heading: "SỰ KIỆN", url: /\/sukien$/ },
   { path: "/sukien/plank-giamgia", heading: "Quy tắc sự kiện", url: /plank-giamgia/ },
   { path: "/kiemtratheluc", heading: "SỰ KIỆN", url: /\/sukien$/ },
 ];

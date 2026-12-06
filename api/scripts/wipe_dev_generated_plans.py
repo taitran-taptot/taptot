@@ -1,6 +1,6 @@
 """Wipe generated workout plans + AI snapshots on local/dev databases.
 
-Keeps catalog (foods/exercises/equipment), users, shop, meal_plans.
+Keeps catalog (foods/exercises/equipment), users, and shop.
 Default is dry-run. Refuses production and non-localhost URLs.
 """
 
@@ -20,7 +20,6 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import (
     AiGeneration,
-    Export,
     UserDailyPlan,
     UserDailyPlanDay,
     UserDailyPlanExercise,
@@ -61,7 +60,6 @@ def count_wipe_targets(db: Session) -> dict[str, int]:
         "user_daily_plan_days": db.query(UserDailyPlanDay).count(),
         "user_daily_plans": db.query(UserDailyPlan).count(),
         "ai_generations": db.query(AiGeneration).count(),
-        "exports_daily_plan": db.query(Export).count(),
     }
 
 
@@ -82,7 +80,6 @@ def wipe_generated_plans(db: Session, *, execute: bool) -> dict[str, Any]:
     )
     deleted["user_daily_plans"] = db.query(UserDailyPlan).delete(synchronize_session=False)
     deleted["ai_generations"] = db.query(AiGeneration).delete(synchronize_session=False)
-    deleted["exports_daily_plan"] = db.query(Export).delete(synchronize_session=False)
     db.commit()
     after = count_wipe_targets(db)
     return {"dry_run": False, "before": before, "deleted": deleted, "after": after}

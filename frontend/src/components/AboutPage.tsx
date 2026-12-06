@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import BrandWordmark from "./BrandWordmark";
 import { brandRichText } from "@/components/brandRichText";
-import { BRAND_SLOGAN } from "@/lib/brand";
 import { CONTACT_HREF } from "@/lib/trainers";
 import { SITE_PAGE_MEDIA_DEFAULTS, siteImageSrc, type SitePageMedia } from "@/lib/sitePageMedia";
 
@@ -59,12 +58,16 @@ function PersonPortrait({
 }
 
 export default function AboutPage({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?: SitePageMedia }) {
+  const about = media.page_headers.about;
+  const copy = media.site_copy.about;
+  const [seen, belief, method, peopleHeading] = copy.sections;
+  const aboutCover = siteImageSrc(about.image_url || media.about_hero_image_url);
   return (
     <div className="space-y-12 pb-8">
       <header className="relative overflow-hidden rounded-3xl border border-slate-300 px-6 py-16 text-white shadow-soft sm:px-10 sm:py-20">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={siteImageSrc(media.about_hero_image_url)}
+          src={aboutCover}
           alt=""
           aria-hidden
           className="absolute inset-0 h-full w-full object-cover object-center"
@@ -75,9 +78,9 @@ export default function AboutPage({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?
           <h1 className="type-display text-4xl sm:text-5xl">
             <BrandWordmark snow />
           </h1>
-          <p className="mt-4 type-display">{BRAND_SLOGAN}</p>
+          <p className="mt-4 type-display">{about.title}</p>
           <p className="mt-3 max-w-xl text-base text-white/90 sm:text-lg">
-            Mang lối sống lành mạnh đến cho bạn.
+            {brandRichText(about.subtitle)}
           </p>
         </div>
       </header>
@@ -85,12 +88,8 @@ export default function AboutPage({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?
       <section className="rounded-3xl border border-slate-300 bg-white p-6 shadow-soft sm:p-10">
         <div className="mx-auto max-w-3xl divide-y divide-slate-100">
           <article className="pb-10">
-            <BeatLabel n="01">{brandRichText("Điều TAPTOT thấy")}</BeatLabel>
-            <p className="mt-6 text-base leading-relaxed text-slate-600">
-              Việt Nam hiện nay thuộc top 10 quốc gia có tỷ lệ người dân ít vận động nhất thế giới,
-              trong đó gần 9/10 thanh thiếu niên chưa đạt mức vận động thể chất theo khuyến nghị của
-              Tổ chức Y tế Thế giới (WHO).
-            </p>
+            <BeatLabel n="01">{brandRichText(seen.title)}</BeatLabel>
+            <p className="mt-6 text-base leading-relaxed text-slate-600">{seen.body}</p>
             <p className="mt-3 text-xs text-slate-400">
               Nguồn:{" "}
               <SourceLink href={SOURCE_TOP10}>Dân trí</SourceLink>
@@ -100,49 +99,36 @@ export default function AboutPage({ media = SITE_PAGE_MEDIA_DEFAULTS }: { media?
           </article>
 
           <article className="py-10">
-            <BeatLabel n="02">{brandRichText("Điều TAPTOT tin")}</BeatLabel>
-            <p className="mt-6 text-lg leading-8 text-slate-600">
-              {brandRichText(
-                "TAPTOT chắc rằng đây không phải vì chúng ta lười, mà vì chưa biết bắt đầu từ đâu, như thế nào. Vận động chia thành rất nhiều mảng nhỏ. Tự tìm hiểu mà không có lộ trình và mục tiêu — không chỉ trong tập luyện — khiến chúng ta khó duy trì và nhanh nhàm chán.",
-              )}
-            </p>
+            <BeatLabel n="02">{brandRichText(belief.title)}</BeatLabel>
+            <p className="mt-6 text-lg leading-8 text-slate-600">{brandRichText(belief.body)}</p>
           </article>
 
           <article className="py-10">
-            <BeatLabel n="03">{brandRichText("Cách TAPTOT làm")}</BeatLabel>
-            <p className="mt-6 text-lg leading-8 text-slate-600">
-              {brandRichText(
-                "Vì vậy TAPTOT quyết định xây dựng một nền tảng giúp mọi người bắt đầu một hành trình của riêng mình để rèn luyện sức khỏe, thay đổi lối sống một cách nhanh chóng, đơn giản hơn.",
-              )}
-            </p>
+            <BeatLabel n="03">{brandRichText(method.title)}</BeatLabel>
+            <p className="mt-6 text-lg leading-8 text-slate-600">{brandRichText(method.body)}</p>
           </article>
 
           <article className="pt-10">
-            <BeatLabel n="04">{brandRichText("TAPTOT gồm những ai")}</BeatLabel>
+            <BeatLabel n="04">{brandRichText(peopleHeading.title)}</BeatLabel>
+            {peopleHeading.body ? (
+              <p className="mt-6 text-lg leading-8 text-slate-600">{brandRichText(peopleHeading.body)}</p>
+            ) : null}
             <div className="mt-6 grid gap-8 sm:grid-cols-2">
-              <div className="mx-auto w-full max-w-[13rem] text-center">
-                <PersonPortrait
-                  src={siteImageSrc(media.about_founder_image_url) || undefined}
-                  alt="Trần Tài"
-                  position="object-[center_28%]"
-                />
-                <p className="type-kicker mt-4 text-brand-600">Lập trình viên</p>
-                <p className="mt-1 font-semibold text-slate-900">Trần Tài</p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                  Kiến thức rải rác, khó tìm được nguồn phù hợp cho người mới.
-                </p>
-              </div>
-              <div className="mx-auto w-full max-w-[13rem] text-center">
-                <PersonPortrait
-                  src={siteImageSrc(media.about_trainer_image_url) || undefined}
-                  alt="HLV Nguyễn Văn A"
-                />
-                <p className="type-kicker mt-4 text-brand-600">Huấn luyện viên</p>
-                <p className="mt-1 font-semibold text-slate-900">Nguyễn Văn A</p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                  Người mới dễ bỏ cuộc vì không biết nên bắt đầu như nào.
-                </p>
-              </div>
+              {copy.people.map((person, index) => (
+                <div key={person.name} className="mx-auto w-full max-w-[13rem] text-center">
+                  <PersonPortrait
+                    src={
+                      siteImageSrc(index === 0 ? media.about_founder_image_url : media.about_trainer_image_url) ||
+                      undefined
+                    }
+                    alt={person.name}
+                    position={index === 0 ? "object-[center_28%]" : "object-center"}
+                  />
+                  <p className="type-kicker mt-4 text-brand-600">{person.role}</p>
+                  <p className="mt-1 font-semibold text-slate-900">{person.name}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{person.bio}</p>
+                </div>
+              ))}
             </div>
           </article>
         </div>

@@ -55,6 +55,21 @@ export function plankFormBreakDue(
   return brokenSince != null && now - brokenSince >= windowMs;
 }
 
+export type PlankRoundStatus = "running" | "failed" | "success";
+
+/** Wall-clock minute. A form break of 5s or less does not stop it. */
+export function plankRoundStatus(
+  startedAt: number,
+  brokenSince: number | null,
+  now: number,
+  roundMs = PUSHUP_ROUND_MS,
+  breakMs = PLANK_FORM_BREAK_MS,
+): PlankRoundStatus {
+  if (plankFormBreakDue(brokenSince, now, breakMs)) return "failed";
+  if (pushupRoundExpired(startedAt, now, roundMs)) return "success";
+  return "running";
+}
+
 export function pushupRoundExpired(startedAt: number, now: number, roundMs = PUSHUP_ROUND_MS): boolean {
   return now - startedAt >= roundMs;
 }

@@ -3,7 +3,7 @@
 # (mã, phân hệ, tên quy tắc, nội dung, giá trị/ngưỡng, file nguồn)
 BUSINESS_RULES = [
     # --- Xác thực
-    ("BR-AUTH-01", "M14", "Đối tượng được đăng nhập", "Chỉ tài khoản role admin, hlv, ctv được đăng nhập. Đăng ký công khai đã đóng (API luôn trả 403). Role user tồn tại trong DB nhưng bị coi như khách và bị từ chối đăng nhập.", "admin, hlv, ctv", "api/app/services/auth_service.py; api/app/api/v1/auth.py"),
+    ("BR-AUTH-01", "M14", "Đối tượng được đăng nhập", "Chỉ tài khoản role admin, ctv, nv được đăng nhập. Đăng ký công khai đã đóng (API luôn trả 403). Role user tồn tại trong DB nhưng bị coi như khách và bị từ chối đăng nhập. Role cũ hlv và trainer được chuyển thành ctv lúc khởi động.", "admin, ctv, nv", "api/app/services/auth_service.py; api/app/api/v1/auth.py"),
     ("BR-AUTH-02", "M14", "Chính sách mật khẩu", "Mật khẩu 8–128 ký tự, có ít nhất 1 chữ cái và 1 chữ số. Lưu dạng băm bcrypt (chỉ dùng 72 byte đầu).", "8–128 ký tự; ≥1 chữ, ≥1 số", "api/app/schemas/auth.py; core/security.py"),
     ("BR-AUTH-03", "M14", "Phiên đăng nhập", "Access token JWT HS256 sống 30 phút; refresh token 7 ngày, lưu hash SHA-256 trong auth_sessions. Mỗi lần làm mới, phiên cũ bị thu hồi và cấp cặp mới; dùng lại refresh đã thu hồi trả 401.", "Access 30 phút; refresh 7 ngày", "core/security.py; services/auth_service.py"),
     ("BR-AUTH-04", "M14", "Xác thực lại cho Admin (step-up)", "Mọi API ghi dành cho Admin (và ghi danh mục của HLV/Admin) yêu cầu Admin đã nhập lại mật khẩu trong 10 phút gần nhất (cookie taptot_admin). Nếu thiếu, API trả 403 code=admin_step_up và giao diện bật hộp nhập mật khẩu rồi thử lại.", "10 phút", "core/deps.py; frontend AdminStepUpModal"),
@@ -11,7 +11,7 @@ BUSINESS_RULES = [
     ("BR-AUTH-06", "M14", "Thu hồi phiên khi đổi mật khẩu", "Đổi mật khẩu, đặt lại mật khẩu, hoặc Admin đổi mật khẩu CTV đều thu hồi toàn bộ phiên của tài khoản đó; người dùng phải đăng nhập lại.", "—", "services/auth_service.py; collaborator_promo_service.py"),
     ("BR-AUTH-07", "M14", "Không tiết lộ email tồn tại", "API quên mật khẩu luôn trả cùng một thông báo dù email có tồn tại hay không. Môi trường dev trả kèm reset_url.", "—", "api/v1/auth.py"),
     ("BR-AUTH-08", "M14", "Chống dò mật khẩu", "Không khóa tài khoản sau nhiều lần sai; chỉ giới hạn theo IP ở nhóm API xác thực.", "20 request / 60 giây / IP", "core/rate_limit.py"),
-    ("BR-AUTH-09", "M14", "Tạo tài khoản", "HLV và CTV chỉ do Admin tạo, email được xác minh sẵn. Không có API tạo Admin; Admin phải được thêm trực tiếp vào DB.", "—", "api/v1/admin.py; collaborators.py"),
+    ("BR-AUTH-09", "M14", "Tạo tài khoản", "Cộng tác viên chỉ do Admin tạo qua POST /admin/collaborators, email được xác minh sẵn. Tài khoản vừa lập kế hoạch vừa có dòng mã giảm giá. Không có API tạo Admin; Admin phải được thêm trực tiếp vào DB.", "—", "api/v1/collaborators.py"),
     ("BR-AUTH-10", "M14", "Xử lý sau đăng nhập", "Sau đăng nhập, giao diện nhận về tài khoản các lịch khách đã lưu trên thiết bị (claim) và gộp giỏ hàng khách vào giỏ server; chuyển tới tham số next nếu là đường dẫn nội bộ, nếu không: Admin → /tai-khoan/quan-tri, còn lại → /tai-khoan.", "—", "frontend LoginForm.tsx; safeNext.ts"),
     # --- Sinh lịch
     ("BR-GEN-01", "M01", "Chế độ sinh lịch hợp lệ", "Chỉ chấp nhận 2 chế độ: Nhập môn (familiarization) và Thử thách 100 ngày (challenge_100_days). Các chế độ free_home, fitness_advanced, fitness_soldier, location=gym, no_equipment bị từ chối với thông báo «Chỉ tạo lịch Nhập môn hoặc Thử thách 100 ngày».", "2 chế độ", "services/workout_generation/service.py; api/v1/ai.py"),
@@ -131,8 +131,8 @@ BUSINESS_RULES = [
 # (trường, giá trị, ý nghĩa)
 ENUMS = [
     ("users.role", "admin", "Quản trị viên"),
-    ("users.role", "hlv", "Huấn luyện viên (role cũ trainer được chuyển thành hlv lúc khởi động)"),
-    ("users.role", "ctv", "Cộng tác viên"),
+    ("users.role", "ctv", "Cộng tác viên. Role cũ hlv và trainer được chuyển thành ctv lúc khởi động. Tài khoản vừa lập kế hoạch vừa có mã giảm giá."),
+    ("users.role", "nv", "Nhân viên"),
     ("users.role", "user", "Người dùng thường – tồn tại trong DB nhưng bị coi như khách, không đăng nhập được"),
     ("shop_orders.order_status", "awaiting_confirm", "Chờ xác nhận (trạng thái khởi tạo; dữ liệu cũ «placed» được chuyển sang)"),
     ("shop_orders.order_status", "packing", "Đang đóng gói"),

@@ -8,6 +8,7 @@ import {
   type PromoOrderPage,
 } from "@/lib/collaboratorApi";
 import { formatVnd } from "@/lib/labels";
+import { orderPayableVnd } from "@/lib/shopMoney";
 
 const STATUS: Record<string, string> = {
   awaiting_confirm: "Chờ xác nhận",
@@ -63,7 +64,7 @@ function OrderRow({ order, full }: { order: PromoOrder; full: boolean }) {
         Giảm mã {order.promo_percent ?? 0}% · −{formatVnd(order.promo_discount_vnd || 0)}
         {order.discount_vnd ? ` · thử thách −${formatVnd(order.discount_vnd)}` : ""}
         {" · "}
-        Thanh toán {formatVnd(order.total_vnd)}
+        Thanh toán {formatVnd(orderPayableVnd(order))}
       </p>
       {order.created_at ? (
         <p className="mt-1 text-xs text-slate-400">{new Date(order.created_at).toLocaleString("vi-VN")}</p>
@@ -93,6 +94,8 @@ export default function AdminCollaboratorsPanel() {
   const [editPassword, setEditPassword] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [statusDraft, setStatusDraft] = useState<Record<string, string>>({});
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -100,6 +103,9 @@ export default function AdminCollaboratorsPanel() {
       const data = await collaboratorApi.adminList();
       setRows(data.items);
       setDrafts(Object.fromEntries(data.items.map((row) => [row.id, String(row.discount_percent)])));
+      setStatusDraft(
+        Object.fromEntries(data.items.map((row) => [row.id, row.is_active === false ? "inactive" : "active"])),
+      );
     } catch (ex) {
       setError((ex as Error).message);
     } finally {
@@ -115,6 +121,9 @@ export default function AdminCollaboratorsPanel() {
         if (cancelled) return;
         setRows(data.items);
         setDrafts(Object.fromEntries(data.items.map((row) => [row.id, String(row.discount_percent)])));
+        setStatusDraft(
+          Object.fromEntries(data.items.map((row) => [row.id, row.is_active === false ? "inactive" : "active"])),
+        );
         setLoading(false);
       })
       .catch((ex: unknown) => {
@@ -214,6 +223,22 @@ export default function AdminCollaboratorsPanel() {
     }
   }
 
+  async function saveStatus(row: CollaboratorAccount) {
+    const next = (statusDraft[row.id] ?? (row.is_active === false ? "inactive" : "active")) === "active";
+    if (next === (row.is_active !== false)) return;
+    setStatusBusyId(row.id);
+    setError("");
+    try {
+      await collaboratorApi.adminUpdate(row.id, { is_active: next });
+      setMsg(next ? `Đã bật ${row.display_name || row.email}.` : `Đã tắt ${row.display_name || row.email}.`);
+      await load();
+    } catch (ex) {
+      setError((ex as Error).message);
+    } finally {
+      setStatusBusyId(null);
+    }
+  }
+
   async function createCode(userId: string) {
     const code = (codeDrafts[userId] || "").trim();
     if (!code) {
@@ -254,7 +279,8 @@ export default function AdminCollaboratorsPanel() {
       <form onSubmit={(e) => void createAccount(e)} className="space-y-3 rounded-2xl bg-white p-5 shadow-soft">
         <h1 className="type-display">Cộng tác viên</h1>
         <p className="text-sm text-slate-500">
-          Tạo, sửa và xóa tài khoản cộng tác viên. Mỗi người một mã do admin nhập. Đơn đã đặt giữ mức giảm lúc thanh toán.
+          Tạo, sửa, bật hoặc tắt tài khoản cộng tác viên. Mỗi người soạn lịch, bài tập riêng và có một mã admin có thể đổi.
+          Đơn đã đặt giữ mã và mức giảm lúc thanh toán.
         </p>
         {msg && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{msg}</p>}
         {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600">{error}</p>}
@@ -307,18 +333,41 @@ export default function AdminCollaboratorsPanel() {
           <p className="text-sm text-slate-500">Chưa có cộng tác viên.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {rows.map((row) => (
+            {rows.map((row) => {
+              const draft = statusDraft[row.id] ?? (row.is_active === false ? "inactive" : "active");
+              const active = row.is_active !== false;
+              const statusDirty = (draft === "active") !== active;
+              return (
               <li key={row.id} className="py-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-slate-900">{row.display_name || row.email}</p>
                     <p className="text-sm text-slate-500">{row.email}</p>
+                    <p className="mt-1 text-xs text-slate-500">{active ? "Đang hoạt động" : "Đã tắt"}</p>
                     <p className="mt-1 font-mono text-sm text-brand-700">{row.code || "Chưa tạo mã"}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       {row.order_count} đơn · đã giảm {formatVnd(row.discount_vnd)}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Trạng thái ${row.display_name || row.email || ""}`}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm"
+                      value={draft}
+                      disabled={statusBusyId === row.id}
+                      onChange={(e) => setStatusDraft((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                    >
+                      <option value="active">Đang hoạt động</option>
+                      <option value="inactive">Đã tắt</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!statusDirty || statusBusyId === row.id}
+                      onClick={() => void saveStatus(row)}
+                      className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      {statusBusyId === row.id ? "Đang lưu…" : "Lưu trạng thái"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => (editingId === row.id ? setEditingId(null) : startEdit(row))}
@@ -326,33 +375,31 @@ export default function AdminCollaboratorsPanel() {
                     >
                       {editingId === row.id ? "Đóng" : "Sửa"}
                     </button>
-                    {!row.code ? (
-                      <form
-                        className="flex items-center gap-2"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void createCode(row.id);
-                        }}
+                    <form
+                      className="flex items-center gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void createCode(row.id);
+                      }}
+                    >
+                      <input
+                        value={codeDrafts[row.id] ?? row.code ?? ""}
+                        onChange={(e) =>
+                          setCodeDrafts({ ...codeDrafts, [row.id]: e.target.value.toUpperCase() })
+                        }
+                        placeholder="MAGIAMGIA"
+                        maxLength={32}
+                        className="field w-36 font-mono uppercase"
+                        aria-label={`Mã giảm giá của ${row.display_name || row.email}`}
+                      />
+                      <button
+                        type="submit"
+                        disabled={codingId === row.id}
+                        className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
                       >
-                        <input
-                          value={codeDrafts[row.id] ?? ""}
-                          onChange={(e) =>
-                            setCodeDrafts({ ...codeDrafts, [row.id]: e.target.value.toUpperCase() })
-                          }
-                          placeholder="MAGIAMGIA"
-                          maxLength={32}
-                          className="field w-36 font-mono uppercase"
-                          aria-label={`Mã giảm giá của ${row.display_name || row.email}`}
-                        />
-                        <button
-                          type="submit"
-                          disabled={codingId === row.id}
-                          className="rounded-lg bg-brand-500 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
-                        >
-                          {codingId === row.id ? "Đang lưu…" : "Lưu mã"}
-                        </button>
-                      </form>
-                    ) : null}
+                        {codingId === row.id ? "Đang lưu…" : row.code ? "Đổi mã" : "Lưu mã"}
+                      </button>
+                    </form>
                     <button
                       type="button"
                       onClick={() => void toggleOrders(row.id)}
@@ -425,7 +472,8 @@ export default function AdminCollaboratorsPanel() {
                   </div>
                 ) : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

@@ -9,8 +9,8 @@ export { TERMS_HREF };
 export type { LegalSection };
 
 export const TERMS_TITLE = "Điều khoản dịch vụ";
-export const TERMS_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 15 tháng 11 năm 2026.";
-export const TERMS_VERSION = "2026-11-15";
+export const TERMS_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 05 tháng 12 năm 2026.";
+export const TERMS_VERSION = "2026-12-05";
 
 export const TERMS_INTRO =
   `Chào mừng bạn đến với ${LEGAL_BRAND} (sau đây gọi chung là "Hệ thống" hoặc "Chúng tôi"). Hệ thống cung cấp công cụ tạo lịch tập, gợi ý chế độ dinh dưỡng, bài viết kiến thức thể hình, kiểm tra thể lực và gian hàng phụ kiện thể thao do chính Chúng tôi bán.`;
@@ -19,7 +19,7 @@ export const TERMS_AGREEMENT =
   "Bằng việc truy cập, điền bảng khảo sát thể trạng, đặt mua phụ kiện hoặc sử dụng lịch tập, thực đơn và nội dung khác do Hệ thống xuất ra, bạn xác nhận rằng bạn đã đọc, hiểu và đồng ý các điều khoản này cùng Chính sách bảo mật. Khi đặt hàng phụ kiện, bạn cũng đồng ý Chính sách bán hàng và Chính sách thanh toán, hoàn tiền.";
 
 export const TERMS_AGE_CHECKBOX =
-  "Tôi xác nhận từ đủ 18 tuổi (hoặc từ đủ 16 tuổi đã có sự đồng ý của người giám hộ), hoàn toàn đủ điều kiện sức khỏe để vận động.";
+  "Tôi xác nhận từ đủ 18 tuổi, hoặc dưới 18 tuổi đã có sự đồng ý của cha, mẹ hoặc người giám hộ hợp pháp, và hoàn toàn đủ điều kiện sức khỏe để vận động.";
 
 export const TERMS_AGREE_CHECKBOX =
   "Tôi đã đọc, hiểu và đồng ý với Điều khoản dịch vụ cùng Chính sách bảo mật của hệ thống.";
@@ -29,9 +29,9 @@ export const TERMS_SECTIONS: LegalSection[] = [
     id: "1",
     title: "Giới hạn độ tuổi và năng lực hành vi dân sự",
     paragraphs: [
-      "Hệ thống chỉ phục vụ người dùng từ đủ 18 tuổi trở lên có đầy đủ năng lực hành vi dân sự theo quy định của pháp luật Việt Nam.",
-      "Trường hợp người dùng từ đủ 16 tuổi đến dưới 18 tuổi, việc sử dụng dịch vụ cần có sự đồng ý của cha, mẹ hoặc người giám hộ hợp pháp. Ô xác nhận trên Hệ thống là lời cam kết của người dùng, không thay thế văn bản đồng ý của người giám hộ. Chúng tôi có thể từ chối cung cấp dịch vụ nếu không đủ căn cứ về sự đồng ý này.",
-      "Hệ thống từ chối cung cấp dịch vụ cho người dưới 16 tuổi. Chúng tôi không chịu trách nhiệm đối với việc cố tình khai sai độ tuổi, trong phạm vi pháp luật cho phép.",
+      "Người dùng từ đủ 18 tuổi cần có đầy đủ năng lực hành vi dân sự theo quy định của pháp luật Việt Nam.",
+      "Nếu dưới 18 tuổi, việc sử dụng dịch vụ cần có sự đồng ý của cha, mẹ hoặc người giám hộ hợp pháp. Ô xác nhận trên Hệ thống là lời cam kết của người dùng, không thay thế văn bản đồng ý của người giám hộ. Chúng tôi có thể từ chối cung cấp dịch vụ nếu không đủ căn cứ về sự đồng ý này.",
+      "Chúng tôi không chịu trách nhiệm đối với việc cố tình khai sai độ tuổi, trong phạm vi pháp luật cho phép.",
     ],
   },
   {
@@ -97,7 +97,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
       "Form liên hệ huấn luyện viên chỉ ghi nhận yêu cầu của bạn để Chúng tôi phản hồi. Việc gửi form không tạo hợp đồng huấn luyện, quan hệ lao động, đại diện hay bảo lãnh giữa bạn, TAPTOT và huấn luyện viên.",
       "Tài khoản huấn luyện viên, cộng tác viên, nhân viên và quản trị do TAPTOT tạo và cấp mật khẩu cho những người này. Đây không phải tài khoản của người mua hay người tạo lịch. Người được cấp tài khoản giữ bí mật đăng nhập và chịu trách nhiệm về việc làm dưới tài khoản đó.",
       "Cộng tác viên giữ một mã giảm giá cho đơn phụ kiện. Cộng tác viên không phải người bán trên website và không tự mở gian hàng.",
-      "Hệ thống không phải sàn để huấn luyện viên hoặc cộng tác viên bán dịch vụ. Chúng tôi không bảo đảm chứng chỉ, chất lượng buổi tập hay kết quả của người mà bạn liên hệ ngoài Hệ thống.",
+      "Hệ thống không phải sàn để huấn luyện viên hoặc cộng tác viên bán dịch vụ. Chúng tôi không bảo đảm chất lượng buổi tập hay kết quả của người mà bạn liên hệ ngoài Hệ thống.",
     ],
   },
   {
@@ -105,7 +105,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "Sở hữu trí tuệ và quyền dùng lịch cá nhân",
     paragraphs: [
       "Giao diện, quy tắc tạo lịch, kho bài tập, kho thực phẩm, bài viết và thương hiệu thuộc Chúng tôi hoặc bên đã cấp phép, trừ khi có ghi chú khác.",
-      "Lịch tập và thực đơn tạo cho bạn chỉ để bạn tự dùng. Bạn không được sao chép, bán lại hoặc biến giáo án đó thành sản phẩm thương mại cho người khác tập theo.",
+      "Lịch tập và thực đơn tạo cho bạn chỉ để bạn tự dùng. Bạn không sao chép hoặc bán lại giáo án đó như sản phẩm của mình.",
       "Chúng tôi không chịu trách nhiệm với bên thứ ba xem hoặc sao chép nội dung qua liên kết mà bạn đã chia sẻ.",
     ],
   },
@@ -124,6 +124,9 @@ export const TERMS_SECTIONS: LegalSection[] = [
     paragraphs: [
       "Chúng tôi có thể tạm ngừng hoặc chấm dứt quyền truy cập nếu bạn vi phạm điều khoản, gây rủi ro bảo mật, hoặc khi cơ quan nhà nước yêu cầu.",
       `Chúng tôi có thể sửa điều khoản. Phiên bản hiện tại: ${TERMS_VERSION}. Ngày sửa ghi ở đầu trang. Bạn tiếp tục dùng dịch vụ sau khi bản mới có hiệu lực nghĩa là bạn đã biết nội dung mới, trừ khi pháp luật yêu cầu hình thức đồng ý khác.`,
+      "Đơn hàng đã cấp mã được thực hiện theo chính sách bán hàng, thanh toán và đổi trả đang đăng tại thời điểm cấp mã, trừ khi luật hoặc thỏa thuận sau đó có lợi hơn cho bạn. Lịch tập đã tạo được dùng theo điều khoản tại thời điểm bạn xác nhận, đối với phần đã tạo.",
+      "Thay đổi về giá, giao hàng, hoàn tiền, dữ liệu sức khỏe hoặc giới hạn trách nhiệm được ghi ngày hiệu lực ở đầu trang trước khi áp dụng cho giao dịch mới.",
+      "Nếu mục đích xử lý dữ liệu mới cần sự đồng ý, TAPTOT xin đồng ý lại. Đồng ý cũ không bị suy diễn cho mục đích mới.",
       `Thắc mắc về điều khoản gửi về ${LEGAL_CONTACT_EMAIL}. Cách gửi khiếu nại nằm ở trang Khiếu nại.`,
     ],
   },
@@ -132,7 +135,20 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "Luật áp dụng và tranh chấp",
     paragraphs: [
       "Điều khoản này được hiểu theo pháp luật nước Cộng hòa Xã hội Chủ nghĩa Việt Nam.",
-      "Tranh chấp được thương lượng trước. Nếu không thỏa thuận được, vụ việc đưa ra Tòa án Việt Nam có thẩm quyền theo luật. Khi trụ sở đăng ký chưa được điền trên trang Thông tin đơn vị, thẩm quyền tòa án xác định theo quy định pháp luật, không theo một địa chỉ giả định.",
+      "Tranh chấp được thương lượng trước. Nếu không thỏa thuận được, vụ việc đưa ra Tòa án Việt Nam có thẩm quyền theo luật. Trụ sở đăng ký ghi trên trang Thông tin đơn vị.",
+    ],
+  },
+  {
+    id: "13",
+    title: "Tài khoản huấn luyện viên và cộng tác viên",
+    paragraphs: [
+      "Mục này áp dụng cho tài khoản do TAPTOT cấp cho huấn luyện viên và cộng tác viên. Mục này không biến website thành sàn bán dịch vụ huấn luyện.",
+      "Ảnh, tên và chứng chỉ của huấn luyện viên chỉ được đăng khi người đó cho phép. Chứng chỉ chỉ được ghi trên website khi TAPTOT đã xem bản gốc.",
+      "Form liên hệ thu họ tên, số điện thoại hoặc Zalo, mục tiêu và lời nhắn. TAPTOT chỉ chuyển các thông tin này cho đúng huấn luyện viên khi bạn biết người nhận là huấn luyện viên độc lập, không phải nhân viên TAPTOT.",
+      "Video và bài tập do huấn luyện viên đưa vào tài khoản phải là nội dung họ có quyền sử dụng. TAPTOT được gắn bài đó vào lịch mà chính tài khoản đó tạo.",
+      "Huấn luyện viên được tạo lịch cho học viên của mình trong tài khoản được cấp. Việc này không phải quyền bán lại kho bài tập của TAPTOT, cũng không phải quyền dùng lịch của khách khác.",
+      "Khi ngừng hợp tác, TAPTOT khóa tài khoản đó. Lịch đã chia sẻ cho học viên vẫn xem được cho đến khi học viên xóa hoặc liên kết hết hạn, trừ khi có lý do an toàn hoặc vi phạm.",
+      "Tiền thuê tập ngoài website là việc giữa bạn và huấn luyện viên. TAPTOT không thu khoản đó, không hoàn khoản đó và không bảo đảm buổi tập ngoài Hệ thống.",
     ],
   },
 ];

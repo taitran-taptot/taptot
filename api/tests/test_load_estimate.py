@@ -456,6 +456,16 @@ def test_progress_band_bumps_and_stacks():
     )
 
 
+def test_lightest_rung_keeps_failed_amrap():
+    from app.services.workout_generation.load_estimate import _calibrate_step
+
+    assert _calibrate_step(0, 5, 6) == (0, 6)
+    assert _calibrate_step(2, 5, 8) == (1, 15)
+    from app.services.workout_generation.load_estimate import prescribed_rep_label
+
+    assert prescribed_rep_label(6, role="compound", test_reps=6) == "4-6"
+
+
 def test_progress_db_calibrates_10_20():
     from app.services.workout_generation.load_estimate import (
         compound_working_reps,

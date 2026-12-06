@@ -525,7 +525,7 @@ export default function ShopCart() {
               <p className="text-sm font-semibold text-brand-800">
                 {discount?.kind === "plank"
                   ? `Giảm ${formatDiscountPercent(eventPercent)}% thử thách plank`
-                  : `Giảm ${formatDiscountPercent(eventPercent)}% thử thách chống đẩy`}
+                  : `Giảm ${formatDiscountPercent(eventPercent)}% từ phiếu ưu đãi đã lưu`}
               </p>
               <button
                 type="button"
@@ -539,7 +539,7 @@ export default function ShopCart() {
               </button>
             </div>
             <p className="mt-1 text-xs text-brand-700">
-              {discount?.kind === "plank" ? "1 phút plank" : `${discount?.reps} cái`} · tối đa 1 ngày · đóng tab thì mất phiếu trên máy này
+              {discount?.kind === "plank" ? "1 phút plank" : "Phiếu ưu đãi đã lưu"} · tối đa 1 ngày · đóng tab thì mất phiếu trên máy này
             </p>
           </div>
         ) : null}
@@ -593,7 +593,7 @@ export default function ShopCart() {
           {eventVnd > 0 ? (
             <div className="flex items-center justify-between">
               <p className="text-sm text-brand-700">
-                {discount?.kind === "plank" ? "Giảm thử thách plank" : "Giảm thử thách chống đẩy"}
+                {discount?.kind === "plank" ? "Giảm thử thách plank" : "Giảm phiếu ưu đãi đã lưu"}
               </p>
               <p className="text-sm font-semibold text-brand-700">−{formatVnd(eventVnd)}</p>
             </div>

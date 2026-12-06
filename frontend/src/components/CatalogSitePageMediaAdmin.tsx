@@ -4,16 +4,55 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getStoredUser } from "@/lib/auth";
 import { uploadAdminMedia } from "@/lib/shopApi";
+import SiteCopyEditor from "./SiteCopyEditor";
 import {
+  PAGE_HEADER_ORDER,
   SITE_PAGE_MEDIA_DEFAULTS,
   fetchSitePageMedia,
   patchSitePageMedia,
   siteImageSrc,
   youtubeEmbedSrc,
+  type PageHeaderKey,
   type SitePageMedia,
 } from "@/lib/sitePageMedia";
 
-export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedded?: boolean }) {
+const PAGE_HEADER_LABELS: Record<PageHeaderKey, string> = {
+  home: "Trang chủ",
+  about: "Về TAPTOT",
+  shop: "Dụng cụ",
+  events: "Sự kiện",
+  challenge: "Thử thách 100 ngày",
+  start: "Bắt đầu",
+  foods: "Kho thực phẩm",
+  cooking: "Cách nấu",
+  exercises: "Kho bài tập",
+  knowledge: "Kho kiến thức",
+  calories: "Tính calo",
+  feedback: "Góp ý",
+  faq: "Câu hỏi thường gặp",
+  contact: "Liên hệ",
+};
+
+export type SiteMediaPane =
+  | "headers"
+  | "videos"
+  | "home"
+  | "about"
+  | "contact"
+  | "shop"
+  | "events"
+  | "challenge"
+  | "stories"
+  | "footer"
+  | "nav";
+
+export default function CatalogSitePageMediaAdmin({
+  embedded = false,
+  section,
+}: {
+  embedded?: boolean;
+  section?: SiteMediaPane;
+}) {
   const router = useRouter();
   const [allowed, setAllowed] = useState(false);
   const [form, setForm] = useState<SitePageMedia>(SITE_PAGE_MEDIA_DEFAULTS);
@@ -64,7 +103,7 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
         service_lo_trinh_image_url: form.service_lo_trinh_image_url,
         service_dung_cu_image_url: form.service_dung_cu_image_url,
         service_hlv_image_url: form.service_hlv_image_url,
-        about_hero_image_url: form.about_hero_image_url,
+        about_hero_image_url: form.page_headers.about.image_url,
         about_founder_image_url: form.about_founder_image_url,
         about_trainer_image_url: form.about_trainer_image_url,
         contact_trainer_image_url: form.contact_trainer_image_url,
@@ -75,6 +114,8 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
         footer_email_href: form.footer_email_href,
         footer_facebook_href: form.footer_facebook_href,
         footer_tiktok_href: form.footer_tiktok_href,
+        page_headers: form.page_headers,
+        site_copy: form.site_copy,
       });
       setForm(d);
       setHomeYoutube(d.home_challenge_youtube_id);
@@ -145,18 +186,161 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
     }
   }
 
+  function updateHeader(key: PageHeaderKey, patch: Partial<SitePageMedia["page_headers"][PageHeaderKey]>) {
+    setForm((current) => ({
+      ...current,
+      page_headers: {
+        ...current.page_headers,
+        [key]: { ...current.page_headers[key], ...patch },
+      },
+    }));
+  }
+
+  async function saveHeaderImage(key: PageHeaderKey, imageUrl: string) {
+    const page_headers = {
+      ...form.page_headers,
+      [key]: { ...form.page_headers[key], image_url: imageUrl },
+    };
+    const d = await patchSitePageMedia({
+      page_headers,
+      ...(key === "about" ? { about_hero_image_url: imageUrl } : {}),
+    });
+    setForm(d);
+    setHomeYoutube(d.home_challenge_youtube_id);
+    setShopYoutube(d.shop_guide_youtube_id);
+  }
+
+  async function uploadHeaderImage(key: PageHeaderKey, file: File) {
+    setUploading(`header-${key}`);
+    setError("");
+    setOk("");
+    try {
+      const url = await uploadAdminMedia(file);
+      await saveHeaderImage(key, url);
+      setOk("Đã lưu ảnh bìa.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function clearHeaderImage(key: PageHeaderKey) {
+    setUploading(`header-${key}`);
+    setError("");
+    setOk("");
+    try {
+      await saveHeaderImage(key, "");
+      setOk(key === "about" ? "Đã về ảnh bìa mặc định." : "Đã bỏ ảnh bìa.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(null);
+    }
+  }
+
   if (!allowed) return null;
+
+  const show = (pane: SiteMediaPane) => section == null || section === pane;
+  const needsSave =
+    section == null ||
+    section === "headers" ||
+    section === "videos" ||
+    section === "home" ||
+    section === "about" ||
+    section === "contact" ||
+    section === "shop" ||
+    section === "events" ||
+    section === "challenge" ||
+    section === "nav" ||
+    section === "stories" ||
+    section === "footer";
 
   return (
     <div>
       {embedded ? null : <h1 className="text-2xl font-bold tracking-tight">Nội dung web</h1>}
-      <p className={embedded ? "text-sm text-slate-500" : "mt-1 text-sm text-slate-500"}>
-        Đổi video YouTube và ảnh các block trên trang chủ / mua dụng cụ. Giữ đúng tỉ lệ bên dưới để không bị vỡ khi lên web.
-      </p>
+      {embedded || section ? null : (
+        <p className="mt-1 text-sm text-slate-500">
+          Đổi video YouTube và ảnh các block trên trang chủ / mua dụng cụ. Giữ đúng tỉ lệ bên dưới để không bị vỡ khi lên web.
+        </p>
+      )}
       {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
       {ok ? <p className="mt-3 text-sm text-emerald-700">{ok}</p> : null}
       {loading ? <p className="mt-4 text-sm text-slate-400">Đang tải…</p> : null}
 
+      {show("headers") ? (
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-lg font-bold">Header các trang</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Tiêu đề, dòng mô tả và ảnh bìa. Bỏ ảnh thì trang giữ nền như cũ. Trang Về TAPTOT bỏ ảnh thì về ảnh mặc định. Bấm Lưu để ghi chữ.
+        </p>
+        <div className="mt-4 space-y-4">
+          {PAGE_HEADER_ORDER.map((key) => {
+            const header = form.page_headers[key];
+            const preview = siteImageSrc(header.image_url);
+            return (
+              <div key={key} className="rounded-xl border border-slate-200 p-4">
+                <p className="text-sm font-semibold">{PAGE_HEADER_LABELS[key]}</p>
+                <label className="mt-3 block text-xs font-semibold text-slate-500">
+                  Tiêu đề
+                  <input
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+                    value={header.title}
+                    onChange={(e) => updateHeader(key, { title: e.target.value })}
+                  />
+                </label>
+                <label className="mt-3 block text-xs font-semibold text-slate-500">
+                  Dòng mô tả
+                  <textarea
+                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+                    rows={2}
+                    value={header.subtitle}
+                    onChange={(e) => updateHeader(key, { subtitle: e.target.value })}
+                  />
+                </label>
+                <div className="relative mt-3 aspect-video overflow-hidden rounded-xl bg-slate-100">
+                  {preview ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <p className="absolute inset-0 grid place-items-center text-xs text-slate-400">Chưa có ảnh bìa</p>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700">
+                    {uploading === `header-${key}` ? "Đang tải…" : "Chọn ảnh"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={!!uploading}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void uploadHeaderImage(key, file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {preview ? (
+                    <button
+                      type="button"
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700"
+                      disabled={!!uploading}
+                      onClick={() => void clearHeaderImage(key)}
+                    >
+                      Bỏ ảnh
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      ) : null}
+
+      {show("videos") ? (
+      <>
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-bold">Video trang chủ — Nhận giáo án 100 ngày (999k)</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -208,7 +392,11 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
           </div>
         </div>
       </section>
+      </>
+      ) : null}
 
+      {show("home") ? (
+      <>
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-bold">Ảnh — TAPTOT mang lại cho bạn</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -263,7 +451,12 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
           ))}
         </div>
       </section>
+      <SiteCopyEditor pane="home" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      </>
+      ) : null}
 
+      {show("about") ? (
+      <>
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-bold">Ảnh — Về TAPTOT</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -327,7 +520,12 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
           ))}
         </div>
       </section>
+      <SiteCopyEditor pane="about" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      </>
+      ) : null}
 
+      {show("contact") ? (
+      <>
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-bold">Ảnh — Liên hệ / HLV</h2>
         <p className="mt-1 text-sm text-slate-500">
@@ -363,7 +561,24 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
           </label>
         </div>
       </section>
+      <SiteCopyEditor pane="contact" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      </>
+      ) : null}
 
+      {show("shop") ? (
+        <SiteCopyEditor pane="shop" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      ) : null}
+      {show("events") ? (
+        <SiteCopyEditor pane="events" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      ) : null}
+      {show("challenge") ? (
+        <SiteCopyEditor pane="challenge" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      ) : null}
+      {show("nav") ? (
+        <SiteCopyEditor pane="nav" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      ) : null}
+
+      {show("stories") ? (
       <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Trải nghiệm của mọi người</h2>
@@ -465,11 +680,14 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
           ))}
         </div>
       </section>
+      ) : null}
 
+      {show("footer") ? (
+      <>
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-bold">Thông báo Bộ Công Thương</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Dán link hồ sơ trên online.gov.vn. Để trống rồi bấm Lưu tất cả thì logo biến khỏi web.
+          Dán link hồ sơ trên online.gov.vn. Để trống rồi bấm Lưu thì logo biến khỏi web.
         </p>
         <input
           className="mt-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
@@ -482,7 +700,7 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-bold">Liên hệ ở footer</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Gán link cho từng dòng trong cột Liên hệ. Để trống một ô rồi bấm Lưu tất cả thì dòng đó về link sẵn.
+          Gán link cho từng dòng trong cột Liên hệ. Để trống một ô rồi bấm Lưu thì dòng đó về link sẵn.
         </p>
         <div className="mt-4 space-y-3">
           {(
@@ -505,15 +723,20 @@ export default function CatalogSitePageMediaAdmin({ embedded = false }: { embedd
           ))}
         </div>
       </section>
+      <SiteCopyEditor pane="footer" copy={form.site_copy} onChange={(site_copy) => setForm((current) => ({ ...current, site_copy }))} />
+      </>
+      ) : null}
 
+      {needsSave ? (
       <button
         type="button"
         disabled={saving}
         className="mt-5 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"
         onClick={() => void save()}
       >
-        {saving ? "Đang lưu…" : "Lưu tất cả"}
+        {saving ? "Đang lưu…" : "Lưu"}
       </button>
+      ) : null}
     </div>
   );
 }

@@ -6,8 +6,8 @@ import {
 import type { LegalSection } from "@/lib/legalMeta";
 
 export const PAYMENT_POLICY_TITLE = "Chính sách thanh toán, hoàn tiền và chấm dứt dịch vụ";
-export const PAYMENT_POLICY_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 18 tháng 11 năm 2026.";
-export const PAYMENT_POLICY_VERSION = "2026-11-18";
+export const PAYMENT_POLICY_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 29 tháng 11 năm 2026.";
+export const PAYMENT_POLICY_VERSION = "2026-11-29";
 
 export const PAYMENT_POLICY_INTRO =
   `Chính sách này nói cách trả tiền khi mua phụ kiện trên ${LEGAL_BRAND}, cách hoàn tiền chuyển khoản, và cách bạn nhận lịch tập cùng thực đơn. Gian hàng chỉ nhận tiền hàng của chính TAPTOT.`;
@@ -43,7 +43,12 @@ export const PAYMENT_POLICY_SECTIONS: LegalSection[] = [
     title: "Hoàn tiền",
     paragraphs: [
       "Hệ thống không hoàn tiền tự động.",
-      "Nếu đơn chuyển khoản bị hủy sau khi bạn đã chuyển tiền, hãy gửi yêu cầu tới email liên hệ, kèm mã đơn và bằng chứng chuyển khoản. Chúng tôi hoàn bằng cách chuyển lại vào tài khoản bạn cung cấp sau khi đối soát được giao dịch.",
+      "Sau khi TAPTOT xác minh giao dịch và xác định đơn đủ điều kiện hoàn, tiền được chuyển lại trong 7 ngày làm việc. Nếu luật yêu cầu thời hạn ngắn hơn, thời hạn đó được áp dụng. TAPTOT báo số tài khoản nhận hoàn trước khi chuyển.",
+      "Nếu đơn chuyển khoản bị hủy sau khi bạn đã chuyển tiền, hãy gửi yêu cầu tới email liên hệ, kèm mã đơn và bằng chứng chuyển khoản. Chúng tôi hoàn bằng cách chuyển lại vào tài khoản bạn cung cấp.",
+      "Nếu bạn chuyển thừa so với số tiền đơn, TAPTOT giữ phần đúng của đơn và hoàn phần thừa trong 7 ngày làm việc sau khi nhận biên lai.",
+      "Nếu cùng một đơn bị chuyển hai lần, lần khớp số tiền và mã đơn được ghi nhận. Lần còn lại được hoàn trong 7 ngày làm việc sau khi đối soát được biên lai.",
+      "Nếu bạn đã chuyển đúng số tiền và đúng mã đơn nhưng trang chưa chuyển sang đã thanh toán, hãy gửi biên lai và mã đơn. TAPTOT đối soát thủ công. Bạn không cần chuyển thêm.",
+      "Khi chỉ hoàn một món trong đơn hoặc một món trong combo, số tiền hoàn là số tiền của món đó sau giảm giá, tính theo tỷ lệ trên tiền hàng của dòng đó.",
       "Đơn COD chưa thu tiền thì không có khoản để hoàn. Hàng đã giao và đã trả tiền được hoàn hoặc đổi theo Chính sách bán hàng khi đủ điều kiện đổi trả hoặc khi luật bắt buộc.",
       `Kênh gửi yêu cầu: ${LEGAL_CONTACT_EMAIL} hoặc Zalo ${LEGAL_CONTACT_ZALO}.`,
     ],

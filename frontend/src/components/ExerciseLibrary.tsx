@@ -13,7 +13,7 @@ import {
 } from "@/lib/equipmentCatalog";
 import { isWizardEquipmentGroupId } from "@/lib/equipmentGroupUi";
 import BrandHero from "@/components/BrandHero";
-import { brandRichText } from "@/components/brandRichText";
+import { usePageHeader } from "@/lib/usePageHeader";
 import {
   muscleDisplayLabel,
   muscleTreeFromApi,
@@ -66,6 +66,7 @@ function equipmentChipLabel(slug: string): string {
 }
 
 export default function ExerciseLibrary() {
+  const exerciseHeader = usePageHeader("exercises");
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -224,13 +225,7 @@ export default function ExerciseLibrary() {
 
   return (
     <section>
-      <BrandHero title="Kho bài tập" className="mb-5" wide>
-        <p className="mt-4 text-sm leading-relaxed text-white/85 lg:whitespace-nowrap lg:text-[13px]">
-          {brandRichText(
-            "Mọi video hướng dẫn trên kho bài tập của TAPTOT chỉ nhằm mục đích chia sẻ, hỗ trợ người xem nhằm nâng cao sức khỏe cộng đồng.",
-          )}
-        </p>
-      </BrandHero>
+      <BrandHero title={exerciseHeader.title} subtitle={exerciseHeader.subtitle} imageUrl={exerciseHeader.image_url} className="mb-5" wide />
 
       <div className="mb-3 lg:hidden">
         <button

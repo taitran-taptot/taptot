@@ -42,12 +42,14 @@ def allocate_challenge_sets(
     meta_by_id: dict[int, dict[str, Any]],
     experience_level: int,
     phase_index: int | None = None,
+    set_cap: int | None = None,
 ) -> None:
     """Clamp main strength sets to [2, cap]. Prefer keeping compounds at the floor.
 
     Phase 2 allows 4 sets on the first compound (test lift) so the +1 is not swallowed.
+    ``set_cap`` freezes that raise (the 30-minute frame passes 3).
     """
-    cap = challenge_set_cap(experience_level)
+    cap = int(set_cap) if set_cap is not None else challenge_set_cap(experience_level)
     try:
         phase = None if phase_index is None else max(0, min(2, int(phase_index)))
     except (TypeError, ValueError):
@@ -74,7 +76,7 @@ def allocate_challenge_sets(
             )
             if is_test:
                 saw_test = True
-                if phase == 1:
+                if phase == 1 and set_cap is None:
                     this_cap = max(this_cap, challenge_test_lift_sets(1))
                 elif phase in (0, 2):
                     sets = min(sets, challenge_test_lift_sets(phase))

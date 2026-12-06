@@ -251,9 +251,12 @@ def bump_focus_sets(
         minutes = int(session_minutes or 45)
     except (TypeError, ValueError):
         minutes = 45
+    from app.services.schedule_spec_master import session_frame, snap_session_minutes
+
+    if session_frame(minutes).get("focusSetBump") is False:
+        return
     if minutes > 45:
         return
-    from app.services.schedule_spec_master import snap_session_minutes
     from app.services.workout_generation.dose_bounds import dose_bounds_for_item
 
     if snap_session_minutes(minutes) > 45:

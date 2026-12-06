@@ -65,7 +65,8 @@ def test_four_week_cut_block1_lower_calories():
     nut = estimate_targets(payload)
     assert nut is not None
     assert blocks[0].schedule.avg_target == nut.target_calories
-    assert blocks[1].schedule.avg_target == nut.target_calories
+    assert blocks[1].projected_weight_kg < blocks[0].projected_weight_kg
+    assert blocks[1].schedule.avg_target < blocks[0].schedule.avg_target
 
 
 def test_block_calorie_delta_clamped():
@@ -127,7 +128,8 @@ def test_expand_weeks_three_four_differ_from_one_two():
     w34 = [d for d in applied if "Tuần 3" in (d.title_vi or "") or "Tuần 4" in (d.title_vi or "")]
     avg12 = sum(d.target_calories or 0 for d in w12) / max(len(w12), 1)
     avg34 = sum(d.target_calories or 0 for d in w34) / max(len(w34), 1)
-    assert avg12 == avg34
+    assert avg34 < avg12
+    assert avg12 - avg34 <= MAX_BLOCK_CALORIE_DELTA
 
 
 def test_curriculum_monthly_blocks():
@@ -170,7 +172,10 @@ def test_challenge_cut_uses_ui_target_every_phase():
     avgs = [b.schedule.avg_target for b in blocks]
     floor = max(1500, full.bmr)
     expected = max(floor, min(full.tdee, full.target_calories))
-    assert avgs == [expected, expected, expected]
+    assert avgs[0] == expected
+    assert avgs[1] <= avgs[0]
+    assert avgs[0] - avgs[1] <= 250
+    assert avgs[2] <= avgs[1]
 
 
 def test_challenge_gain_uses_ui_target_every_phase():
@@ -195,7 +200,9 @@ def test_challenge_gain_uses_ui_target_every_phase():
     avgs = [b.schedule.avg_target for b in blocks]
     ceiling = full.tdee + 500
     expected = min(ceiling, max(full.tdee, full.target_calories))
-    assert avgs == [expected, expected, expected]
+    assert avgs[0] == expected
+    assert avgs[2] >= avgs[0]
+    assert avgs[1] - avgs[0] <= 250
 
 
 def test_deload_week_avg_toward_tdee_on_cut():

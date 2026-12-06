@@ -7,6 +7,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from sqlalchemy import asc, desc
+
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.core.pagination import PaginationParams
 from app.models.entities import Exercise, MuscleGroup, UserDailyPlanExercise
@@ -23,18 +25,42 @@ class CustomExerciseService:
         self.db = db
 
     def list_mine(
-        self, user_id: str, pagination: PaginationParams | None = None
+        self,
+        user_id: str,
+        pagination: PaginationParams | None = None,
+        *,
+        q: str | None = None,
+        muscle_group_id: int | None = None,
+        exercise_type: str | None = None,
+        sort: str = "updated",
     ) -> tuple[list[dict[str, Any]], int]:
         query = (
             self.db.query(Exercise, MuscleGroup)
             .join(MuscleGroup, MuscleGroup.id == Exercise.muscle_group_id)
             .filter(Exercise.owner_user_id == user_id, Exercise.is_active.is_(True))
         )
+        term = (q or "").strip()
+        if term:
+            query = query.filter(Exercise.name_vi.ilike(f"%{term}%"))
+        if muscle_group_id is not None:
+            query = query.filter(Exercise.muscle_group_id == muscle_group_id)
+        kind = (exercise_type or "").strip().lower()
+        if kind:
+            if kind not in VALID_EXERCISE_TYPES:
+                raise BadRequestError("exercise_type phải là warmup, main, cooldown hoặc cardio")
+            query = query.filter(Exercise.exercise_type == kind)
+        order = {
+            "updated": (desc(Exercise.updated_at), asc(Exercise.id)),
+            "name": (asc(Exercise.name_vi), asc(Exercise.id)),
+            "name_desc": (desc(Exercise.name_vi), asc(Exercise.id)),
+        }.get(sort)
+        if order is None:
+            raise BadRequestError("sort phải là updated, name hoặc name_desc")
         total = query.count()
-        q = query.order_by(Exercise.updated_at.desc())
+        listed = query.order_by(*order)
         if pagination:
-            q = q.offset(pagination.offset).limit(pagination.page_size)
-        rows = q.all()
+            listed = listed.offset(pagination.offset).limit(pagination.page_size)
+        rows = listed.all()
         return [exercise_to_dict(ex, mg) for ex, mg in rows], total
 
     def _muscle(self, muscle_group_id: int) -> MuscleGroup:

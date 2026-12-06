@@ -170,7 +170,15 @@ def weekly_budget(
 
 
 def l1_session_set_cap(session_minutes: int) -> int:
-    mins = max(45, min(60, int(session_minutes or 45)))
+    from app.services.schedule_spec_master import session_frame
+
+    try:
+        raw = int(session_minutes or 45)
+    except (TypeError, ValueError):
+        raw = 45
+    if session_frame(raw).get("lockSets"):
+        return 9
+    mins = max(45, min(60, raw))
     return max(8, min(L1_SETS_PER_SESSION_HARD_CAP, int(round(L1_SETS_PER_SESSION_AT_45 * mins / 45))))
 
 
@@ -303,6 +311,34 @@ def is_knee_pushup_name(name_vi: str | None, name_en: str | None = None) -> bool
     )
 
 
+def is_wall_pushup_name(name_vi: str | None, name_en: str | None = None) -> bool:
+    if not (is_pushup_name(name_vi) or is_pushup_name(name_en)):
+        return False
+    blob = fold_lift_name(f"{name_vi or ''} {name_en or ''}")
+    return "wall" in blob or "tuong" in blob
+
+
+def is_incline_pushup_name(name_vi: str | None, name_en: str | None = None) -> bool:
+    """Hands-on-a-chair push-up. Easier than the floor, distinct from wall and knee."""
+    if not (is_pushup_name(name_vi) or is_pushup_name(name_en)):
+        return False
+    blob = fold_lift_name(f"{name_vi or ''} {name_en or ''}")
+    if any(k in blob for k in ("decline", "chan tren", "chan ghe", "pike", "kim cuong")):
+        return False
+    return any(k in blob for k in ("incline", "tay tren ghe", "doc len"))
+
+
+def _easy_push_regression(name_vi: str | None, name_en: str | None = None) -> str | None:
+    """Wall, knee, and hands-on-a-chair are three loads, not one repeated push-up."""
+    if is_wall_pushup_name(name_vi, name_en):
+        return "wall"
+    if is_knee_pushup_name(name_vi, name_en):
+        return "knee"
+    if is_incline_pushup_name(name_vi, name_en):
+        return "incline"
+    return None
+
+
 def is_standard_pushup_name(name_vi: str | None, name_en: str | None = None) -> bool:
     if not (is_pushup_name(name_vi) or is_pushup_name(name_en)):
         return False
@@ -424,6 +460,7 @@ def _drop_duplicate_lifts(
         seen: dict[tuple[str, str, str], int] = {}
         seen_stems: set[str] = set()
         pushup_kept = 0
+        easy_kept: set[str] = set()
         for i, ex in enumerate(original):
             if not _is_main(ex):
                 kept.append(ex)
@@ -431,9 +468,13 @@ def _drop_duplicate_lifts(
             meta = meta_by_id.get(int(ex.exercise_id)) or {}
             sig = _sig(meta)
             name = str(meta.get("name_vi") or "")
-            stem = lift_stem(name, meta.get("name_en"))
+            name_en = meta.get("name_en")
+            stem = lift_stem(name, name_en)
+            easy_kind = _easy_push_regression(name, name_en)
             drop = False
-            if is_pushup_name(name) and pushup_kept >= pu_cap:
+            if easy_kind and easy_kind not in easy_kept:
+                drop = False
+            elif is_pushup_name(name) and pushup_kept >= pu_cap:
                 drop = True
             elif seen.get(sig, 0) >= _sig_cap(sig):
                 drop = True
@@ -445,6 +486,8 @@ def _drop_duplicate_lifts(
                     continue
             if is_pushup_name(name):
                 pushup_kept += 1
+            if easy_kind:
+                easy_kept.add(easy_kind)
             seen[sig] = seen.get(sig, 0) + 1
             if stem:
                 seen_stems.add(stem)
@@ -887,22 +930,36 @@ def _volume_notes(
     focus_slugs: frozenset[str],
     *,
     still_over: bool = False,
+    thirty_minute: bool = False,
 ) -> list[str]:
     notes: list[str] = []
     for fam, band in budget.items():
         n = actual.get(fam, 0)
-        if n < band.recommended_min and any(volume_family(s) == fam for s in focus_slugs):
+        focused = any(volume_family(s) == fam for s in focus_slugs)
+        if n < band.recommended_min and (thirty_minute or focused):
             label = _FAM_LABEL_VI.get(fam, fam)
-            notes.append(
-                f"Nhóm ưu tiên ({label}) mới ~{n} set/tuần (khuyến nghị ≥{band.recommended_min}); "
-                "tăng thời lượng buổi hoặc thêm 1 bài isolation nếu còn sức."
-            )
+            if thirty_minute:
+                notes.append(
+                    f"Nhóm {label} khoảng {n} hiệp mỗi tuần, thấp hơn mức {band.recommended_min}. "
+                    "Có thể tăng số buổi nếu muốn nhiều kích thích hơn."
+                )
+            else:
+                notes.append(
+                    f"Nhóm ưu tiên ({label}) mới ~{n} set/tuần (khuyến nghị ≥{band.recommended_min}); "
+                    "tăng thời lượng buổi hoặc thêm 1 bài isolation nếu còn sức."
+                )
         if still_over and n > band.max_sets:
             label = _FAM_LABEL_VI.get(fam, fam)
-            notes.append(
-                f"{label} ~{n} set/tuần (max {band.max_sets}) — đã cắt bài trùng/isolation; "
-                "phần còn lại giữ để đủ pattern bắt buộc."
-            )
+            if thirty_minute:
+                notes.append(
+                    f"Nhóm {label} khoảng {n} hiệp mỗi tuần, cao hơn mức {band.max_sets}. "
+                    "Khung 30 phút giữ nguyên số hiệp."
+                )
+            else:
+                notes.append(
+                    f"{label} ~{n} set/tuần (max {band.max_sets}) — đã cắt bài trùng/isolation; "
+                    "phần còn lại giữ để đủ pattern bắt buộc."
+                )
     return notes
 
 
@@ -921,6 +978,9 @@ def apply_weekly_dose(
     """Clamp isolation by weekly set budget; L1 also caps sets/session. Returns notes."""
     if not plan_days:
         return plan_days, None
+    from app.services.schedule_spec_master import session_frame
+
+    locked_sets = bool(session_frame(int(session_minutes or 45)).get("lockSets"))
     focus_slugs = focus_slugs or frozenset()
     budget = weekly_budget(
         effective_level,
@@ -928,7 +988,7 @@ def apply_weekly_dose(
         focus_slugs=focus_slugs,
         conservative_volume=conservative_volume,
     )
-    if effective_level <= 1:
+    if effective_level <= 1 and not locked_sets:
         _cap_session_sets(
             plan_days,
             meta_by_id=meta_by_id,
@@ -946,7 +1006,7 @@ def apply_weekly_dose(
 
     actual = count_weekly_sets(plan_days, meta_by_id)
     over = {fam: n for fam, n in actual.items() if fam in budget and n > budget[fam].max_sets}
-    if over:
+    if over and not locked_sets:
         _drop_isolation_sets(
             plan_days,
             meta_by_id=meta_by_id,
@@ -974,7 +1034,14 @@ def apply_weekly_dose(
     still_over = any(
         actual.get(fam, 0) > band.max_sets for fam, band in budget.items()
     )
-    notes = _volume_notes(actual, budget, focus_slugs, still_over=still_over)
+    thirty_minute = locked_sets
+    notes = _volume_notes(
+        actual,
+        budget,
+        focus_slugs,
+        still_over=still_over,
+        thirty_minute=thirty_minute,
+    )
     return plan_days, " ".join(notes) if notes else None
 
 

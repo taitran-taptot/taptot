@@ -14,11 +14,11 @@ import {
 import type { LegalSection } from "@/lib/legalMeta";
 
 export const OPERATOR_TITLE = "Thông tin đơn vị vận hành";
-export const OPERATOR_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 08 tháng 11 năm 2026.";
-export const OPERATOR_VERSION = "2026-11-08";
+export const OPERATOR_UPDATED_LABEL = "Cập nhật lần cuối: Ngày 05 tháng 12 năm 2026.";
+export const OPERATOR_VERSION = "2026-12-05";
 
 export const OPERATOR_INTRO =
-  `Trang này công khai đơn vị đứng tên website ${LEGAL_BRAND}. Phần tên đăng ký, mã số thuế và địa chỉ trụ sở vẫn đang cập nhật; chưa điền số liệu giả.`;
+  `Trang này công khai hộ kinh doanh đứng tên website ${LEGAL_BRAND}, theo giấy chứng nhận đăng ký hộ kinh doanh.`;
 
 export const OPERATOR_SECTIONS: LegalSection[] = [
   {
@@ -35,10 +35,11 @@ export const OPERATOR_SECTIONS: LegalSection[] = [
     id: "2",
     title: "Đơn vị đứng tên",
     paragraphs: [
-      `Tên pháp nhân hoặc hộ kinh doanh: ${LEGAL_ENTITY_NAME}.`,
-      `Mã số thuế: ${LEGAL_TAX_ID}.`,
-      `Địa chỉ: ${LEGAL_ADDRESS}.`,
-      "Khi có giấy đăng ký, các dòng trên sẽ được thay bằng đúng tên, mã số thuế và địa chỉ trên giấy tờ. Trước thời điểm đó, hãy liên hệ bằng email hoặc Zalo ở mục 1.",
+      `Tên hộ kinh doanh: ${LEGAL_ENTITY_NAME}.`,
+      "Tên tiếng Anh: TAP TOT BUSINESS HOUSEHOLD.",
+      `Mã số hộ kinh doanh: ${LEGAL_TAX_ID}.`,
+      `Địa chỉ trụ sở: ${LEGAL_ADDRESS}.`,
+      "Chủ hộ kinh doanh: Trần Tài.",
     ],
   },
   {
@@ -53,9 +54,9 @@ export const OPERATOR_SECTIONS: LegalSection[] = [
   },
   {
     id: "4",
-    title: "Giấy tờ sẽ được bổ sung",
+    title: "Thông báo thương mại điện tử",
     paragraphs: [
-      "Thông báo hoạt động thương mại điện tử với cơ quan nhà nước, nếu phát sinh nghĩa vụ, sẽ được thực hiện sau khi có tên và mã số thuế. Trang này không đăng số xác nhận chưa được cấp.",
+      "Thông báo hoạt động thương mại điện tử với cơ quan nhà nước, nếu phát sinh nghĩa vụ, được bổ sung khi có số xác nhận. Trang này không đăng số xác nhận chưa được cấp.",
       `Phiên bản: ${OPERATOR_VERSION}.`,
     ],
   },

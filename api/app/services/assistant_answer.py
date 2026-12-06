@@ -11,10 +11,11 @@ def _lines(*items: str) -> str:
 
 
 _ORDER = _lines(
-    "Thêm sản phẩm vào giỏ.",
-    "Điền họ tên, số điện thoại, tỉnh hoặc thành phố, phường hoặc xã, và địa chỉ.",
-    "Chọn thanh toán khi nhận hàng hoặc chuyển khoản.",
-    "Đọc lại đơn và bấm Xác nhận thì đơn mới được tạo.",
+    "Tham gia sự kiện để nhận ưu đãi.",
+    "Chọn dụng cụ và bấm Thêm vào giỏ.",
+    "Mở giỏ, điền họ tên, số điện thoại, tỉnh hoặc thành phố, phường hoặc xã, và địa chỉ.",
+    "Chọn thanh toán khi nhận hàng hoặc chuyển khoản QR.",
+    "Đồng ý điều khoản và bấm Tiếp tục.",
     "Mã đơn có dạng TAPTOT-….",
 )
 _TRACK = _lines(
@@ -23,31 +24,69 @@ _TRACK = _lines(
 )
 _EVENT = _lines(
     "Vào Sự kiện.",
-    "Chọn Chống đẩy giảm giá hoặc Plank giảm giá.",
-    "Bật camera và làm bài theo hướng dẫn.",
-    "Ưu đãi dùng khi mua dụng cụ.",
+    "Chọn Plank giảm giá.",
+    "Bật camera và giữ plank trong 1 phút.",
+    "Ưu đãi tự áp khi mua dụng cụ. Plank đủ 1 phút giảm 10%.",
 )
 _CHALLENGE = _lines(
-    "Vào Bắt đầu, chọn Thử thách 100 ngày.",
-    "Nếu được hỏi mã tem, nhập mã TT- trên sản phẩm.",
-    "Chọn một bộ dụng cụ.",
-    "Chọn món để lên thực đơn.",
-    "Lịch mở sau khi tạo xong.",
+    "Vào Bắt đầu và chọn Thử thách 100 ngày.",
+    "Nhập mã kích hoạt TT-XXXX-XXXX trên tem kèm dụng cụ.",
+    "Điền tuổi, chiều cao và cân nặng.",
+    "Chọn một loại dụng cụ.",
+    "Nhập đủ 4 bài kiểm tra thể lực.",
+    "Chọn số phút mỗi buổi và số buổi mỗi tuần.",
+    "Chọn món trong kho thực phẩm cho thực đơn.",
+    "Xác nhận để tạo lịch.",
 )
 
-MENU: list[dict[str, str]] = [
-    {"label": "1. Cách tham gia sự kiện giảm giá", "text": "Cách tham gia sự kiện giảm giá"},
-    {"label": "2. Cách đặt hàng", "text": "Cách đặt hàng"},
-    {"label": "3. Cách tra cứu đơn hàng", "text": "Cách tra cứu đơn hàng"},
-    {"label": "4. Cách tạo lịch thử thách 100 ngày", "text": "Cách tạo lịch thử thách 100 ngày"},
+def _faq(
+    question: str,
+    answer: str,
+    *,
+    href: str | None = None,
+    action: str | None = None,
+    sort_order: int = 0,
+    show_in_chat: bool = True,
+    title: str = "",
+) -> dict[str, str | int | bool | None]:
+    return {
+        "question": question,
+        "answer": answer,
+        "href": href,
+        "action": action,
+        "sort_order": sort_order,
+        "show_in_chat": show_in_chat,
+        "title": title,
+    }
+
+
+DEFAULT_CHAT_GUIDES: list[dict[str, str | int | bool | None]] = [
+    _faq("Cách tham gia sự kiện giảm giá", _EVENT, href="/sukien", sort_order=1, title="Sự kiện"),
+    _faq(
+        "Cách đặt hàng",
+        _ORDER,
+        href="/mua-dung-cu#danh-sach-san-pham",
+        sort_order=2,
+    ),
+    _faq("Cách tra cứu đơn hàng", _TRACK, action="order_track", sort_order=3),
+    _faq(
+        "Cách tạo lịch thử thách 100 ngày",
+        _CHALLENGE,
+        href="/batdau",
+        sort_order=4,
+        title="Thử thách 100 ngày",
+    ),
 ]
 
-_GUIDES = {
-    "cach tham gia su kien giam gia": ("Sự kiện", _EVENT, "/sukien"),
-    "cach dat hang": ("", _ORDER, "/mua-dung-cu#danh-sach-san-pham"),
-    "cach tra cuu don hang": ("", _TRACK, None),
-    "cach tao lich thu thach 100 ngay": ("Thử thách 100 ngày", _CHALLENGE, "/batdau"),
-}
+DEFAULT_FAQS: list[dict[str, str | int | bool | None]] = [
+    *DEFAULT_CHAT_GUIDES,
+    _faq(
+        "Nếu muốn xem lại lịch thì phải làm sao?",
+        "Dùng mã được cấp, điền vào taptot.vn/lich/TT-XXXX-XXXX.",
+        sort_order=5,
+        show_in_chat=False,
+    ),
+]
 
 
 def fold_vi(text: str) -> str:
@@ -68,17 +107,42 @@ class AssistantHit:
     title: str
     body: str
     href: str | None = None
+    action: str | None = None
     suggestions: list[dict[str, str]] = field(default_factory=list)
 
 
-def _menu_reply(body: str) -> tuple[list[AssistantHit], list[dict[str, str]]]:
-    return [AssistantHit(kind="empty", title="", body=body)], list(MENU)
+def chat_guides(guides: list[dict] | None) -> list[dict]:
+    source = DEFAULT_CHAT_GUIDES if guides is None else guides
+    rows = [row for row in source if row.get("show_in_chat")]
+    return sorted(rows, key=lambda row: (int(row.get("sort_order") or 0), str(row.get("question") or "")))
 
 
-def answer_question(text: str) -> tuple[list[AssistantHit], list[dict[str, str]]]:
+def chat_menu(guides: list[dict] | None) -> list[dict[str, str]]:
+    menu: list[dict[str, str]] = []
+    for index, row in enumerate(chat_guides(guides), start=1):
+        menu.append({"label": f"{index}. {row['question']}", "text": str(row["question"])})
+    return menu
+
+
+def answer_question(
+    text: str,
+    guides: list[dict] | None = None,
+) -> tuple[list[AssistantHit], list[dict[str, str]]]:
+    rows = chat_guides(guides)
+    menu = chat_menu(guides)
     phrase = normalize_ask(text)
-    guide = _GUIDES.get(phrase)
-    if guide:
-        title, body, href = guide
-        return [AssistantHit(kind="guide", title=title, body=body, href=href)], list(MENU)
-    return _menu_reply("Bạn cần hỏi gì?")
+    for row in rows:
+        if normalize_ask(str(row.get("question") or "")) != phrase:
+            continue
+        href = row.get("href")
+        action = row.get("action")
+        return [
+            AssistantHit(
+                kind="guide",
+                title=str(row.get("title") or ""),
+                body=str(row.get("answer") or ""),
+                href=str(href) if href else None,
+                action=str(action) if action else None,
+            )
+        ], menu
+    return [AssistantHit(kind="empty", title="", body="Bạn cần hỏi gì?")], menu

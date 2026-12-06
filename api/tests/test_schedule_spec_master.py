@@ -143,7 +143,10 @@ def test_l1_gym_4_ulul():
 def test_snap_minutes():
     assert snap_session_minutes(58) == 60
     assert snap_session_minutes(32) == 45
-    assert snap_session_minutes(30) == 45
+    assert snap_session_minutes(31) == 45
+    assert snap_session_minutes(29) == 45
+    assert snap_session_minutes(37) == 45
+    assert snap_session_minutes(30) == 30
     assert snap_session_minutes(120) == 60
     assert snap_session_minutes(75) == 60
     assert snap_session_minutes(90) == 60

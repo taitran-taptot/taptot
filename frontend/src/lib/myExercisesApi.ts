@@ -28,10 +28,36 @@ export type MyExercisePayload = {
   instruction_vi?: string | null;
 };
 
+function qs(params: Record<string, string | number | undefined | null>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
 export const myExercisesApi = {
-  list: (page = 1, pageSize = 12) =>
+  list: (
+    page = 1,
+    pageSize = 12,
+    filters: {
+      q?: string;
+      muscle_group_id?: number | "";
+      exercise_type?: string;
+      sort?: string;
+    } = {},
+  ) =>
     apiFetch<Paginated<MyExercise>>(
-      `/my-exercises?page=${page}&page_size=${pageSize}`,
+      `/my-exercises${qs({
+        page,
+        page_size: pageSize,
+        q: filters.q,
+        muscle_group_id: filters.muscle_group_id,
+        exercise_type: filters.exercise_type,
+        sort: filters.sort,
+      })}`,
       {},
       { auth: true },
     ),

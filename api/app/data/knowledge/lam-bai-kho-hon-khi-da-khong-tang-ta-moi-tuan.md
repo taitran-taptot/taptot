@@ -2,7 +2,7 @@
 
 > Mức: **Cơ bản** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
 
-**Việc bài này làm:** Tiếp tục tiến bộ khi không tăng được tạ mỗi tuần, hoặc khi tạ tại nhà đã tới mức nặng nhất.
+Bài này nói cách tiếp tục tiến bộ khi không tăng được tạ mỗi tuần, hoặc khi tạ tại nhà đã tới mức nặng nhất.
 
 Cách tăng độ khó từ những tuần đầu nằm ở bài **Tập khó hơn từng chút một**.
 

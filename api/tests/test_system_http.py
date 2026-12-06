@@ -107,7 +107,7 @@ def test_public_register_route_is_gone():
 def test_forgot_and_reset_routes_are_gone():
     client, Session = _app_client()
     email = "hlv-reset@example.com"
-    _add_user(Session, email=email, role=Role.HLV.value, password="Secret12")
+    _add_user(Session, email=email, role=Role.CTV.value, password="Secret12")
 
     forgot = client.post("/api/v1/auth/forgot-password", json={"email": email})
     assert forgot.status_code == 404, forgot.text
@@ -119,14 +119,14 @@ def test_forgot_and_reset_routes_are_gone():
 
     login = client.post("/api/v1/auth/login", json={"email": email, "password": "Secret12"})
     assert login.status_code == 200, login.text
-    assert login.json()["role"] == "hlv"
+    assert login.json()["role"] == "ctv"
 
 
 def test_verify_email_accepts_valid_token_and_rejects_bad(monkeypatch: pytest.MonkeyPatch):
     _console_mail(monkeypatch)
     client, Session = _app_client()
     email = "hlv-verify@example.com"
-    user_id = _add_user(Session, email=email, role=Role.HLV.value)
+    user_id = _add_user(Session, email=email, role=Role.CTV.value)
 
     from app.services.auth_service import AuthService
 
@@ -148,10 +148,10 @@ def test_verify_email_accepts_valid_token_and_rejects_bad(monkeypatch: pytest.Mo
 
 def test_cart_merge_adds_guest_lines_without_exceeding_stock():
     client, Session = _app_client()
-    user_id = _add_user(Session, email="hlv-cart@example.com", role=Role.HLV.value)
+    user_id = _add_user(Session, email="hlv-cart@example.com", role=Role.CTV.value)
     limited = _product(Session, stock=2, name="Gioi han")
     open_item = _product(Session, stock=4, name="Con hang")
-    headers = _bearer(user_id, Role.HLV.value)
+    headers = _bearer(user_id, Role.CTV.value)
 
     seeded = client.post(
         "/api/v1/shop/cart/items",
@@ -197,11 +197,11 @@ def test_media_upload_rejects_guest_and_accepts_staff(monkeypatch: pytest.Monkey
     )
     assert guest.status_code == 401, guest.text
 
-    user_id = _add_user(Session, email="hlv-media@example.com", role=Role.HLV.value)
+    user_id = _add_user(Session, email="hlv-media@example.com", role=Role.CTV.value)
     ok = client.post(
         "/api/v1/media/upload",
         files={"file": ("a.png", b"\x89PNG\r\n\x1a\n", "image/png")},
-        headers=_bearer(user_id, Role.HLV.value),
+        headers=_bearer(user_id, Role.CTV.value),
     )
     assert ok.status_code == 200, ok.text
     body = ok.json()
@@ -237,12 +237,12 @@ def test_admin_activation_cover_route_returns_pdf():
     client, Session = _app_client()
     order_id, _code_id = _cod_order(Session)
     admin_id = _add_user(Session, email="admin-cover@example.com", role=Role.ADMIN.value)
-    hlv_id = _add_user(Session, email="hlv-cover@example.com", role=Role.HLV.value)
+    hlv_id = _add_user(Session, email="hlv-cover@example.com", role=Role.CTV.value)
     admin = _bearer(admin_id, Role.ADMIN.value)
 
     denied = client.get(
         f"/api/v1/admin/shop/orders/{order_id}/activation-covers.pdf",
-        headers=_bearer(hlv_id, Role.HLV.value),
+        headers=_bearer(hlv_id, Role.CTV.value),
     )
     assert denied.status_code == 403, denied.text
 

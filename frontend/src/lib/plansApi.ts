@@ -170,6 +170,13 @@ export interface PlanWizardInputs {
   equipment_list?: string[];
 }
 
+export interface PlanRestNutrition {
+  target_calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
 export interface PlanNutritionBlock {
   block_index: number;
   weeks: number[];
@@ -178,6 +185,10 @@ export interface PlanNutritionBlock {
   protein_g?: number;
   carbs_g?: number;
   fat_g?: number;
+  rest_day_nutrition?: PlanRestNutrition | null;
+  rest_day_meals?: PlanInsights["rest_day_meals"];
+  deload_rest_day_nutrition?: PlanRestNutrition | null;
+  deload_rest_day_meals?: PlanInsights["rest_day_meals"];
 }
 
 export interface PlanInsights {

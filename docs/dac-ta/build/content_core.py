@@ -52,8 +52,8 @@ REFERENCES = [
 GLOSSARY = [
     ("TAPTOT", "Tên thương hiệu/website: nền tảng tập luyện tại nhà và dinh dưỡng cho người Việt."),
     ("Khách", "Người truy cập không đăng nhập. Được dùng toàn bộ phần công khai, sinh lịch, mua hàng."),
-    ("HLV", "Huấn luyện viên (role hlv). Tài khoản do Admin tạo; quản lý lịch cho học viên, template, bài tập riêng."),
-    ("CTV", "Cộng tác viên (role ctv). Có một mã giảm giá riêng, xem thống kê đơn dùng mã của mình."),
+    ("HLV", "Tên gọi trên trang marketing (liên hệ, ảnh dịch vụ). Không còn là role đăng nhập; tài khoản cũ role hlv đã gộp vào CTV."),
+    ("CTV", "Cộng tác viên (role ctv). Tài khoản do Admin tạo; lập kế hoạch cho học viên, template, bài tập riêng, và có một mã giảm giá riêng."),
     ("Admin", "Quản trị viên (role admin). Quản lý danh mục, đơn hàng, nội dung, tài khoản, tài chính."),
     ("Lịch / Lộ trình", "Kế hoạch tập luyện + ăn uống theo ngày (bảng user_daily_plans và các bảng con)."),
     ("Nhập môn", "Chương trình miễn phí 28 ngày, 3 buổi/tuần, ~35–45 phút; lịch cố định /lich/nhapmon."),

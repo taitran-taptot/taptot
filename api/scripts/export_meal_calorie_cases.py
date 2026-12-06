@@ -217,9 +217,16 @@ def _case_row(
         gender=gender,
     )
     raw = int(targets.target_calories)
-    hit_floor = goal == "lose_weight" and raw < floor and clamped == floor
+    hit_floor = (
+        goal == "lose_weight"
+        and bool(targets.clamped)
+        and int(targets.target_calories) <= floor
+        and clamped == floor
+    )
     hit_ceiling = goal == "gain_weight" and raw > ceiling and clamped == ceiling
-    kg_week = float(targets.kg_per_week or 0)
+    from app.services.workout_generation.nutrition_targets import parse_kg_per_week
+
+    kg_week = parse_kg_per_week(payload, goal=goal) if goal != "maintain" else 0.0
     kg_100 = (clamped - int(targets.tdee)) * 100 / KCAL_PER_KG
     anchor = (
         person["id"] == "nu_moc" and activity == "moderate" and goal == "lose_weight"
@@ -358,6 +365,7 @@ def build_plate_row(case: dict[str, Any], pool: list[Any]) -> dict[str, Any]:
         "prot_pct": round(prot_pct, 1),
         "plate_ok": ok,
         "plate_result": "khớp" if ok else "lệch",
+        "fit_note": " ".join(template.meal_notes.values()),
     }
 
 

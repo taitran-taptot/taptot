@@ -5,18 +5,27 @@ import { useEffect, useRef, useState } from "react";
 import BrandMark from "@/components/BrandMark";
 import BrandWordmark from "@/components/BrandWordmark";
 import { brandRichText } from "@/components/brandRichText";
-import { askAssistant, type AssistantHit, type AssistantSuggestion } from "@/lib/assistantApi";
+import { askAssistant, type AssistantHit } from "@/lib/assistantApi";
 import { formatVnd } from "@/lib/labels";
+import { orderPayableVnd } from "@/lib/shopMoney";
 import { shopApi } from "@/lib/shopApi";
+import { FALLBACK_CHAT_FAQS, fetchSiteFaqs, type SiteFaq } from "@/lib/siteFaqs";
 
 const GAP_MS = 2000;
 const PHONE_RE = /^0\d{9}$/;
-const MENU: AssistantSuggestion[] = [
-  { label: "1. Cách tham gia sự kiện giảm giá", text: "Cách tham gia sự kiện giảm giá" },
-  { label: "2. Cách đặt hàng", text: "Cách đặt hàng" },
-  { label: "3. Cách tra cứu đơn hàng", text: "Cách tra cứu đơn hàng" },
-  { label: "4. Cách tạo lịch thử thách 100 ngày", text: "Cách tạo lịch thử thách 100 ngày" },
-];
+
+type ChatChip = { label: string; text: string; action: string | null };
+
+function chipsFrom(items: SiteFaq[]): ChatChip[] {
+  return items
+    .filter((item) => item.show_in_chat)
+    .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
+    .map((item, index) => ({
+      label: `${index + 1}. ${item.question}`,
+      text: item.question,
+      action: item.action,
+    }));
+}
 
 function AnswerBody({ body }: { body: string }) {
   const lines = body.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -60,6 +69,7 @@ function guide(body: string): AssistantHit {
 
 export default function TaptotChat() {
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<ChatChip[]>(() => chipsFrom(FALLBACK_CHAT_FAQS));
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -74,6 +84,18 @@ export default function TaptotChat() {
     if (!list) return;
     list.scrollTop = list.scrollHeight;
   }, [bubbles, trackOpen]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchSiteFaqs().then((rows) => {
+      if (cancelled) return;
+      const chips = chipsFrom(rows);
+      if (chips.length) setMenu(chips);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function pushBot(hits: AssistantHit[]) {
     setBubbles((prev) => [...prev, { id: newId(), role: "bot", hits }]);
@@ -110,6 +132,7 @@ export default function TaptotChat() {
       const reply = await askAssistant(chatId.current, text);
       lastText.current = text;
       lastAt.current = Date.now();
+      if (reply.hits.some((hit) => hit.action === "order_track")) setTrackOpen(true);
       pushBot(reply.hits);
     } catch (err) {
       const error = err as Error;
@@ -119,8 +142,8 @@ export default function TaptotChat() {
     }
   }
 
-  function ask(text: string, shown = text) {
-    setTrackOpen(text === "Cách tra cứu đơn hàng");
+  function ask(text: string, shown = text, action?: string | null) {
+    if (action === "order_track") setTrackOpen(true);
     void send(text, shown);
   }
 
@@ -174,11 +197,17 @@ export default function TaptotChat() {
                             href={hit.href}
                             className="text-xs font-semibold text-brand-700"
                             onClick={(event) => {
-                              if (window.location.pathname !== "/mua-dung-cu") return;
-                              const target = document.getElementById("danh-sach-san-pham");
-                              if (!hit.href.includes("#danh-sach-san-pham") || !target) return;
-                              event.preventDefault();
-                              target.scrollIntoView({ behavior: "smooth", block: "start" });
+                              const href = hit.href || "";
+                              const hash = href.includes("#") ? href.slice(href.indexOf("#") + 1) : "";
+                              const path = href.split("#")[0] || window.location.pathname;
+                              if (hash && window.location.pathname === path) {
+                                const target = document.getElementById(hash);
+                                if (target) {
+                                  event.preventDefault();
+                                  target.scrollIntoView({ behavior: "smooth", block: "start" });
+                                }
+                              }
+                              setOpen(false);
                             }}
                           >
                             {linkLabel(hit)}
@@ -205,14 +234,14 @@ export default function TaptotChat() {
           <div className="relative border-t border-emerald-100/80 px-3 py-3">
             {note ? <p className="mb-2 text-xs text-rose-600">{note}</p> : null}
             <div className="flex flex-col gap-1.5">
-              {MENU.map((chip) => (
+              {menu.map((chip) => (
                 <button
                   key={chip.text}
                   type="button"
                   disabled={busy}
                   className="rounded-xl border border-emerald-100 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => ask(chip.text, chip.label)}
+                  onClick={() => ask(chip.text, chip.label, chip.action)}
                 >
                   {chip.label}
                 </button>
@@ -260,7 +289,7 @@ function TrackPanel({ onClose, onDone }: { onClose: () => void; onDone: (text: s
     try {
       const order = await shopApi.trackOrder(normalized, publicCode);
       const status = STATUS_LABEL[order.order_status] || order.order_status;
-      onDone(`Đơn ${order.public_code || publicCode}: ${status}. Tổng ${formatVnd(order.total_vnd)}.`);
+      onDone(`Đơn ${order.public_code || publicCode}: ${status}. Tổng ${formatVnd(orderPayableVnd(order))}.`);
     } catch (err) {
       setError((err as Error).message || "Không thấy đơn.");
     } finally {

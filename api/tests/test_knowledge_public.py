@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.api.v1.crud_factory import create_crud_router
 from app.api.v1.registry import RESOURCE_CONFIGS
@@ -14,7 +15,11 @@ from app.models.entities import KnowledgeArticle
 
 
 def test_public_knowledge_hides_unpublished_articles():
-    engine = create_engine("sqlite://")
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     KnowledgeArticle.__table__.create(engine)
     session_factory = sessionmaker(bind=engine)
     db = session_factory()

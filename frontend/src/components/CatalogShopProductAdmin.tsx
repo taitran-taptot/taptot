@@ -170,7 +170,10 @@ export default function CatalogShopProductAdmin() {
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight">Quản trị sản phẩm</h1>
-      <p className="mt-1 text-sm text-slate-500">Sản phẩm hiện trên trang Mua dụng cụ. Nhập số lượng tồn kho.</p>
+      <p className="mt-1 text-sm text-slate-500">
+        Catalog giữ 3 kit. Giá, tên và trạng thái đang bán đã lưu được giữ khi API khởi động.
+        Sản phẩm ngoài 3 kit mà chưa có đơn sẽ bị gỡ khi API khởi động.
+      </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
         <input
@@ -182,9 +185,6 @@ export default function CatalogShopProductAdmin() {
             setQ(e.target.value);
           }}
         />
-        <button type="button" className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white" onClick={startCreate}>
-          Thêm sản phẩm
-        </button>
       </div>
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
@@ -233,8 +233,11 @@ export default function CatalogShopProductAdmin() {
           </div>
         </div>
 
+        {editingId == null ? (
+          <p className="text-sm text-slate-500">Chọn một kit trong danh sách để sửa giá, tên hoặc trạng thái đang bán.</p>
+        ) : (
         <form onSubmit={(e) => void save(e)} className="space-y-3 rounded-xl border border-slate-200 p-4">
-          <h2 className="font-medium text-slate-800">{editingId == null ? "Sản phẩm mới" : `Sửa #${editingId}`}</h2>
+          <h2 className="font-medium text-slate-800">{`Sửa #${editingId}`}</h2>
           <label className="block text-sm">
             Tên
             <input
@@ -397,6 +400,7 @@ export default function CatalogShopProductAdmin() {
             ) : null}
           </div>
         </form>
+        )}
       </div>
     </div>
   );

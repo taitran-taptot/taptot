@@ -243,3 +243,23 @@ def test_generate_curriculum_alias_without_code_is_rejected(monkeypatch):
     assert "mã TAPTOT" in res.json()["detail"]
 
 
+def test_generate_schedule_hides_exception_text(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.setattr(get_settings(), "require_redeem_code_for_generate", False)
+
+    def fake_gen(*_args, **_kwargs):
+        raise RuntimeError("psycopg.OperationalError: password=secret-db")
+
+    monkeypatch.setattr("app.api.v1.ai.generate_workout", fake_gen)
+    client = TestClient(create_app(), raise_server_exceptions=False)
+    res = client.post("/api/v1/ai/generate-workout-schedule", json=_GEN_BODY)
+    assert res.status_code == 400
+    detail = res.json()["detail"]
+    assert detail == "Không tạo được lịch tập. Vui lòng thử lại."
+    assert "secret-db" not in detail
+    assert "psycopg" not in detail
+
+

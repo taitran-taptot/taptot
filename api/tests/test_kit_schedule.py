@@ -2068,7 +2068,7 @@ def test_saved_home_plan_keeps_beginner_female_load():
     squat_note = days[1].exercises[0].set_prescriptions[0].load_note_vi
     assert "2.5" in press or "2,5" in press
     assert "7.5" not in press and "7,5" not in press
-    assert "5kg" in squat_note or "5 kg" in squat_note
+    assert "6kg" in squat_note or "6 kg" in squat_note
     db.close()
 
 
@@ -2217,7 +2217,7 @@ def test_saved_load_uses_claimed_level_not_effective_level():
         },
     )
     note = day.exercises[0].set_prescriptions[0].load_note_vi
-    assert "5kg" in note or "5 kg" in note
+    assert "6kg" in note or "6 kg" in note
     assert "2.5" not in note and "2,5" not in note
     db.close()
 

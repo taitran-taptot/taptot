@@ -339,7 +339,7 @@ _ANCHOR_LOAD = (
     "squat",
 )
 
-FLOOR_BAND_NOTE_VI = "Dây nhẹ nhất — gấp đôi hoặc tập một tay nếu quá nặng."
+FLOOR_BAND_NOTE_VI = "Dây nhẹ nhất — rút ngắn biên độ hoặc làm chậm nếu vẫn quá nặng."
 FLOOR_DB_NOTE_VI = "Tạ nhẹ nhất — dừng sớm hơn bài chính nếu form lệch."
 
 
@@ -384,6 +384,15 @@ def _is_variant_load(blob: str) -> bool:
             "step up",
             "bước lên",
             "buoc len",
+            "deadlift",
+            "romanian",
+            "rdl",
+            "hinge",
+            "hip thrust",
+            "đẩy hông",
+            "day hong",
+            "gập hông",
+            "gap hong",
         ),
     ):
         return False
@@ -450,7 +459,7 @@ def slot_band_level(baseline: dict[str, Any] | None, slot: str) -> str | None:
         "pull": "band_level_pull",
         "squat": "band_level_squat",
     }.get(slot, "band_level")
-    return normalize_band_level(base.get(key) or base.get("band_level"))
+    return normalize_band_level(base.get(key))
 
 
 def slot_test_reps(baseline: dict[str, Any] | None, slot: str) -> int | None:
@@ -462,41 +471,86 @@ def slot_test_reps(baseline: dict[str, Any] | None, slot: str) -> int | None:
     return _as_int(base.get("squats_max"))
 
 
-def _amrap_ladder_delta(reps: int) -> int:
+def _amrap_ladder_delta(reps: int, *, max_up: int | None = None) -> int:
     """How many load steps to add so AMRAP lands near 10–20."""
     if reps > 30:
-        return 2
-    if reps > 20:
-        return 1
-    if reps < 10:
-        return -1
-    return 0
+        delta = 2
+    elif reps > 20:
+        delta = 1
+    elif reps < 10:
+        delta = -1
+    else:
+        delta = 0
+    if max_up is not None and delta > max_up:
+        return max_up
+    return delta
+
+
+def _upward_kg_is_covered(test_kg: float, test_reps: int, next_kg: float) -> bool:
+    """True when the test's own Epley still covers the bottom of the printed rep window.
+
+    The window is the compound span after a successful bump resets calibrated reps to 15,
+    using the same width ``prescribed_rep_label`` will print for these test reps.
+    Epley is a ceiling check already in this module, not a measured 1RM.
+    """
+    width = rep_span_width(
+        section="main",
+        role="compound",
+        test_reps=test_reps,
+        isolation=False,
+    )
+    floor_reps, _hi = rep_window(15, width=width, isolation=False)
+    needed = float(next_kg) * (1.0 + floor_reps / 30.0)
+    return epley_1rm(test_kg, test_reps) + 1e-6 >= needed
 
 
 def _calibrate_step(
     idx: int,
     n_steps: int,
     test_reps: int | None,
+    *,
+    ladder: tuple[float, ...] | None = None,
+    max_up: int | None = None,
 ) -> tuple[int, int]:
     """Shift ladder steps so capacity sits in 10–20; return (index, calibrated_reps).
 
     AMRAP >20 → +1 step, >30 → +2 steps; <10 → −1. Working reps reset to 15 after a bump.
+    Dumbbell upward steps are kept only when ``_upward_kg_is_covered`` passes.
+    Bands pass ``max_up=1`` and no kg ladder.
     """
     n = max(1, int(n_steps))
     idx = max(0, min(n - 1, int(idx)))
     if test_reps is None:
         return idx, 15
     reps = int(test_reps)
-    delta = _amrap_ladder_delta(reps)
+    delta = _amrap_ladder_delta(reps, max_up=max_up)
     if delta == 0:
         return idx, reps
-    nxt = idx + delta
-    if 0 <= nxt <= n - 1:
-        return nxt, 15
-    if delta > 0:
+    if delta < 0:
+        nxt = idx + delta
+        if nxt >= 0:
+            return nxt, 15
+        return 0, max(1, reps)
+    if ladder is None:
+        nxt = idx + delta
+        if nxt <= n - 1:
+            return nxt, 15
         return n - 1, max(10, min(20, reps))
-    # Lightest rung and the test already failed under 10: keep that AMRAP.
-    return 0, max(1, reps)
+    accepted = idx
+    for step in range(1, delta + 1):
+        nxt = idx + step
+        if nxt > n - 1:
+            break
+        if not _upward_kg_is_covered(ladder[idx], reps, ladder[nxt]):
+            break
+        accepted = nxt
+    if accepted == idx:
+        if idx == n - 1:
+            return n - 1, max(10, min(20, reps))
+        return idx, reps
+    if accepted == n - 1 and idx + delta > n - 1:
+        return n - 1, max(10, min(20, reps))
+    return accepted, 15
 
 
 def _even_floor(n: int) -> int:
@@ -611,6 +665,7 @@ def calibrate_band_level(
         BAND_LEVEL_ORDER.index(key),
         len(BAND_LEVEL_ORDER),
         test_reps,
+        max_up=1,
     )
     return BAND_LEVEL_ORDER[idx], cal
 
@@ -637,6 +692,8 @@ def progress_band_prescription(
     if easy:
         idx = max(0, idx - 1)
     steps = relief_steps(item, section=section, role=role)
+    if steps == 0 and _band_single_leg_relief(item):
+        steps = 1
     idx = max(0, idx - steps)
     color = BAND_LEVEL_ORDER[idx]
     extra = None
@@ -651,11 +708,11 @@ def progress_band_prescription(
     return color, extra
 
 
-# Adjustable 40 kg kit plates only (no handle): 4×5 + 4×2.5 + 4×1.25.
-# Bilateral (two DBs) can use at most half the plates per hand.
-DB_EACH_SIDE_KG = (2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 17.5)
-# Single implement (goblet / one-arm) may use all plates.
-DB_SQUAT_KG = tuple(i * 2.5 for i in range(1, 15))  # 2.5 … 35
+# Pair plates: 12×3 kg + 4×1.25 kg. Both ends of a bell match.
+# Max is 3×3 kg per end (18 kg). The top step does not add a 1.25 kg plate.
+DB_PLATE_KG = (2.5, 6.0, 8.5, 12.0, 14.5, 18.0)
+DB_EACH_SIDE_KG = DB_PLATE_KG
+DB_SQUAT_KG = DB_PLATE_KG
 
 
 def _db_ladder(slot: str) -> tuple[float, ...]:
@@ -685,7 +742,12 @@ def calibrate_db_load(
     if snapped is None:
         return None, 15
     ladder = _db_ladder(slot)
-    idx, cal = _calibrate_step(ladder.index(snapped), len(ladder), test_reps)
+    idx, cal = _calibrate_step(
+        ladder.index(snapped),
+        len(ladder),
+        test_reps,
+        ladder=ladder,
+    )
     return ladder[idx], cal
 
 
@@ -791,10 +853,10 @@ def default_db_kg(*, gender: Any = None, experience_level: Any = None, slot: str
     level = _as_experience_level(experience_level)
     squat = str(slot or "").strip().lower() == "squat"
     if female and level <= 1:
-        return 5.0 if squat else 2.5
+        return 6.0 if squat else 2.5
     if female or level <= 1:
-        return 7.5 if squat else 5.0
-    return 10.0 if squat else 7.5
+        return 8.5 if squat else 6.0
+    return 12.0 if squat else 8.5
 
 
 def _stamp_easy(baseline: dict[str, Any] | None) -> bool:
@@ -1213,7 +1275,8 @@ def attach_db_set_prescriptions(
             kg = round_kg(work)
             lighter = anchor_kg is not None and kg < anchor_kg
             relief_move = relief_steps(meta, section="main", role=role)
-            suffix = "kg mỗi tay" if hold == "pair" else "kg"
+            per_hand = hold == "pair" or (hold == "split" and slot in {"press", "row"})
+            suffix = "kg mỗi tay" if per_hand else "kg"
             label = suggest_load_note_vi(f"{kg:g}{suffix}")
             if not label:
                 continue
@@ -1302,13 +1365,29 @@ def attach_db_set_prescriptions(
 def _held_db_kg(work: float | None, hold: str, slot: str) -> float | None:
     if not work:
         return None
-    if hold in {"split", "pair"} and slot == "squat":
-        work = _halve_db_kg(work, slot)
-    elif hold == "split":
+    # Press and row tests are already kg per hand. Only a one-bell squat total is halved.
+    if slot == "squat" and hold in {"split", "pair"}:
         work = _halve_db_kg(work, slot)
     if not work:
         return None
     return round_kg(work)
+
+
+def _band_single_leg_relief(item: Any) -> bool:
+    """Lunges are not halved on a band, so they take the same one-color drop as a hinge."""
+    return _has_any(
+        _search_blob(item),
+        (
+            "lunge",
+            "chùng",
+            "chung chan",
+            "bulgarian",
+            "step-up",
+            "step up",
+            "bước lên",
+            "buoc len",
+        ),
+    )
 
 
 def infer_test_kit(baseline: dict[str, Any] | None, equipment_list: list[str] | None) -> str:
@@ -1551,16 +1630,15 @@ def build_load_hints(
                     ),
                 )
             )
-            one_kg = _halve_db_kg(work, "row")
             hints.append(
                 _hint(
                     "h_pull_one_arm",
                     working_reps=_rep_label(*wr),
-                    load_kg_each=one_kg,
-                    load_note_vi=f"{round_kg(one_kg or 0):g}kg",
+                    load_kg_each=work,
+                    load_note_vi=f"{round_kg(work or 0):g}kg",
                     note_vi=(
-                        f"Chèo tạ đơn một tay: {round_kg(one_kg or 0):g} kg "
-                        f"(khoảng nửa tạ chèo hai tay)."
+                        f"Chèo tạ đơn một tay: {round_kg(work or 0):g} kg mỗi tay "
+                        f"({_rep_label(*wr)} cái)."
                     ),
                 )
             )

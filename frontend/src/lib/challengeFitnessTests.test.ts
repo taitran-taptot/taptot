@@ -34,16 +34,15 @@ describe("DB kg ladders", () => {
     expect(DB_EACH_SIDE_OPTS.map((o) => o.value)).toEqual([
       "",
       "2.5",
-      "5",
-      "7.5",
-      "10",
-      "12.5",
-      "15",
-      "17.5",
+      "6",
+      "8.5",
+      "12",
+      "14.5",
+      "18",
     ]);
-    expect(DB_SQUAT_OPTS.map((o) => o.value).at(-1)).toBe("35");
-    expect(DB_SQUAT_OPTS.some((o) => o.value === "40")).toBe(false);
-    expect(DB_EACH_SIDE_OPTS.some((o) => o.value === "20")).toBe(false);
+    expect(DB_SQUAT_OPTS.map((o) => o.value)).toEqual(DB_EACH_SIDE_OPTS.map((o) => o.value));
+    expect(DB_EACH_SIDE_OPTS.some((o) => o.value === "20.5" || o.value === "20")).toBe(false);
+    expect(DB_SQUAT_OPTS.some((o) => o.value === "35" || o.value === "40")).toBe(false);
   });
 });
 
@@ -211,21 +210,21 @@ describe("challengeFitnessSummaryLines", () => {
         "dumbbell",
         draft({
           dbPressReps: "8",
-          dbPressKg: "10",
+          dbPressKg: "8.5",
           dbRowReps: "10",
-          dbRowKg: "12.5",
+          dbRowKg: "12",
           plankSeconds: "30",
           gobletReps: "12",
-          gobletKg: "20",
+          gobletKg: "18",
         }),
         "male",
         1,
       ),
     ).toEqual([
-      "Đẩy ngực tạ đơn: 8 cái · mức tạ 10 kg mỗi tay",
-      "Chèo tạ đơn hai tay: 10 cái · mức tạ 12.5 kg mỗi tay",
+      "Đẩy ngực tạ đơn: 8 cái · mức tạ 8.5 kg mỗi tay",
+      "Chèo tạ đơn hai tay: 10 cái · mức tạ 12 kg mỗi tay",
       "Plank: 30 giây",
-      "Goblet squat: 12 cái · mức tạ 20 kg một quả",
+      "Goblet squat: 12 cái · mức tạ 18 kg một quả",
     ]);
   });
 
@@ -332,7 +331,7 @@ describe("buildChallengeFitnessBaseline", () => {
     expect(base.band_level_push).toBe("blue");
     expect(base.band_level_pull).toBe("red");
     expect(base.band_level_squat).toBe("green");
-    expect(base.band_level).toBe("red");
+    expect(base.band_level).toBeNull();
   });
 });
 

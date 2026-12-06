@@ -689,16 +689,16 @@ def run_load_and_gear() -> None:
     press = snap_db_kg(40, "press")
     squat = snap_db_kg(40, "squat")
     light = snap_db_kg(3, "press")
-    ok = press == 17.5 and squat == 35 and light == 2.5
+    ok = press == 18.0 and squat == 18.0 and light == 2.5
     add(
         case(
             id="LOAD-01",
             module="Giáo án / Mức tạ",
             title="Mức tạ đơn được chụp vào bậc của bộ tạ, không vượt trần mỗi tay hoặc goblet",
-            preconditions="DB_EACH_SIDE_KG tối đa 17.5; DB_SQUAT_KG tối đa 35",
+            preconditions="DB_PLATE_KG tối đa 18 cho mỗi tay và cho goblet",
             test_data="snap_db_kg(40, press), snap_db_kg(40, squat), snap_db_kg(3, press)",
             steps="Gọi snap_db_kg",
-            expected="17.5, 35 và 2.5",
+            expected="18, 18 và 2.5",
             actual=f"press={press}, squat={squat}, light={light}",
             status="Pass" if ok else "Fail",
             evidence="api/app/services/workout_generation/load_estimate.py snap_db_kg",

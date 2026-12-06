@@ -75,7 +75,7 @@ def test_dumbbell_brief_mentions_press_not_pullup():
     assert "kéo xà" not in brief
     assert loaded["test_kit"] == "dumbbell"
     press_hint = next(h for h in loaded["_load_hints"] if h["pattern"] == "h_press")
-    assert press_hint["load_kg_each"] == 10
+    assert press_hint["load_kg_each"] == 8.5
 
 
 def test_challenge_db_isolation_uses_test_band_not_8_12_preset():
@@ -103,7 +103,7 @@ def test_challenge_db_isolation_uses_test_band_not_8_12_preset():
     )
     assert challenge["reps_min"] == 14
     assert challenge["reps_max"] == 18
-    assert challenge.get("load_kg_each") == 5.0
+    assert challenge.get("load_kg_each") == 2.5
 
     preset = dose_bounds_for_item(
         item,
@@ -207,7 +207,7 @@ def test_band_level_in_pulldown_hint():
             "test_kit": "band",
             "pushups_max": 10,
             "pullups_max": 12,
-            "band_level": "light",
+            "band_level_pull": "light",
             "squats_max": 20,
         },
         equipment_list=["resistance-band"],
@@ -391,7 +391,7 @@ def test_progress_band_bumps_and_stacks():
         None,
     )
     assert progress_band_prescription("yellow", 35, section="main", role="compound") == (
-        "blue",
+        "red",
         None,
     )
     assert progress_band_prescription("green", 40, section="main", role="compound") == (
@@ -473,27 +473,27 @@ def test_progress_db_calibrates_10_20():
     )
 
     keep, cal = progress_db_prescription(10, 16, slot="press")
-    assert keep == 10
+    assert keep == 8.5
     assert cal == 16
     assert compound_working_reps(16) == (8, 12)
     squat, cal = progress_db_prescription(20, 25, slot="squat")
-    assert squat == 22.5
-    assert cal == 15
-    assert compound_working_reps(15) == (8, 12)
+    assert squat == 18.0
+    assert cal == 20
+    assert compound_working_reps(20) == (12, 16)
     press, cal = progress_db_prescription(10, 25, slot="press")
-    assert press == 12.5
-    assert cal == 15
+    assert press == 8.5
+    assert cal == 25
     press_hi, cal = progress_db_prescription(10, 35, slot="press")
-    assert press_hi == 15.0
+    assert press_hi == 12.0
     assert cal == 15
     cap, cal = progress_db_prescription(20, 25, slot="press")
-    assert cap == 17.5
+    assert cap == 18.0
     assert cal == 20
     drop, cal = progress_db_prescription(10, 8, slot="press")
-    assert drop == 7.5
+    assert drop == 6.0
     assert cal == 15
     easy_same, cal = progress_db_prescription(10, 20, slot="press", easy=True)
-    assert easy_same == 7.5
+    assert easy_same == 6.0
     assert cal == 20
     bench, _ = progress_db_prescription(
         10,
@@ -507,7 +507,7 @@ def test_progress_db_calibrates_10_20():
             "movement_pattern": "h_push",
         },
     )
-    assert bench == 10
+    assert bench == 8.5
     ohp, _ = progress_db_prescription(
         10,
         16,
@@ -520,7 +520,7 @@ def test_progress_db_calibrates_10_20():
             "movement_pattern": "v_push",
         },
     )
-    assert ohp == 7.5
+    assert ohp == 6.0
     wu, _ = progress_db_prescription(
         10,
         16,
@@ -533,7 +533,7 @@ def test_progress_db_calibrates_10_20():
             "movement_pattern": "h_push",
         },
     )
-    assert wu == 5.0
+    assert wu == 2.5
     incline, _ = progress_db_prescription(
         10,
         16,
@@ -546,13 +546,93 @@ def test_progress_db_calibrates_10_20():
             "movement_pattern": "h_push",
         },
     )
-    assert incline == 7.5
+    assert incline == 6.0
     iso, cal = progress_db_prescription(
         10, 25, slot="press", section="main", role="isolation"
     )
-    assert iso == 7.5
-    assert cal == 15
+    assert iso == 2.5
+    assert cal == 25
     assert isolation_working_reps(15) == (10, 16)
+
+
+def test_upward_plate_step_stays_when_epley_cannot_cover_it():
+    light, cal = progress_db_prescription(2.5, 21, slot="press")
+    assert light == 2.5
+    assert cal == 21
+    weaker, _ = progress_db_prescription(8.5, 31, slot="press")
+    stronger, _ = progress_db_prescription(14.5, 9, slot="press")
+    assert weaker <= stronger
+    high, _ = progress_db_prescription(8.5, 35, slot="press")
+    assert high <= stronger
+    kept, kept_cal = progress_db_prescription(10, 16, slot="press")
+    assert kept == 8.5
+    assert kept_cal == 16
+
+
+def test_band_amrap_steps_at_most_one_color():
+    from app.services.workout_generation.load_estimate import progress_band_prescription
+
+    color, extra = progress_band_prescription("yellow", 31, role="compound")
+    assert color == "red"
+    assert extra is None
+    black, tube = progress_band_prescription("black", 24, role="compound")
+    assert black == "black"
+    assert tube == "yellow"
+
+
+def test_band_lunge_is_not_darker_than_deadlift():
+    from app.services.workout_generation.load_estimate import progress_band_prescription
+
+    lunge, _ = progress_band_prescription(
+        "blue",
+        16,
+        role="compound",
+        item={"name_en": "Band Lunge", "name_vi": "Chùng chân với dây"},
+    )
+    dead, _ = progress_band_prescription(
+        "blue",
+        16,
+        role="compound",
+        item={"name_en": "Band Deadlift", "name_vi": "Deadlift với dây"},
+    )
+    order = ("yellow", "red", "blue", "green", "black")
+    assert order.index(lunge) <= order.index(dead)
+
+
+def test_hinge_is_not_lighter_than_step_up_after_one_halving():
+    from app.services.workout_generation.load_estimate import _held_db_kg
+
+    dead, _ = progress_db_prescription(
+        12,
+        16,
+        slot="squat",
+        role="compound",
+        item={"name_en": "Dumbbell Deadlift", "name_vi": "Deadlift tạ đơn"},
+    )
+    step, _ = progress_db_prescription(
+        12,
+        16,
+        slot="squat",
+        role="compound",
+        item={"name_en": "Dumbbell Step Up", "name_vi": "Bước lên tạ đơn"},
+    )
+    assert _held_db_kg(dead, "pair", "squat") == 6.0
+    assert _held_db_kg(step, "split", "squat") == 6.0
+    rdl, _ = progress_db_prescription(
+        12,
+        16,
+        slot="squat",
+        role="compound",
+        item={"name_en": "Dumbbell RDL", "name_vi": "RDL tạ đơn", "movement_pattern": "hinge"},
+    )
+    assert _held_db_kg(rdl, "pair", "squat") == 6.0
+
+
+def test_floor_band_note_does_not_ask_to_double():
+    from app.services.workout_generation.load_estimate import FLOOR_BAND_NOTE_VI
+
+    assert "gấp đôi" not in FLOOR_BAND_NOTE_VI
+    assert "biên độ" in FLOOR_BAND_NOTE_VI
 
 
 def test_dumbbell_hints_use_preset_steps_not_epley():
@@ -573,12 +653,12 @@ def test_dumbbell_hints_use_preset_steps_not_epley():
     row = next(h for h in loaded["_load_hints"] if h["pattern"] == "h_pull")
     squat = next(h for h in loaded["_load_hints"] if h["pattern"] == "squat")
     iso = next(h for h in loaded["_load_hints"] if h["pattern"] == "iso_chest")
-    assert press["load_kg_each"] == 10
+    assert press["load_kg_each"] == 8.5
     assert press["working_reps"] == "8-12"
-    assert row["load_kg_each"] == 10
-    assert squat["load_kg_each"] == 20
+    assert row["load_kg_each"] == 8.5
+    assert squat["load_kg_each"] == 18
     assert squat["working_reps"] == "8-12"
-    assert iso["load_kg_each"] == 5.0
+    assert iso["load_kg_each"] == 2.5
     assert iso["working_reps"] == "10-16"
     fly = hint_for_item(
         {
@@ -611,7 +691,7 @@ def test_dumbbell_hints_use_preset_steps_not_epley():
         loaded["_load_hints"],
     )
     assert db_press is not None
-    assert db_press.get("load_kg_each") == 10
+    assert db_press.get("load_kg_each") == 8.5
     bounds = dose_bounds_for_item(
         {
             "name_en": "Band Reverse Fly",
@@ -639,11 +719,11 @@ def test_dumbbell_hints_use_preset_steps_not_epley():
     easy_press = next(h for h in bumped["_load_hints"] if h["pattern"] == "h_press")
     easy_squat = next(h for h in bumped["_load_hints"] if h["pattern"] == "squat")
     easy_iso = next(h for h in bumped["_load_hints"] if h["pattern"] == "iso_chest")
-    assert easy_press["load_kg_each"] == 10
-    assert easy_press["working_reps"] == "8-12"
-    assert easy_squat["load_kg_each"] == 20
-    assert easy_iso["load_kg_each"] == 5.0
-    assert easy_iso["working_reps"] == "10-16"
+    assert easy_press["load_kg_each"] == 6.0
+    assert easy_press["working_reps"] == "16-20"
+    assert easy_squat["load_kg_each"] == 14.5
+    assert easy_iso["load_kg_each"] == 2.5
+    assert easy_iso["working_reps"] == "14-20"
 
 
 def test_attach_db_set_prescriptions_is_suggestion():
@@ -701,8 +781,8 @@ def test_attach_db_set_prescriptions_is_suggestion():
             "goblet_kg": 20,
         },
     )
-    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 12.5kg mỗi tay"
-    assert day.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: 22.5kg"
+    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 8.5kg mỗi tay"
+    assert day.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: 18kg"
 
 
 def test_attach_db_leg_curl_is_one_bell_not_each_hand():
@@ -803,8 +883,8 @@ def test_attach_db_isolation_lighter_than_flat_press():
     press = day.exercises[0].set_prescriptions[0].load_note_vi
     fly = day.exercises[1].set_prescriptions[0].load_note_vi
     assert press != fly
-    assert "12.5kg" in press
-    assert "7.5kg" in fly
+    assert "8.5kg" in press
+    assert "2.5kg" in fly
 
 
 def test_attach_db_incline_between_flat_and_fly():
@@ -863,9 +943,9 @@ def test_attach_db_incline_between_flat_and_fly():
     flat = day.exercises[0].set_prescriptions[0].load_note_vi
     incline = day.exercises[1].set_prescriptions[0].load_note_vi
     fly = day.exercises[2].set_prescriptions[0].load_note_vi
-    assert "12.5kg" in flat
-    assert "10kg" in incline
-    assert "7.5kg" in fly
+    assert "8.5kg" in flat
+    assert "6kg" in incline
+    assert "2.5kg" in fly
     assert flat != incline != fly
 
 
@@ -987,7 +1067,7 @@ def test_attach_db_skips_bodyweight_even_if_slug_lists_dumbbell():
     assert day.exercises[0].set_prescriptions is None
 
 
-def test_one_arm_row_is_half_not_one_step_heavier():
+def test_one_arm_row_keeps_each_hand_kg():
     from types import SimpleNamespace
 
     from app.services.workout_generation.load_estimate import (
@@ -1025,8 +1105,8 @@ def test_one_arm_row_is_half_not_one_step_heavier():
         },
         loaded["_load_hints"],
     )
-    assert two["load_kg_each"] == 10
-    assert one["load_kg_each"] == 5.0
+    assert two["load_kg_each"] == 8.5
+    assert one["load_kg_each"] == 8.5
 
     day = SimpleNamespace(
         exercises=[
@@ -1072,8 +1152,8 @@ def test_one_arm_row_is_half_not_one_step_heavier():
         },
         fitness_baseline=loaded,
     )
-    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 10kg mỗi tay"
-    assert day.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: 5kg"
+    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 8.5kg mỗi tay"
+    assert day.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: 8.5kg mỗi tay"
 
 
 def test_overhead_press_with_dumbbell_slug_gets_load():
@@ -1171,17 +1251,17 @@ def test_goblet_keeps_full_bell_lunge_is_half():
     )
     goblet = day.exercises[0].set_prescriptions[0].load_note_vi
     lunge = day.exercises[1].set_prescriptions[0].load_note_vi
-    assert goblet == "Gợi ý: 30kg"
+    assert goblet == "Gợi ý: 18kg"
     assert "mỗi tay" not in goblet
-    assert lunge == "Gợi ý: 15kg"
+    assert lunge == "Gợi ý: 8.5kg"
 
 
 def test_press_does_not_snap_20kg_each_hand():
     from app.services.workout_generation.load_estimate import snap_db_kg
 
-    assert snap_db_kg(20, "press") == 17.5
-    assert snap_db_kg(20, "squat") == 20.0
-    assert snap_db_kg(7.5, "press") == 7.5
+    assert snap_db_kg(20, "press") == 18.0
+    assert snap_db_kg(20, "squat") == 18.0
+    assert snap_db_kg(7.5, "press") == 8.5
 
 
 def test_mixed_kit_hints_keep_band_and_db():
@@ -1213,7 +1293,7 @@ def test_mixed_kit_hints_keep_band_and_db():
         "equipment_slugs": ["dumbbell"],
     }
     assert hint_for_item(band_item, loaded["_load_hints"]).get("band_level") == "blue"
-    assert hint_for_item(db_item, loaded["_load_hints"]).get("load_kg_each") == 10
+    assert hint_for_item(db_item, loaded["_load_hints"]).get("load_kg_each") == 8.5
 
 
 def test_black_band_stacks_when_amrap_over_20():
@@ -1235,8 +1315,8 @@ def test_easy_steps_band_and_db_lighter_than_l3():
     assert easy_extra is None
     l3, _ = progress_db_prescription(10, 16, slot="press")
     l1, _ = progress_db_prescription(10, 16, slot="press", easy=True)
-    assert l3 == 10
-    assert l1 == 7.5
+    assert l3 == 8.5
+    assert l1 == 6.0
 
 
 def test_db_working_kg_does_not_scale_by_phase():
@@ -1256,7 +1336,7 @@ def test_db_working_kg_does_not_scale_by_phase():
     }
     a, _ = progress_db_prescription(**kwargs)
     b, _ = progress_db_prescription(**kwargs)
-    assert a == b == 10
+    assert a == b == 8.5
     assert "phase" not in inspect.signature(progress_db_prescription).parameters
 
 
@@ -1272,7 +1352,11 @@ def test_attach_fallback_gender_level_does_not_override_test():
 
     assert default_band_level(gender="female", experience_level=1) == "yellow"
     assert default_db_kg(gender="female", experience_level=1, slot="press") == 2.5
-    assert default_db_kg(gender="female", experience_level=1, slot="squat") == 5.0
+    assert default_db_kg(gender="female", experience_level=1, slot="squat") == 6.0
+    assert default_db_kg(gender="female", experience_level=2, slot="squat") == 8.5
+    assert default_db_kg(gender="male", experience_level=1, slot="squat") == 8.5
+    assert default_db_kg(gender="male", experience_level=2, slot="press") == 8.5
+    assert default_db_kg(gender="male", experience_level=2, slot="squat") == 12.0
 
     band_meta = {
         "name_en": "Band Chest Press",
@@ -1326,6 +1410,21 @@ def test_attach_fallback_gender_level_does_not_override_test():
         },
     )
     assert tested.exercises[0].set_prescriptions[0].load_note_vi == (
+        "Gợi ý: Dây vàng · 10 lbs"
+    )
+    slotted = _day()
+    attach_band_set_prescriptions(
+        slotted,
+        meta_by_id={1: band_meta},
+        fitness_baseline={
+            "gender": "female",
+            "experience_level": 1,
+            "band_level_push": "blue",
+            "band_level": "black",
+            "pushups_max": 12,
+        },
+    )
+    assert slotted.exercises[0].set_prescriptions[0].load_note_vi == (
         "Gợi ý: Dây đỏ · 20 lbs"
     )
 
@@ -1349,7 +1448,7 @@ def test_attach_fallback_gender_level_does_not_override_test():
             "db_press_reps": 16,
         },
     )
-    assert db_tested.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 7.5kg mỗi tay"
+    assert db_tested.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 6kg mỗi tay"
 
 
 def test_experienced_dumbbell_ignores_session_easy_flag():
@@ -1406,7 +1505,7 @@ def test_experienced_dumbbell_ignores_session_easy_flag():
             "db_press_reps": 15,
         },
     )
-    assert _note(trained) == "Gợi ý: 7.5kg mỗi tay"
+    assert _note(trained) == "Gợi ý: 8.5kg mỗi tay"
 
     habit = _day()
     attach_db_set_prescriptions(
@@ -1420,7 +1519,7 @@ def test_experienced_dumbbell_ignores_session_easy_flag():
             "goblet_reps": 15,
         },
     )
-    assert _note(habit) == "Gợi ý: 10kg"
+    assert _note(habit) == "Gợi ý: 8.5kg"
 
     beginner = _day()
     attach_db_set_prescriptions(
@@ -1434,7 +1533,7 @@ def test_experienced_dumbbell_ignores_session_easy_flag():
             "db_press_reps": 15,
         },
     )
-    assert _note(beginner) == "Gợi ý: 5kg mỗi tay"
+    assert _note(beginner) == "Gợi ý: 6kg mỗi tay"
 
     hints = build_load_hints(
         "dumbbell",
@@ -1449,8 +1548,8 @@ def test_experienced_dumbbell_ignores_session_easy_flag():
     )
     press = next(h for h in hints if h["pattern"] == "h_press")
     squat = next(h for h in hints if h["pattern"] == "squat")
-    assert press["load_kg_each"] == 7.5
-    assert squat["load_kg_each"] == 10
+    assert press["load_kg_each"] == 8.5
+    assert squat["load_kg_each"] == 8.5
 
 
 def test_attach_after_kit_wipe_matches_set_count():
@@ -1482,7 +1581,7 @@ def test_attach_after_kit_wipe_matches_set_count():
                 "equipment_slugs": ["resistance-band"],
             }
         },
-        fitness_baseline={"band_level": "green"},
+        fitness_baseline={"band_level_push": "green"},
     )
     assert len(day.exercises[0].set_prescriptions) == 4
     assert day.exercises[0].set_prescriptions[0].load_note_vi == (
@@ -1734,8 +1833,8 @@ def test_accessory_load_follows_pattern_anchor_not_a_shared_color():
             "goblet_reps": 16,
         },
     )
-    assert loaded.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 5kg mỗi tay"
-    assert loaded.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: 15kg"
+    assert loaded.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: 2.5kg mỗi tay"
+    assert loaded.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: 12kg"
     assert loaded.exercises[0].reps == "10-16"
 
     floored = SimpleNamespace(exercises=[_ex(1), _ex(2)])

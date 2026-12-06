@@ -87,12 +87,10 @@ export const BAND_LEVEL_OPTS = [
   { value: "black", label: "Đen · 50 lbs" },
 ] as const;
 
-/** Plate kg on one DB when both hands are loaded (40 kg kit, no handle). */
-export const DB_EACH_SIDE_KG = [2.5, 5, 7.5, 10, 12.5, 15, 17.5] as const;
-/** Plate kg on one goblet/suitcase DB (all plates). */
-export const DB_SQUAT_KG = [
-  2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35,
-] as const;
+/** One bell: 6×3 kg + 2×1.25 kg, both ends matched, max 18 kg. */
+export const DB_PLATE_KG = [2.5, 6, 8.5, 12, 14.5, 18] as const;
+export const DB_EACH_SIDE_KG = DB_PLATE_KG;
+export const DB_SQUAT_KG = DB_PLATE_KG;
 
 function dbKgOption(kg: number, kind: "each_side" | "squat_total") {
   const value = String(kg);
@@ -443,7 +441,7 @@ export function buildChallengeFitnessBaseline(opts: {
     base.band_level_push = pushLv || null;
     base.band_level_pull = pullLv || null;
     base.band_level_squat = squatLv || null;
-    base.band_level = pullLv || pushLv || squatLv || null;
+    base.band_level = null;
     return base;
   }
 

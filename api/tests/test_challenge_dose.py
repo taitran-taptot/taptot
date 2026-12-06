@@ -102,7 +102,7 @@ def test_challenge_compound_with_db_hints_does_not_nameerror():
         challenge=True,
     )
     assert bounds["work_mode"] == "reps"
-    assert bounds.get("load_kg_each") == 10
+    assert bounds.get("load_kg_each") == 8.5
 
 
 def test_regular_plan_isolation_preset_unchanged():

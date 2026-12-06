@@ -239,7 +239,7 @@ def test_isolation_and_warmup_step_down(gender: str):
     db = _db_loaded(gender)
     band = _band_loaded(gender)
     iso_db = _bounds(ISO_PRESS, db)
-    assert iso_db.get("load_kg_each") == 5.0
+    assert iso_db.get("load_kg_each") == 2.5
     assert (iso_db["reps_min"], iso_db["reps_max"]) == _preset_window(2, "isolation")
 
     iso_band = _bounds(ISO_BAND, band)
@@ -249,7 +249,7 @@ def test_isolation_and_warmup_step_down(gender: str):
     kg, _cal = progress_db_prescription(
         10, 16, slot="press", section="warmup", role="warmup"
     )
-    assert kg == 5.0
+    assert kg == 2.5
     color, extra = progress_band_prescription(
         "black", 16, section="warmup", role="warmup"
     )
@@ -315,17 +315,17 @@ def test_db_amrap_ladder(amrap: int, slot: str, test_kg: float):
     )
     assert iso_cal == cal
     if amrap == 16:
-        assert work == test_kg
+        assert work == (8.5 if slot != "squat" else 18.0)
         assert cal == 16
-        assert iso == (5.0 if slot != "squat" else 15.0)
+        assert iso == (2.5 if slot != "squat" else 12.0)
     elif amrap == 8:
-        assert work == (7.5 if slot != "squat" else 17.5)
+        assert work == (6.0 if slot != "squat" else 14.5)
         assert cal == 15
-        assert iso < work or iso == work == (2.5 if slot != "squat" else 2.5)
+        assert iso < work or iso == work == 2.5
     else:
-        assert work == (12.5 if slot != "squat" else 22.5)
-        assert cal == 15
-        assert iso == (7.5 if slot != "squat" else 17.5)
+        assert work == (8.5 if slot != "squat" else 18.0)
+        assert cal == (25 if slot != "squat" else 20)
+        assert iso == (2.5 if slot != "squat" else 12.0)
 
     item = {
         "press": STUBS["push"][0],

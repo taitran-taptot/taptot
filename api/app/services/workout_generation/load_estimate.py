@@ -401,6 +401,31 @@ def _is_variant_load(blob: str) -> bool:
     return _has_any(blob, _VARIANT_LOAD)
 
 
+# Lateral raise and rear-delt work sit on a long lever. One more plate
+# step than fly or curl: a 14.5 kg press lands on 6 kg, not 8.5 kg.
+_LONG_LEVER = (
+    "lateral raise",
+    "lateral-raise",
+    "dang tay",
+    "nang tay ngang",
+    "nâng tay ngang",
+    "nang vai ngang",
+    "nâng vai ngang",
+    "side raise",
+    "rear delt",
+    "vai sau",
+    "reverse fly",
+    "face pull",
+    "face-pull",
+)
+
+
+def _long_lever_extra(item: Any) -> int:
+    if _has_any(_search_blob(item), _LONG_LEVER):
+        return 1
+    return 0
+
+
 def _movement_relief(blob: str, role_l: str) -> int:
     """0 = test lift, 1 = heavier variation, 2 = small muscle. Ignores warmup."""
     if _has_any(blob, _SMALL_LOAD):
@@ -769,6 +794,7 @@ def progress_db_prescription(
     ladder = _db_ladder(slot)
     idx = ladder.index(kg)
     steps = _db_light_steps(section, role, item) + (1 if easy else 0)
+    steps += _long_lever_extra(item)
     if steps:
         idx = max(0, min(len(ladder) - 1, idx - int(steps)))
     return ladder[idx], cal

@@ -569,6 +569,55 @@ def test_upward_plate_step_stays_when_epley_cannot_cover_it():
     assert kept_cal == 16
 
 
+def test_lateral_and_rear_delt_drop_one_plate_past_fly_and_curl():
+    """14.5 kg press -> 6 kg lateral/rear delt. Fly and curl stay one step heavier."""
+    press, _ = progress_db_prescription(
+        14.5,
+        10,
+        slot="press",
+        section="main",
+        role="compound",
+        item={"name_en": "Dumbbell Bench Press", "name_vi": "Đẩy ngực tạ đơn"},
+    )
+    lateral, _ = progress_db_prescription(
+        14.5,
+        10,
+        slot="press",
+        section="main",
+        role="isolation",
+        item={"name_en": "Dumbbell Lateral Raise", "name_vi": "Tạ đơn dang tay"},
+    )
+    rear, _ = progress_db_prescription(
+        14.5,
+        10,
+        slot="row",
+        section="main",
+        role="isolation",
+        item={"name_en": "Seated Rear Delt Fly", "name_vi": "Mở vai sau ngồi tạ đơn"},
+    )
+    fly, _ = progress_db_prescription(
+        14.5,
+        10,
+        slot="press",
+        section="main",
+        role="isolation",
+        item={"name_en": "Dumbbell Chest Fly", "name_vi": "Tạ đơn ngực mở"},
+    )
+    curl, _ = progress_db_prescription(
+        14.5,
+        10,
+        slot="row",
+        section="main",
+        role="isolation",
+        item={"name_en": "Dumbbell Curl", "name_vi": "Tạ đơn cuốn tay"},
+    )
+    assert press == 14.5
+    assert lateral == 6.0
+    assert rear == 6.0
+    assert fly == 8.5
+    assert curl == 8.5
+
+
 def test_band_amrap_steps_at_most_one_color():
     from app.services.workout_generation.load_estimate import progress_band_prescription
 

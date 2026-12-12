@@ -1788,6 +1788,65 @@ def _protein_at_cap(items: list[PickedItem]) -> bool:
     return bool(levers) and all(_line_at_cap(item) for item in levers)
 
 
+def _close_short_kcal_with_starch_snack(
+    items: list[PickedItem],
+    pool: list[FoodView] | None,
+    targets: NutritionTargets,
+) -> list[PickedItem]:
+    """Add one starch snack when gram caps leave the day more than 10% under target.
+
+    Pools that already contain fruit keep the fruit snack from `_maybe_second_snack`.
+    A day that is already inside the calorie band is left unchanged, so a plate
+    without fruit still has no snack when the three main meals are enough.
+    """
+    if not pool or any("fruit" in food.roles for food in pool):
+        return items
+    if any(item.meal_type == "snack" for item in items):
+        return items
+    target = targets.target_calories
+    if target <= 0:
+        return items
+    if _totals(items)["calories"] >= target * (1 - _MEAL_CALORIE_TOLERANCE):
+        return items
+    starches = [
+        food
+        for food in pool
+        if "carb" in food.roles and "fruit" not in food.roles and not _is_complete_food(food)
+    ]
+    if not starches:
+        return items
+
+    def rank(food: FoodView) -> tuple:
+        starchy = is_starchy_vegetable(slug=food.slug, name_vi=food.name_vi)
+        dense = _kcal_per_100(food) >= 220
+        group = 0 if starchy else 1 if dense else 2
+        return (group, -food.ai_priority, food.id)
+
+    starches.sort(key=rank)
+    food = starches[0]
+    probe = _item(food, "snack", "carb", 1.0)
+    band = _gram_band(probe)
+    per = _grams_per_serving(food)
+    if band is None or per <= 0:
+        return items
+    lo, hi = band
+    totals = _totals(items)
+    gap_kcal = max(0.0, target - totals["calories"])
+    gap_carb = max(0.0, targets.carbs_g * (1 - _MACRO_TOLERANCE) - totals["carbs_g"])
+    kcal_per_g = food.calories / per
+    carb_per_g = food.carbs_g / per
+    need = lo
+    if kcal_per_g > 0:
+        need = max(need, gap_kcal / kcal_per_g)
+    if carb_per_g > 0:
+        need = max(need, gap_carb / carb_per_g)
+    grams = min(hi, need)
+    if grams < lo - 0.1:
+        return items
+    grams = _snap_grams(grams, step=_gram_step(probe), lo=lo, hi=hi)
+    return items + [_item(food, "snack", "carb", grams / per)]
+
+
 def _maybe_second_snack(
     items: list[PickedItem],
     pool: list[FoodView] | None,
@@ -2064,6 +2123,8 @@ def _fit_meals_locked(
     scaled = _balance_starch_share(scaled)
     scaled = _enforce_portion_caps(scaled)
     scaled = _maybe_second_snack(scaled, pool, targets)
+    scaled = _enforce_portion_caps(scaled)
+    scaled = _close_short_kcal_with_starch_snack(scaled, pool, targets)
     scaled = _enforce_portion_caps(scaled)
     totals = _totals(scaled)
     codes = _plate_reason_codes(scaled, totals, targets, pool)

@@ -16,6 +16,9 @@ export const FAMILIARIZATION_MISSION_VI = [
 const OUTCOME_CLOSING_VI =
   "Đây sẽ là nền tảng để bạn tiếp tục tập luyện lên cao hơn hoặc tham gia các thử thách của TAPTOT.";
 
+const WEEK_PROGRESS_VI =
+  "Tuần 1–2 tập chống đẩy tường và chèo cặp sách hai tay. Từ tuần 3 chuyển chống đẩy quỳ.";
+
 function viInt(value: number): string {
   return Math.round(value).toLocaleString("vi-VN");
 }
@@ -30,6 +33,7 @@ export function familiarizationOutcomeVi(gender: string | null | undefined): str
   const female = String(gender || "").trim().toLowerCase() === "female";
   if (female) {
     return [
+      "Sau 28 ngày:",
       "Chống đẩy quỳ 4–10 cái.",
       "Chèo cặp 1 tay 3 × 8/tay.",
       "Squat 10–20 cái.",
@@ -39,6 +43,7 @@ export function familiarizationOutcomeVi(gender: string | null | undefined): str
     ].join("\n");
   }
   return [
+    "Sau 28 ngày:",
     "Chống đẩy sàn 3–8 cái (hoặc kê ghế).",
     "Chèo cặp 1 tay 3 × 8/tay, lưng thẳng.",
     "Squat 12–25 cái.",
@@ -94,6 +99,7 @@ function stripProteinClause(text: string): string {
 export function familiarizationMissionVi(
   weightGoal: PlanInsights["weight_goal"] | null | undefined,
 ): string {
-  if (!weightGoal) return FAMILIARIZATION_MISSION_VI;
-  return `${FAMILIARIZATION_MISSION_VI}\n\n${familiarizationWeightGoalCopyVi(weightGoal)}`;
+  const mission = `${FAMILIARIZATION_MISSION_VI}\n${WEEK_PROGRESS_VI}`;
+  if (!weightGoal) return mission;
+  return `${mission}\n\n${familiarizationWeightGoalCopyVi(weightGoal)}`;
 }

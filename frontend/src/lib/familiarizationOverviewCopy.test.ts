@@ -15,7 +15,10 @@ describe("familiarizationOverviewCopy", () => {
     expect(lines[1]).toBe("2. Chú ý hít thở đều, không nín thở hoặc thở dốc.");
     expect(lines[3]).toMatch(/^4\. Nạp đủ đạm/);
     expect(lines[5]).toBe("6. Ngày nghỉ đi bộ nhẹ 15–20 phút.");
-    expect(familiarizationMissionVi(null)).toBe(FAMILIARIZATION_MISSION_VI);
+    expect(familiarizationMissionVi(null)).toContain(FAMILIARIZATION_MISSION_VI);
+    expect(familiarizationMissionVi(null)).toContain("Tuần 1–2 tập chống đẩy tường");
+    expect(familiarizationMissionVi(null)).toContain("Từ tuần 3 chuyển chống đẩy quỳ");
+    expect(familiarizationOutcomeVi("female")).toContain("Sau 28 ngày:");
     expect(familiarizationOutcomeVi("female")).toContain("Chống đẩy quỳ 4–10");
     expect(familiarizationOutcomeVi("male")).toContain("Chống đẩy sàn 3–8");
     expect(familiarizationOutcomeVi("female").split("\n").length).toBeGreaterThanOrEqual(6);
@@ -55,6 +58,7 @@ describe("familiarizationOverviewCopy", () => {
       copy_vi: "old",
     });
     expect(mission.startsWith(FAMILIARIZATION_MISSION_VI)).toBe(true);
+    expect(mission).toContain("chống đẩy tường");
     expect(mission).toContain("\n\nDo BMI của bạn");
   });
 });

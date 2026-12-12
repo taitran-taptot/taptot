@@ -128,9 +128,15 @@ _OUTCOME_CLOSING_VI = (
     "các thử thách của TAPTOT."
 )
 
+_WEEK_PROGRESS_VI = (
+    "Tuần 1–2 tập chống đẩy tường và chèo cặp sách hai tay. "
+    "Từ tuần 3 chuyển chống đẩy quỳ."
+)
+
 _OUTCOMES: dict[str, dict[str, str]] = {
     "first_push_pull": {
         "male": (
+            "Sau 28 ngày:\n"
             "Chống đẩy sàn 3–8 cái (hoặc kê ghế).\n"
             "Chèo cặp 1 tay 3 × 8/tay, lưng thẳng.\n"
             "Squat 12–25 cái.\n"
@@ -139,6 +145,7 @@ _OUTCOMES: dict[str, dict[str, str]] = {
             f"{_OUTCOME_CLOSING_VI}"
         ),
         "female": (
+            "Sau 28 ngày:\n"
             "Chống đẩy quỳ 4–10 cái.\n"
             "Chèo cặp 1 tay 3 × 8/tay.\n"
             "Squat 10–20 cái.\n"
@@ -171,7 +178,8 @@ def familiarization_overview_copy(path: str, gender: str) -> dict[str, str]:
     return {
         "label_vi": str(meta["label_vi"]),
         "summary_vi": (
-            f"{meta['label_vi']} · 28 ngày · 3 buổi/tuần · khoảng {minutes} phút/buổi. {goal}"
+            f"{meta['label_vi']} · 28 ngày · 3 buổi/tuần · khoảng {minutes} phút/buổi. "
+            f"{_WEEK_PROGRESS_VI}"
         ),
         "mission_vi": _MISSION[key],
         "outcome_vi": goal,

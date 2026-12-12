@@ -139,7 +139,13 @@ def test_overview_copy_has_mission_and_outcome():
     assert "\n" in male["nutrition_vi"]
     assert "cơ lớn lên" not in male["nutrition_vi"]
     assert "25-40 phút" in male["schedule_vi"]
+    assert female["summary_vi"].startswith("Nhập môn · 28 ngày")
+    assert "Tuần 1–2 tập chống đẩy tường" in female["summary_vi"]
+    assert "Từ tuần 3 chuyển chống đẩy quỳ" in female["summary_vi"]
+    assert "Chống đẩy quỳ 4–10" not in female["summary_vi"]
+    assert female["outcome_vi"].startswith("Sau 28 ngày:")
     assert "Chống đẩy quỳ 4–10" in female["outcome_vi"]
+    assert "Tuần 1–2 tập chống đẩy tường" in male["summary_vi"]
     assert "nhập môn" in female["mission_vi"].lower()
     assert "mission_vi" in male and "outcome_vi" in male
 

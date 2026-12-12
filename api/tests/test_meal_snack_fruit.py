@@ -3,6 +3,27 @@ from app.services.workout_generation.nutrition_targets import estimate_targets
 from tests.test_meal_engine import _food, _realistic_pool
 
 
+def test_band_training_day_without_fruit_stays_within_10pct():
+    """Male 30y, 175 cm, 75 kg, maintain, 3x45: the reported 2693 kcal day."""
+    targets = estimate_targets(
+        {
+            "gender": "male",
+            "weight_kg": 75,
+            "height_cm": 175,
+            "age": 30,
+            "activity": "moderate",
+            "goal": "maintain",
+            "sessions_per_week": 3,
+            "session_minutes": 45,
+        }
+    )
+    assert targets is not None
+    assert targets.target_calories == 2693
+    templates = build_day_templates(_realistic_pool(), targets, count=1, weight_kg=75)
+    got = float(templates[0].totals["calories"])
+    assert abs(got - 2693) / 2693 <= 0.10, got
+
+
 def test_no_snack_without_fruit_in_pool():
     targets = estimate_targets(
         {

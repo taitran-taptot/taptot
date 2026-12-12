@@ -403,6 +403,9 @@ def bar_rings_working_reps(
                 "row",
                 "chèo",
                 "cheo",
+                "face pull",
+                "kéo mặt",
+                "keo mat",
                 "glute",
                 "bridge",
                 "cầu mông",
@@ -441,7 +444,18 @@ def bar_rings_working_reps(
 
     isolation = any(
         tok in names
-        for tok in ("fly", "ép ngực", "ep nguc", "rear delt", "biceps", "tay trước", "tay truoc")
+        for tok in (
+            "fly",
+            "ép ngực",
+            "ep nguc",
+            "rear delt",
+            "face pull",
+            "kéo mặt",
+            "keo mat",
+            "biceps",
+            "tay trước",
+            "tay truoc",
+        )
     )
     width = rep_span_width(
         test_reps=anchor,

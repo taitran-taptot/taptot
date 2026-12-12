@@ -4,14 +4,15 @@ from collections import defaultdict, deque
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.core.exceptions import AppException
 
 logger = logging.getLogger(__name__)
 
 _AUTH_SUFFIXES = (
     "/auth/login",
+    "/auth/confirm-password",
 )
 
 
@@ -30,7 +31,16 @@ def classify_rate_limit(path: str, method: str = "GET") -> tuple[str, int]:
         return "shop-track", max(1, int(settings.shop_track_rate_limit))
     if method == "POST" and normalized.endswith("/shop/orders"):
         return "shop-checkout", max(1, int(settings.shop_checkout_rate_limit))
+    if method == "POST" and normalized.endswith("/contact/trainer"):
+        return "trainer-contact", max(1, int(settings.trainer_contact_rate_limit))
     return "ip", settings.rate_limit_requests
+
+
+def rate_limit_window(bucket: str) -> int:
+    settings = get_settings()
+    if bucket == "trainer-contact":
+        return max(1, int(settings.trainer_contact_rate_window_seconds))
+    return settings.rate_limit_window_seconds
 
 
 def _bounded_ip(value: str) -> str:
@@ -84,16 +94,23 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         bucket, max_req = classify_rate_limit(request.url.path, request.method)
+        window = rate_limit_window(bucket)
         ip = client_ip(request)
-        remaining = self._check_limit(f"{bucket}:{ip}", max_req, self.window)
+        remaining = self._check_limit(f"{bucket}:{ip}", max_req, window)
         if remaining < 0:
             if bucket == "ai-gen":
-                raise AppException(
-                    "Bạn thao tác quá nhanh. Vui lòng đợi khoảng 1 phút rồi thử lại.",
-                    status_code=429,
-                    code="ai_gen_rate_limit",
-                )
-            raise AppException("Rate limit exceeded", status_code=429)
+                body = {
+                    "detail": "Bạn thao tác quá nhanh. Vui lòng đợi khoảng 1 phút rồi thử lại.",
+                    "code": "ai_gen_rate_limit",
+                }
+            elif bucket == "trainer-contact":
+                body = {
+                    "detail": "Bạn gửi liên hệ quá nhiều lần. Vui lòng đợi khoảng 10 phút rồi thử lại.",
+                    "code": "trainer_contact_rate_limit",
+                }
+            else:
+                body = {"detail": "Rate limit exceeded"}
+            return JSONResponse(status_code=429, content=body)
 
         response = await call_next(request)
         response.headers["X-RateLimit-Limit"] = str(max_req)
@@ -112,10 +129,22 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return limit - count
 
         now = time.time()
+        self._prune_expired(now, win)
         hits = self._hits[client_ip]
         while hits and hits[0] <= now - win:
             hits.popleft()
+        if not hits:
+            self._hits.pop(client_ip, None)
+            hits = self._hits[client_ip]
         if len(hits) >= limit:
             return -1
         hits.append(now)
         return limit - len(hits)
+
+    def _prune_expired(self, now: float, win: int, *, min_keys: int = 256) -> None:
+        if len(self._hits) < min_keys:
+            return
+        cutoff = now - win
+        stale = [key for key, dq in self._hits.items() if not dq or dq[-1] <= cutoff]
+        for key in stale:
+            self._hits.pop(key, None)

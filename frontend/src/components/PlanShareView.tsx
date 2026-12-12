@@ -17,7 +17,8 @@ import {
   localizeWorkoutCopy,
   parseSessionsPerWeek,
   stripGenericWorkingNote,
-  splitRoleShortLabel,
+  computedSessionGroupLabels,
+  sessionGroupOverviewText,
   estimatePlanDayMinutes,
 } from "@/lib/planLabels";
 import { usePlanKnowledge } from "./PlanKnowledgeToggle";
@@ -177,19 +178,15 @@ export default function PlanShareView({ token: tokenProp }: { token?: string }) 
       parseSessionsPerWeek(summary) ??
       (trainingDays.length || weekGroups[0]?.days.length || plan.days.length);
     const familiarizationPlan = isFamiliarizationPlan(plan);
-    const splits = familiarizationPlan
-      ? ["Toàn thân"]
-      : Array.from(
-          new Set(
-            plan.days
-              .filter((d) => d.exercises.length > 0)
-              .map((d) => splitRoleShortLabel(d.split_role))
-              .filter((s): s is string => Boolean(s)),
-          ),
-        );
+    const splits = [
+      sessionGroupOverviewText(
+        plan.insights?.overview?.session_groups_vi,
+        computedSessionGroupLabels(plan.days, { familiarization: familiarizationPlan }),
+      ),
+    ].filter(Boolean);
     return {
       minutes,
-      minutesLabel: familiarizationPlan ? "30-45′" : undefined,
+      minutesLabel: familiarizationPlan ? "25–40′" : undefined,
       sessions,
       splits,
       weekCount: weekGroups.length,

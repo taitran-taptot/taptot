@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from sqlalchemy import text
@@ -54,6 +55,8 @@ def _table_exists(conn, table: str, *, sqlite: bool) -> bool:
 
 def _apply_schema_file(conn, schema_file: Path) -> None:
     sql = schema_file.read_text(encoding="utf-8")
+    dialect = getattr(getattr(conn, "dialect", None), "name", None)
+    is_sqlite = dialect == "sqlite"
     for statement in sql.split(";"):
         lines = [
             line.strip()
@@ -62,7 +65,17 @@ def _apply_schema_file(conn, schema_file: Path) -> None:
         ]
         if not lines:
             continue
-        conn.execute(text("\n".join(lines)))
+        statement = "\n".join(lines)
+        match = re.search(
+            r"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)\s+DROP\b"
+            r"|\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)",
+            statement,
+            re.IGNORECASE,
+        )
+        table = (match.group(1) or match.group(2)) if match else None
+        if table and not _table_exists(conn, table, sqlite=is_sqlite):
+            continue
+        conn.execute(text(statement))
 
 
 def _load_cooking_post_seeds() -> list[dict]:
@@ -191,27 +204,9 @@ def _seed_cooking_posts(engine: Engine) -> None:
                     )
                 )
                 continue
-            row.title_vi = title
-            row.excerpt = excerpt
-            row.content_md = body
-            row.cover_image_url = cover
-            row.sort_order = sort_order
-            row.dish_slug = dish_slug
-            row.servings = servings
-            row.yield_grams = yield_grams
-            row.ingredients = ingredients
-            row.source_url = source_url
-            row.source_title = source_title
-            row.yield_note = yield_note
-            if published and not row.is_published:
-                row.published_at = now
-            if not published:
+            if slug in DEPRECATED_FOOD_SLUGS or (dish_slug or "") in DEPRECATED_FOOD_SLUGS:
                 row.is_published = False
-            else:
-                row.is_published = True
-                if row.published_at is None:
-                    row.published_at = now
-            row.updated_at = now
+                row.updated_at = now
         db.commit()
 
 

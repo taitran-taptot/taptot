@@ -75,7 +75,10 @@ export default function PlanExerciseDetailSheet({
         <div className="shrink-0 border-b border-slate-100 px-4 py-4 sm:px-5">
           <div className="flex items-start gap-3">
             <ExerciseThumb
-              gif={exercise.gif_url || exercise.image_url}
+              gif={exercise.gif_url || exercise.image_url || detail?.gif_url}
+              image={detail?.image_url}
+              video={videoUrl}
+              playBadge
               bodyPart={exercise.body_part || ""}
               className="h-14 w-14 shrink-0 rounded-xl"
               emojiSize="text-2xl"

@@ -257,8 +257,7 @@ def admin_get_exercise_equipment(
     db: Session = Depends(get_db),
     _staff=Depends(require_staff),
 ):
-    if not db.get(Exercise, exercise_id):
-        raise NotFoundError("Exercise", exercise_id)
+    AdminExerciseService(db)._get(exercise_id)
     rows = (
         db.query(ExerciseEquipment.equipment_id)
         .filter(ExerciseEquipment.exercise_id == exercise_id)
@@ -272,10 +271,11 @@ def admin_put_exercise_equipment(
     exercise_id: int,
     payload: EquipmentIdsIn,
     db: Session = Depends(get_db),
-    _staff=Depends(require_staff_write),
+    user=Depends(require_staff_write),
 ):
-    if not db.get(Exercise, exercise_id):
-        raise NotFoundError("Exercise", exercise_id)
+    service = AdminExerciseService(db)
+    row = service._get(exercise_id)
+    service.assert_catalog_write(row, user)
     ids = sorted({int(i) for i in payload.equipment_ids if int(i) > 0})
     if ids:
         found = {

@@ -1,6 +1,8 @@
 # Làm bài khó hơn khi đã không tăng tạ mỗi tuần
 
-> Mức: **Cơ bản** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
+> Mức: **Đọc khi đã tập một thời gian** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
+
+Bạn chưa cần tự dùng bài này để chỉnh lịch trong 4 tuần đầu. Cứ làm theo chỉ dẫn trên lịch, và đọc bài khi lịch hoặc câu hỏi của bạn chạm đúng chủ đề.
 
 Bài này nói cách tiếp tục tiến bộ khi không tăng được tạ mỗi tuần, hoặc khi tạ tại nhà đã tới mức nặng nhất.
 

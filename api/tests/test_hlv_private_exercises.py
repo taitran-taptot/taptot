@@ -300,6 +300,94 @@ def test_owner_crud_and_used_delete_hides_without_dropping_plan():
     db.close()
 
 
+def test_generator_name_lookups_skip_private_exercises():
+    _client, Session = _app_client()
+    owner = _add_user(Session, email="lookup@example.com", role=Role.CTV.value)
+    mg_id = _seed_muscle(Session)
+    now = datetime.now(UTC)
+    db = Session()
+    db.add_all(
+        [
+            Exercise(
+                name_vi="Cầu mông",
+                muscle_group_id=mg_id,
+                exercise_type="main",
+                is_active=True,
+                owner_user_id=owner,
+                created_by=owner,
+                created_at=now,
+                updated_at=now,
+            ),
+            Exercise(
+                name_vi="Plank riêng",
+                name_en="Front Plank on Elbows private",
+                muscle_group_id=mg_id,
+                exercise_type="main",
+                is_active=False,
+                owner_user_id=owner,
+                created_by=owner,
+                created_at=now,
+                updated_at=now,
+            ),
+            Exercise(
+                name_vi="Nhảy dang chân riêng",
+                name_en="Jumping Jack private",
+                muscle_group_id=mg_id,
+                exercise_type="cardio",
+                is_active=True,
+                owner_user_id=owner,
+                created_by=owner,
+                created_at=now,
+                updated_at=now,
+            ),
+            Exercise(
+                name_vi="Giãn riêng",
+                name_en="doorway chest private",
+                muscle_group_id=mg_id,
+                exercise_type="cooldown",
+                is_active=True,
+                owner_user_id=owner,
+                created_by=owner,
+                created_at=now,
+                updated_at=now,
+            ),
+        ]
+    )
+    db.commit()
+    from app.services.workout_generation.assemble import (
+        _lookup_canonical_stretches,
+        _lookup_elbow_plank,
+        _lookup_general_warmup,
+    )
+    from app.services.workout_generation.kit_schedule import _lookup_named
+
+    assert _lookup_named(db, [("Glute Bridge", "Cầu mông")]) is None
+    assert _lookup_elbow_plank(shortlists={}, used_ids=set(), db=db) is None
+    assert _lookup_canonical_stretches(db, ["chest"], already=set()) == []
+    warmup = _lookup_general_warmup(
+        meta_by_id=None,
+        shortlists=None,
+        equipment_slugs=[],
+        db=db,
+    )
+    assert warmup is None
+    public = Exercise(
+        name_vi="Cầu mông",
+        muscle_group_id=mg_id,
+        exercise_type="main",
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(public)
+    db.commit()
+    found = _lookup_named(db, [("Glute Bridge", "Cầu mông")])
+    assert found is not None
+    assert found.id == public.id
+    assert found.owner_user_id is None
+    db.close()
+
+
 def test_my_exercises_search_filter_and_sort():
     client, Session = _app_client()
     owner = _add_user(Session, email="mine@example.com", role=Role.CTV.value)

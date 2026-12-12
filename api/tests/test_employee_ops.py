@@ -13,7 +13,14 @@ from app.core.exceptions import BadRequestError
 from app.core.security import Role, create_access_token, hash_password
 from app.main import create_app
 from app.models.base import Base
-from app.models.entities import ShopProduct, TrainerContactRequest, User
+from app.models.entities import (
+    KnowledgeArticle,
+    ProductRedeemCode,
+    ShopOrder,
+    ShopProduct,
+    TrainerContactRequest,
+    User,
+)
 from app.services.shop_service import ShopService
 import pytest
 
@@ -359,6 +366,262 @@ def test_employee_prints_covers_only_for_awaiting_orders():
     )
     assert admin_pdf.status_code == 200, admin_pdf.text
     assert admin_pdf.content.startswith(b"%PDF")
+
+
+def test_p1_deactivated_token_is_rejected_and_login_stays_forbidden():
+    client, Session = _app_client()
+    admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
+    nv_id = _add_user(Session, email="nv@example.com", role=Role.NV.value, password="Nhanvien1")
+    admin_h = _bearer(admin_id, Role.ADMIN.value)
+    created_ctv = client.post(
+        "/api/v1/admin/collaborators",
+        json={
+            "email": "ctv@example.com",
+            "password": "Secret12",
+            "display_name": "CTV",
+            "discount_percent": 10,
+        },
+        headers=admin_h,
+    )
+    assert created_ctv.status_code == 201, created_ctv.text
+    ctv_id = created_ctv.json()["id"]
+    nv_token = _bearer(nv_id, Role.NV.value)
+    ctv_token = _bearer(ctv_id, Role.CTV.value)
+
+    assert client.get("/api/v1/admin/shop/orders", headers=nv_token).status_code == 200
+    assert client.get("/api/v1/my-plans", headers=ctv_token).status_code == 200
+
+    off_nv = client.patch(
+        f"/api/v1/admin/employees/{nv_id}",
+        json={"is_active": False},
+        headers=admin_h,
+    )
+    assert off_nv.status_code == 200, off_nv.text
+    off_ctv = client.patch(
+        f"/api/v1/admin/collaborators/{ctv_id}",
+        json={"is_active": False},
+        headers=admin_h,
+    )
+    assert off_ctv.status_code == 200, off_ctv.text
+
+    nv_blocked = client.get("/api/v1/admin/shop/orders", headers=nv_token)
+    assert nv_blocked.status_code == 401, nv_blocked.text
+    assert "ngừng hoạt động" in nv_blocked.text
+    ctv_blocked = client.get("/api/v1/my-plans", headers=ctv_token)
+    assert ctv_blocked.status_code == 401, ctv_blocked.text
+    assert "ngừng hoạt động" in ctv_blocked.text
+
+    nv_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "nv@example.com", "password": "Nhanvien1"},
+    )
+    assert nv_login.status_code == 403, nv_login.text
+    ctv_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "ctv@example.com", "password": "Secret12"},
+    )
+    assert ctv_login.status_code == 403, ctv_login.text
+
+
+def test_p1_admin_cookie_writes_need_step_up_employee_does_not():
+    client, Session = _app_client()
+    admin_id = _add_user(Session, email="admin@example.com", role=Role.ADMIN.value)
+    _add_user(Session, email="nv@example.com", role=Role.NV.value, password="Nhanvien1")
+    product_id = _product(Session)
+    order_id = _order(Session, product_id)
+    db = Session()
+    lead = TrainerContactRequest(
+        full_name="Mai",
+        phone_zalo="0901234567",
+        status="new",
+        created_at=datetime.now(UTC),
+    )
+    article = KnowledgeArticle(
+        slug="bai-p1",
+        title_vi="Bài P1",
+        content_md="Nội dung",
+        sort_order=1,
+        is_published=True,
+    )
+    db.add_all([lead, article])
+    db.commit()
+    lead_id = lead.id
+    article_id = article.id
+    db.close()
+
+    admin = TestClient(client.app)
+    login = admin.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@example.com", "password": "Secret12"},
+    )
+    assert login.status_code == 200, login.text
+
+    legal = {
+        "updated_label": "Cập nhật lần cuối: Ngày 12 tháng 12 năm 2026.",
+        "intro": "Mở đầu.",
+        "agreement": "Đồng ý.",
+        "sections": [{"id": "1", "title": "Mục", "paragraphs": ["Nội dung."], "bullets": []}],
+    }
+    denied_calls = [
+        ("patch", f"/api/v1/admin/shop/orders/{order_id}", {"order_status": "packing"}),
+        ("patch", f"/api/v1/admin/trainer-contacts/{lead_id}", {"status": "contacted"}),
+        ("post", "/api/v1/admin/employees", {"email": "moi@example.com", "password": "Nhanvien1", "display_name": "Mới"}),
+        ("patch", f"/api/v1/admin/shop/products/{product_id}", {"name_vi": "Tạ đã sửa"}),
+        ("post", "/api/v1/my-plans", {"title_vi": "Lịch admin", "source": "manual", "duration_weeks": 1, "day_count": 1, "days": []}),
+        ("patch", f"/api/v1/knowledge-articles/{article_id}", {"title_vi": "Bài đã sửa"}),
+        ("put", "/api/v1/admin/site/legal/dieu-khoan", legal),
+    ]
+    for method, path, body in denied_calls:
+        res = getattr(admin, method)(path, json=body)
+        assert res.status_code == 403, res.text
+        assert res.json().get("code") == "admin_step_up"
+
+    confirm = admin.post("/api/v1/auth/confirm-password", json={"password": "Secret12"})
+    assert confirm.status_code == 200, confirm.text
+    packed = admin.patch(f"/api/v1/admin/shop/orders/{order_id}", json={"order_status": "packing"})
+    assert packed.status_code == 200, packed.text
+    assert packed.json()["order_status"] == "packing"
+    lead_ok = admin.patch(
+        f"/api/v1/admin/trainer-contacts/{lead_id}",
+        json={"status": "contacted"},
+    )
+    assert lead_ok.status_code == 200, lead_ok.text
+    employee = admin.post(
+        "/api/v1/admin/employees",
+        json={"email": "moi@example.com", "password": "Nhanvien1", "display_name": "Mới"},
+    )
+    assert employee.status_code == 201, employee.text
+    product = admin.patch(
+        f"/api/v1/admin/shop/products/{product_id}",
+        json={"name_vi": "Tạ đã sửa"},
+    )
+    assert product.status_code == 200, product.text
+    plan = admin.post(
+        "/api/v1/my-plans",
+        json={"title_vi": "Lịch admin", "source": "manual", "duration_weeks": 1, "day_count": 1, "days": []},
+    )
+    assert plan.status_code == 201, plan.text
+    article_ok = admin.patch(
+        f"/api/v1/knowledge-articles/{article_id}",
+        json={"title_vi": "Bài đã sửa"},
+    )
+    assert article_ok.status_code == 200, article_ok.text
+    saved = admin.put("/api/v1/admin/site/legal/dieu-khoan", json=legal)
+    assert saved.status_code == 200, saved.text
+
+    nv = TestClient(client.app)
+    nv_login = nv.post(
+        "/api/v1/auth/login",
+        json={"email": "nv@example.com", "password": "Nhanvien1"},
+    )
+    assert nv_login.status_code == 200, nv_login.text
+    nv_order = _order(Session, product_id)
+    nv_packed = nv.patch(f"/api/v1/admin/shop/orders/{nv_order}", json={"order_status": "packing"})
+    assert nv_packed.status_code == 200, nv_packed.text
+    nv_lead = TrainerContactRequest(
+        full_name="Hoa",
+        phone_zalo="0900000001",
+        status="new",
+        created_at=datetime.now(UTC),
+    )
+    db = Session()
+    db.add(nv_lead)
+    db.commit()
+    nv_lead_id = nv_lead.id
+    db.close()
+    nv_note = nv.patch(
+        f"/api/v1/admin/trainer-contacts/{nv_lead_id}",
+        json={"status": "contacted"},
+    )
+    assert nv_note.status_code == 200, nv_note.text
+
+
+def test_p1_employee_cannot_open_catalog_or_account_apis():
+    client, Session = _app_client()
+    nv_id = _add_user(Session, email="nv@example.com", role=Role.NV.value)
+    headers = _bearer(nv_id, Role.NV.value)
+    calls = [
+        ("get", "/api/v1/admin/employees", None),
+        ("patch", f"/api/v1/admin/employees/{nv_id}", {"is_active": True}),
+        ("get", "/api/v1/admin/collaborators", None),
+        ("get", "/api/v1/collaborator/promo", None),
+        ("post", "/api/v1/admin/exercises", {"name_vi": "Bài lạ", "muscle_group_id": 1}),
+        ("patch", "/api/v1/admin/exercises/1", {"name_vi": "Đổi"}),
+        ("put", "/api/v1/admin/exercises/1/equipment", {"equipment_ids": []}),
+        ("get", "/api/v1/admin/foods", None),
+        ("post", "/api/v1/admin/foods", {"name_vi": "Cơm", "kcal_100g": 130, "protein_100g": 2, "carbs_100g": 28, "fat_100g": 0.3}),
+        ("post", "/api/v1/admin/shop/products", {"name_vi": "Tạ lạ", "price_vnd": 1000}),
+        ("put", "/api/v1/admin/site/legal/dieu-khoan", {"updated_label": "x", "intro": "x", "agreement": "x", "sections": []}),
+        ("patch", "/api/v1/knowledge-articles/1", {"title_vi": "Đổi"}),
+        ("get", "/api/v1/my-plans", None),
+        ("post", "/api/v1/my-plans", {"title_vi": "Lịch lạ"}),
+        ("get", "/api/v1/my-exercises", None),
+    ]
+    for method, path, body in calls:
+        res = getattr(client, method)(path, headers=headers, json=body) if body is not None else getattr(client, method)(path, headers=headers)
+        assert res.status_code == 403, f"{method} {path} -> {res.status_code} {res.text}"
+
+    assert client.get("/api/v1/admin/stats", headers=headers).status_code == 200
+    assert client.get("/api/v1/admin/shop/orders", headers=headers).status_code == 200
+    assert client.get("/api/v1/admin/trainer-contacts", headers=headers).status_code == 200
+
+
+def _code_snapshot(Session, order_id: int) -> list[tuple[str, str]]:
+    db = Session()
+    rows = (
+        db.query(ProductRedeemCode)
+        .filter(ProductRedeemCode.order_id == order_id)
+        .order_by(ProductRedeemCode.id.asc())
+        .all()
+    )
+    snap = [(row.code, row.status) for row in rows]
+    db.close()
+    return snap
+
+
+def test_p1_mixed_bulk_status_leaves_rejected_order_stock_and_codes():
+    client, Session = _app_client()
+    nv_id = _add_user(Session, email="nv@example.com", role=Role.NV.value)
+    headers = _bearer(nv_id, Role.NV.value)
+    product_id = _product(Session)
+    allowed_id = _order(Session, product_id)
+    rejected_id = _order(Session, product_id)
+
+    for status in ("packing", "shipping", "returned"):
+        moved = client.patch(
+            f"/api/v1/admin/shop/orders/{rejected_id}",
+            json={"order_status": status},
+            headers=headers,
+        )
+        assert moved.status_code == 200, moved.text
+
+    db = Session()
+    stock_before = int(db.get(ShopProduct, product_id).stock_qty)
+    db.close()
+    allowed_codes = _code_snapshot(Session, allowed_id)
+    rejected_codes = _code_snapshot(Session, rejected_id)
+    assert allowed_codes
+    assert rejected_codes
+    assert {status for _, status in allowed_codes} == {"unused"}
+    assert {status for _, status in rejected_codes} == {"void"}
+
+    bulk = client.post(
+        "/api/v1/admin/shop/orders/bulk-status",
+        json={"order_ids": [allowed_id, rejected_id], "order_status": "packing"},
+        headers=headers,
+    )
+    assert bulk.status_code == 200, bulk.text
+    assert bulk.json()["updated_count"] == 1
+    assert bulk.json()["error_count"] == 1
+    assert bulk.json()["updated_ids"] == [allowed_id]
+
+    db = Session()
+    assert db.get(ShopOrder, allowed_id).order_status == "packing"
+    assert db.get(ShopOrder, rejected_id).order_status == "returned"
+    assert int(db.get(ShopProduct, product_id).stock_qty) == stock_before
+    db.close()
+    assert _code_snapshot(Session, allowed_id) == allowed_codes
+    assert _code_snapshot(Session, rejected_id) == rejected_codes
 
 
 def test_strict_service_rejects_reverse_and_admin_can_return_completed():

@@ -181,7 +181,7 @@ def test_heavy_labor_protein_above_1_8_stays_within_ceiling():
     if plate["kcal_pct"] <= 10:
         assert plate["plate_result"] == "khớp"
     else:
-        assert "PORTION_CAP_BLOCKS_KCAL" in plate["fit_note"]
+        assert "không đủ calo mục tiêu" in plate["fit_note"]
 
 
 def test_gain_plate_short_on_protein_stays_off():

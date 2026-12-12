@@ -1488,8 +1488,7 @@ def _first_push_pull_training_exercises(
     push_zero: bool = False,
     pull_zero: bool = False,
 ) -> list[PlanExerciseIn]:
-    del push_zero, pull_zero, ordinal
-    female = gender == "female"
+    del push_zero, pull_zero, ordinal, gender
     week = _week_from_day(day)
     session_in_week = ((max(1, int(day)) - 1) % 7) // 2 + 1
     band = _normalize_bmi_band(bmi_band)
@@ -1507,7 +1506,8 @@ def _first_push_pull_training_exercises(
     _warmup(add)
     sets = 2 if deload else 3
     rest = FIRST_PUSH_PULL_MAIN_REST_SECONDS
-    stay_wall = week <= 1 or heavy or (female and week == 2 and not can_knee)
+    # Tuần 1–2 học chống đẩy tường. Người đã chống đẩy quỳ được thì tuần 2 lên quỳ.
+    stay_wall = week <= 1 or heavy or (week == 2 and not can_knee)
     if stay_wall:
         add("wall_push", sets, "8–10" if week == 1 else "8–12", rest)
     elif week == 2:
@@ -1922,6 +1922,7 @@ def generate_familiarization_workout(
     *,
     persist: bool = True,
     commit: bool = True,
+    include_detail: bool = True,
 ) -> dict[str, Any]:
     path = normalize_familiarization_path(payload.get("familiarization_path"))
     gender = _normalize_gender(payload.get("gender"))
@@ -2066,6 +2067,7 @@ def generate_familiarization_workout(
         create,
         insights_json=insights,
         commit=commit,
+        include_detail=include_detail,
     )
     token = detail.get("share_token")
     return {

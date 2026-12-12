@@ -528,6 +528,15 @@ def test_obese_l1_stays_on_wall():
     assert _FOUNDATION_CATALOG["wall_push"].id in ids
 
 
+def test_male_week_two_stays_on_wall():
+    items = _first_push_pull_training_exercises(
+        _FOUNDATION_CATALOG, gender="male", day=10, ordinal=5
+    )
+    ids = _main_ids(items)
+    assert _FOUNDATION_CATALOG["wall_push"].id in ids
+    assert _FOUNDATION_CATALOG["knee_push"].id not in ids
+
+
 def test_l1_male_week_three_stays_on_knee_not_floor():
     items = _first_push_pull_training_exercises(
         _FOUNDATION_CATALOG, gender="male", day=17, ordinal=8

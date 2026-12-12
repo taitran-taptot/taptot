@@ -8,13 +8,7 @@ from typing import Any
 BAND_LEVEL_ORDER = ("yellow", "red", "blue", "green", "black")
 BAND_LEVEL_ALIAS = {"light": "yellow", "medium": "blue", "heavy": "black"}
 BAND_LEVEL_LBS = {"yellow": 10, "red": 20, "blue": 30, "green": 40, "black": 50}
-BAND_LEVEL_NAME_VI = {
-    "yellow": "vàng",
-    "red": "đỏ",
-    "blue": "xanh dương",
-    "green": "xanh lá",
-    "black": "đen",
-}
+BAND_LEVEL_KG = {"yellow": "4,5", "red": "9", "blue": "13,6", "green": "18", "black": "22,7"}
 
 _KIT_ALIASES = {
     "dumbbell": "dumbbell",
@@ -107,7 +101,7 @@ def band_level_label_vi(raw: Any) -> str | None:
     key = normalize_band_level(raw)
     if not key:
         return None
-    return f"Dây {BAND_LEVEL_NAME_VI[key]} · {BAND_LEVEL_LBS[key]} lbs"
+    return f"Dây {BAND_LEVEL_KG[key]} kg ({BAND_LEVEL_LBS[key]} lbs)"
 
 
 def suggest_band_level(
@@ -828,7 +822,7 @@ def band_load_note_vi(primary: Any, extra: Any = None) -> str | None:
     if not extra_key:
         return main
     return (
-        f"{main} + {BAND_LEVEL_NAME_VI[extra_key]} · {BAND_LEVEL_LBS[extra_key]} lbs"
+        f"{main} + {BAND_LEVEL_KG[extra_key]} kg ({BAND_LEVEL_LBS[extra_key]} lbs)"
     )
 
 
@@ -956,18 +950,20 @@ def attach_band_set_prescriptions(
                 )
             slot = band_slot_for_item(meta)
             test_color = slot_band_level(base, slot)
-            test_reps = slot_test_reps(base, slot) if test_color else None
-            use_easy = easy if test_color else False
+            test_reps = slot_test_reps(base, slot)
+            has_test = test_color is not None or test_reps is not None
+            use_easy = easy if has_test else False
+            assumed = test_color or fallback
             anchor_color, _anchor_extra = progress_band_prescription(
-                test_color or fallback,
-                test_reps,
+                assumed,
+                test_reps if has_test else None,
                 section="main",
                 role="compound",
                 easy=use_easy,
             )
             color, extra = progress_band_prescription(
-                test_color or fallback,
-                test_reps,
+                assumed,
+                test_reps if has_test else None,
                 section=section,
                 role=role,
                 easy=use_easy,
@@ -976,7 +972,7 @@ def attach_band_set_prescriptions(
             label = suggest_load_note_vi(band_load_note_vi(color, extra))
             if not label:
                 continue
-            _lv, cal = calibrate_band_level(test_color or fallback, test_reps)
+            _lv, cal = calibrate_band_level(assumed, test_reps if has_test else None)
             lighter = (
                 anchor_color is not None
                 and color is not None
@@ -999,8 +995,8 @@ def attach_band_set_prescriptions(
                     cal,
                     section=label_section,
                     role=label_role,
-                    test_reps=test_reps,
-                    has_test=bool(test_color),
+                    test_reps=test_reps if has_test else None,
+                    has_test=has_test,
                 )
             n = max(1, int(getattr(ex, "sets", None) or 1))
             reps = getattr(ex, "reps", None)
@@ -1233,9 +1229,6 @@ def attach_db_set_prescriptions(
     easy = _db_easy(base, _stamp_easy(base))
     day_list = days if isinstance(days, list) else [days]
     metas = meta_by_id or {}
-    hints = list(base.get("_load_hints") or [])
-    if not hints:
-        hints = build_load_hints("dumbbell", base)
     from app.schemas.plans import PlanSetPrescription
 
     for day in day_list:
@@ -1503,10 +1496,18 @@ def build_tests_vi(kit: str, baseline: dict[str, Any], gender: str | None = None
             out.append(f"kéo xô dây {pull} cái")
         if squat is not None:
             out.append(f"squat {squat} cái")
+        for slot, title in (("push", "đẩy"), ("pull", "kéo"), ("squat", "squat")):
+            color = slot_band_level(baseline, slot)
+            if not color:
+                continue
+            label = band_level_label_vi(color) or color
+            out.append(f"cân nặng dây {title} {label}")
         level = str(baseline.get("band_level") or "").strip()
-        if level:
+        if level and not any(
+            slot_band_level(baseline, slot) for slot in ("push", "pull", "squat")
+        ):
             label = band_level_label_vi(level) or level
-            out.append(f"mức dây {label}")
+            out.append(f"cân nặng dây {label}")
     elif kit == "bar_rings":
         push = _as_int(baseline.get("pushups_max"))
         if push is not None:

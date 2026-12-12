@@ -92,7 +92,7 @@ def test_familiarization_keeps_food_ids_and_blocks_ai_suggest():
     assert req.challenge_100_days is False
     assert req.duration_weeks == FIRST_PUSH_PULL_WEEKS == 4
     assert req.sessions_per_week == 3
-    assert req.session_minutes == 45
+    assert req.session_minutes == 35
     assert req.location == "home"
     assert "dumbbell" in req.equipment_list
     assert req.food_ids == [1, 2]
@@ -140,9 +140,23 @@ def test_first_push_pull_forces_fixed_60_day_schedule():
     )
     assert req.duration_weeks == FIRST_PUSH_PULL_WEEKS == 4
     assert req.sessions_per_week == 3
-    assert req.session_minutes == 45
+    assert req.session_minutes == 35
     assert req.location == "home"
     assert "dumbbell" in req.equipment_list
+
+
+def test_familiarization_allows_household_gear_without_a_kit():
+    req = WorkoutScheduleRequest(
+        **_base(
+            generation_mode="familiarization",
+            equipment_list=[],
+            no_equipment=True,
+            challenge_100_days=False,
+        )
+    )
+    assert req.equipment_list == []
+    assert req.generation_mode == "familiarization"
+    assert req.session_minutes == 35
 
 
 def test_familiarization_keeps_preferred_schedule():

@@ -8,6 +8,8 @@ updates it, or appends a row when the code is new. See
 from __future__ import annotations
 
 import logging
+import queue
+import threading
 from typing import Any
 
 import httpx
@@ -16,6 +18,10 @@ from app.core.config import get_settings
 from app.models.entities import ShopOrder, ShopOrderItem
 
 logger = logging.getLogger(__name__)
+_SHEET_TIMEOUT = 5.0
+_QUEUE: queue.Queue[tuple[str, dict[str, Any]]] = queue.Queue()
+_WORKER: threading.Thread | None = None
+_WORKER_LOCK = threading.Lock()
 
 
 def _sheet_ok(response: httpx.Response) -> bool:
@@ -42,7 +48,68 @@ _PAYMENT_LABELS = {
     "unpaid": "Chưa thanh toán",
     "awaiting_transfer": "Chờ chuyển khoản",
     "paid": "Đã thanh toán",
+    "refund_due": "Cần hoàn tiền",
 }
+
+
+def _post_sheet(url: str, payload: dict[str, Any]) -> None:
+    try:
+        response = httpx.post(url, json=payload, timeout=_SHEET_TIMEOUT, follow_redirects=True)
+        if not _sheet_ok(response):
+            logger.warning(
+                "Order sheet webhook HTTP %s body %s",
+                response.status_code,
+                (getattr(response, "text", "") or "")[:180],
+            )
+    except Exception:
+        logger.exception("Order sheet webhook failed")
+
+
+def _worker() -> None:
+    while True:
+        url, payload = _QUEUE.get()
+        try:
+            _post_sheet(url, payload)
+        finally:
+            _QUEUE.task_done()
+
+
+def _ensure_worker() -> None:
+    global _WORKER
+    with _WORKER_LOCK:
+        if _WORKER is not None and _WORKER.is_alive():
+            return
+        _WORKER = threading.Thread(target=_worker, name="order-sheet", daemon=True)
+        _WORKER.start()
+
+
+def schedule_order_sync(order: ShopOrder, items: list[ShopOrderItem]) -> None:
+    """Queue the sheet update so checkout and status changes are not blocked.
+
+    One worker keeps updates for the same order in the order they were queued.
+    The payload is copied now, while the database row is still loaded.
+    """
+    settings = get_settings()
+    url = (settings.order_sheets_webhook_url or "").strip()
+    if not url:
+        logger.warning("Order sheet skipped for %s: ORDER_SHEETS_WEBHOOK_URL is empty", order.public_code)
+        return
+    payload = _payload(order, items, settings.order_sheets_secret or "")
+    _QUEUE.put((url, payload))
+    _ensure_worker()
+
+
+def flush_order_sheet_queue(timeout: float = 5.0) -> bool:
+    """Wait until queued sheet posts finish. Used by tests."""
+    _ensure_worker()
+    done = threading.Event()
+
+    def _mark() -> None:
+        _QUEUE.join()
+        done.set()
+
+    threading.Thread(target=_mark, daemon=True).start()
+    return done.wait(timeout)
 
 
 def sync_order_row(order: ShopOrder, items: list[ShopOrderItem]) -> None:
@@ -52,16 +119,7 @@ def sync_order_row(order: ShopOrder, items: list[ShopOrderItem]) -> None:
         logger.warning("Order sheet skipped for %s: ORDER_SHEETS_WEBHOOK_URL is empty", order.public_code)
         return
     payload = _payload(order, items, settings.order_sheets_secret or "")
-    try:
-        response = httpx.post(url, json=payload, timeout=15.0, follow_redirects=True)
-        if not _sheet_ok(response):
-            logger.warning(
-                "Order sheet webhook HTTP %s body %s",
-                response.status_code,
-                (getattr(response, "text", "") or "")[:180],
-            )
-    except Exception:
-        logger.exception("Order sheet webhook failed")
+    _post_sheet(url, payload)
 
 
 def _payload(order: ShopOrder, items: list[ShopOrderItem], secret: str) -> dict[str, Any]:

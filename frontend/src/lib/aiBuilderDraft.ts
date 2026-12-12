@@ -167,7 +167,7 @@ export function loadAiBuilderDraft(): AiBuilderDraft | null {
       goal: asString(p.goal, "lose_weight") as WeightGoal,
       extraGoals: asStringArray(p.extraGoals) as ExtraGoal[],
       gender: (p.gender === "female" ? "female" : "male") as Gender,
-      age: asString(p.age, "25"),
+      age: asString(p.age, ""),
       height: asString(p.height, "170"),
       weight: asString(p.weight, "65"),
       activity: asString(p.activity, "moderate") as Activity,

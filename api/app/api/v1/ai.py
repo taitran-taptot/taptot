@@ -81,7 +81,7 @@ class WorkoutScheduleRequest(BaseModel):
     challenge_100_days: bool = False
     # Alias cũ — map sang challenge_100_days.
     curriculum_12_weeks: bool = False
-    # Retained field; gen always requires one of 3 home kits (validator rejects free_home).
+    # Nhập môn không bắt kit. Thử thách 100 ngày bắt một trong ba kit.
     generation_mode: str | None = Field(default=None, max_length=32)
     familiarization_path: str | None = Field(default=None, max_length=32)
     # ISO weekday 1=Mon … 7=Sun; used by familiarization day titles.
@@ -104,7 +104,7 @@ class WorkoutScheduleRequest(BaseModel):
         loc = str(raw.get("location") or "home").strip().lower()
         if loc == "gym":
             raise ValueError("Chỉ tạo lịch tập tại nhà với dụng cụ đã chọn.")
-        if raw.get("no_equipment"):
+        if raw.get("no_equipment") and mode != "familiarization":
             raise ValueError("Cần chọn dụng cụ: dây kháng lực, tạ đơn, hoặc xà đơn và vòng treo.")
         for key in ("no_equipment", "ai_suggest_equipment", "health_note", "extra_goals"):
             raw.pop(key, None)
@@ -116,8 +116,6 @@ class WorkoutScheduleRequest(BaseModel):
         mode = (self.generation_mode or "").strip().lower()
         self.location = "home"
         self.equipment_list = coerce_wizard_gen_equipment(self.equipment_list)
-        if not self.equipment_list:
-            raise ValueError("Cần chọn dụng cụ: dây kháng lực, tạ đơn, hoặc xà đơn và vòng treo.")
         if mode == "familiarization":
             self.generation_mode = "familiarization"
             self.familiarization_path = normalize_familiarization_path(
@@ -127,7 +125,7 @@ class WorkoutScheduleRequest(BaseModel):
             self.curriculum_12_weeks = False
             self.duration_weeks = FIRST_PUSH_PULL_WEEKS
             self.sessions_per_week = FIRST_PUSH_PULL_SESSIONS_PER_WEEK
-            self.session_minutes = 45
+            self.session_minutes = 35
             self.ai_suggest_foods = False
             cleaned: list[int] = []
             for day in self.preferred_weekdays or []:
@@ -141,6 +139,8 @@ class WorkoutScheduleRequest(BaseModel):
             time_text = (self.preferred_start_time or "").strip()
             self.preferred_start_time = time_text or "18:00"
             return self
+        if not self.equipment_list:
+            raise ValueError("Cần chọn dụng cụ: dây kháng lực, tạ đơn, hoặc xà đơn và vòng treo.")
         self.familiarization_path = None
         self.preferred_weekdays = []
         self.preferred_start_time = None
@@ -212,9 +212,11 @@ def generate_workout_schedule(
     code_applied = False
     try:
         if reservation_token:
-            result = generate_workout(db, user_id, payload, commit=False)
+            result = generate_workout(
+                db, user_id, payload, commit=False, include_detail=False
+            )
         else:
-            result = generate_workout(db, user_id, payload)
+            result = generate_workout(db, user_id, payload, include_detail=False)
         plan_id = result.get("plan_id")
         if reservation_token:
             if not plan_id:

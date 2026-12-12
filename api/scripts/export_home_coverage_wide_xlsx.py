@@ -21,7 +21,7 @@ from sqlalchemy import text
 from app.core.database import SessionLocal
 from app.services.periodization import expand_plan_days_for_weeks
 from app.services.workout_generation.load_estimate import (
-    BAND_LEVEL_NAME_VI,
+    band_level_label_vi,
     default_band_level,
     default_db_kg,
 )
@@ -125,7 +125,7 @@ def _slot_kg(gender: str, level: int, slot: str) -> float:
 def _band_vi(color: str | None) -> str:
     if not color:
         return "mặc định theo giới+trình độ"
-    return BAND_LEVEL_NAME_VI.get(color, color)
+    return band_level_label_vi(color) or color
 
 
 def _core_baseline(

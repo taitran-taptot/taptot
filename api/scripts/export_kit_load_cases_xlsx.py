@@ -32,8 +32,7 @@ from app.core.database import SessionLocal
 from app.services.periodization import expand_plan_days_for_weeks
 from app.services.workout_generation.focus import FOCUS_CANONICAL, normalize_focus_areas
 from app.services.workout_generation.load_estimate import (
-    BAND_LEVEL_LBS,
-    BAND_LEVEL_NAME_VI,
+    band_level_label_vi,
     default_band_level,
 )
 from app.services.workout_generation.service import generate_workout
@@ -301,9 +300,8 @@ def fitness_test_inputs(spec: dict[str, Any]) -> dict[str, str]:
     if spec["kit"] == "resistance-band":
         def band(color_key: str, reps_key: str) -> str:
             color = str(base.get(color_key) or base.get("band_level") or "")
-            name = BAND_LEVEL_NAME_VI.get(color, color)
-            lbs = BAND_LEVEL_LBS.get(color, "")
-            return f"Dây {name} · {lbs} lbs · {base.get(reps_key)} cái"
+            label = band_level_label_vi(color) or color
+            return f"{label} · {base.get(reps_key)} cái"
 
         return {
             "test_day": band("band_level_push", "pushups_max"),

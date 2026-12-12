@@ -89,6 +89,32 @@ export function planDayNavLabel(
   return `Buổi ${index + 1}`;
 }
 
+/** Labels shown in the overview “nhóm buổi” chip, before a staff override. */
+export function computedSessionGroupLabels(
+  days: Array<{ exercises?: unknown[]; split_role?: string | null }>,
+  opts?: { familiarization?: boolean },
+): string[] {
+  if (opts?.familiarization) return ["Toàn thân"];
+  return Array.from(
+    new Set(
+      days
+        .filter((day) => (day.exercises?.length || 0) > 0)
+        .map((day) => splitRoleShortLabel(day.split_role))
+        .filter((label): label is string => Boolean(label)),
+    ),
+  );
+}
+
+/** Guest chip text. A saved staff label replaces the computed one. */
+export function sessionGroupOverviewText(
+  saved: string | null | undefined,
+  computed: string[],
+): string {
+  const custom = (saved || "").replace(/\s+/g, " ").trim();
+  if (custom) return custom;
+  return computed.join(" · ");
+}
+
 /** Overview chip: Đẩy · Kéo · Chân — no parenthetical muscle lists. */
 export function splitRoleShortLabel(role: string | null | undefined): string | null {
   const full = splitRoleLabel(role);
@@ -312,9 +338,21 @@ export function estimatePlanDayMinutes(
 const GENERIC_WORKING_NOTE_RE =
   /rồi dừng|hết sức|het suc|số cái trên lịch|đừng gồng|vẫn dễ thì buổi sau|làm chậm số cái/i;
 
+const BAND_COLOR_WORD = "vàng|đỏ|xanh dương|xanh lá|đen";
+
+/** Plan copy shows band weight only. Color names stay out of the schedule. */
+export function hideBandColor(text: string): string {
+  if (!/dây/i.test(text)) return text;
+  return text
+    .replace(new RegExp(`\\b(dây)\\s+(?:${BAND_COLOR_WORD})\\s*·\\s*`, "gi"), "$1 ")
+    .replace(new RegExp(`\\s\\+\\s+(?:${BAND_COLOR_WORD})\\s*·\\s*`, "gi"), " + ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 /** Drop canned “làm X cái rồi dừng / đừng hết sức” sentences from plan view. */
 export function stripGenericWorkingNote(note?: string | null): string | undefined {
-  const raw = (note || "").trim();
+  const raw = hideBandColor((note || "").trim());
   if (!raw) return undefined;
   const kept = raw
     .split(/(?<=[.!?])\s+/)

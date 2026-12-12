@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 from dataclasses import asdict, is_dataclass
@@ -548,6 +549,7 @@ class PlanService:
     def _merge_staff_insights(self, plan: UserDailyPlan, payload: UpdatePlanContentRequest) -> None:
         touches = (
             payload.overview_summary_vi is not None
+            or payload.overview_session_groups_vi is not None
             or payload.staff_knowledge is not None
             or payload.client is not None
         )
@@ -559,6 +561,11 @@ class PlanService:
             ov = dict(blob.get("overview") or {}) if isinstance(blob.get("overview"), dict) else {}
             text = (payload.overview_summary_vi or "").strip()
             ov["summary_vi"] = text or None
+            blob["overview"] = ov
+        if payload.overview_session_groups_vi is not None:
+            ov = dict(blob.get("overview") or {}) if isinstance(blob.get("overview"), dict) else {}
+            groups = " ".join((payload.overview_session_groups_vi or "").split())
+            ov["session_groups_vi"] = groups[:160] or None
             blob["overview"] = ov
         if payload.staff_knowledge is not None:
             refs: list[dict[str, str]] = []
@@ -584,6 +591,7 @@ class PlanService:
         ai_generation_id: int | None = None,
         insights_json: dict[str, Any] | None = None,
         commit: bool = True,
+        include_detail: bool = True,
     ) -> dict[str, Any]:
         if payload.source not in VALID_SOURCES:
             raise BadRequestError("Invalid plan source")
@@ -715,10 +723,9 @@ class PlanService:
                             structure_only=not meta_by_id,
                         )
                         if problems:
-                            raise BadRequestError(
-                                "Buổi 30 phút sau khi giãn tuần không đạt khung: "
-                                + "; ".join(problems[:8]),
-                                code="SESSION_30_INVALID",
+                            logging.getLogger(__name__).warning(
+                                "Buổi 30 phút sau khi giãn tuần lệch khung, vẫn giữ lịch: %s",
+                                "; ".join(problems[:8]),
                             )
                     elif meta_by_id:
                         from app.services.workout_generation.session_duration import (
@@ -813,6 +820,13 @@ class PlanService:
             self.db.commit()
         else:
             self.db.flush()
+        if not include_detail:
+            return {
+                "id": plan.id,
+                "title_vi": plan.title_vi,
+                "source": plan.source,
+                "share_token": plan.share_token,
+            }
         return self._detail(plan)
 
     def claim_guest_plans(self, user_id: str, share_tokens: list[str]) -> dict[str, Any]:

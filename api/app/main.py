@@ -13,6 +13,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.ai import router as ai_router
 from app.api.v1.domain import build_domain_routers
 from app.api.v1.registry import build_resource_routers
+from app.core.auth_cookies import new_guest_token, read_guest_token, set_guest_cookie
 from app.core.config import get_settings
 from app.core.csrf import CsrfOriginMiddleware
 from app.core.database import engine
@@ -27,11 +28,16 @@ logging.basicConfig(level=logging.INFO if settings.debug else logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
+_migrations = {"state": "pending"}
+
+
 def _run_startup_migrations() -> None:
     try:
         run_startup_migrations(engine, logger=logger)
+        _migrations["state"] = "ok"
         logger.info("Startup migrations finished")
     except Exception:
+        _migrations["state"] = "failed"
         logger.exception("Startup migrations failed")
 
 
@@ -61,6 +67,10 @@ def create_app() -> FastAPI:
     cors_origin_regex = None
     if (settings.app_env or "").lower() in {"development", "dev", "local"}:
         cors_origin_regex = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
+    app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(CsrfOriginMiddleware)
+    # Added last so it is outermost and 429 responses still get CORS headers.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins or ["http://localhost:3000"],
@@ -77,16 +87,17 @@ def create_app() -> FastAPI:
         ],
         expose_headers=["Idempotency-Replayed"],
     )
-    app.add_middleware(RateLimitMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(CsrfOriginMiddleware)
 
     @app.exception_handler(AppException)
-    async def app_exception_handler(_request: Request, exc: AppException) -> JSONResponse:
+    async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
         content: dict[str, str] = {"detail": exc.message}
         if exc.code:
             content["code"] = exc.code
-        return JSONResponse(status_code=exc.status_code, content=content)
+        response = JSONResponse(status_code=exc.status_code, content=content)
+        # Raising discards cookies set on the route response, so the retry cookie lives here.
+        if exc.code == "guest_cookie_required" and read_guest_token(request) is None:
+            set_guest_cookie(response, new_guest_token())
+        return response
 
     @app.get("/")
     def root() -> dict[str, str]:
@@ -100,8 +111,15 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/health")
-    def root_health() -> dict[str, str]:
-        return {"status": "ok", "env": settings.app_env}
+    def root_health():
+        state = _migrations["state"]
+        body = {"status": "ok", "migrations": state, "env": settings.app_env}
+        if state == "failed":
+            body["status"] = "degraded"
+            return JSONResponse(status_code=503, content=body)
+        if state == "pending":
+            body["status"] = "starting"
+        return body
 
     class RevalidatingStaticFiles(StaticFiles):
         def file_response(self, *args, **kwargs):

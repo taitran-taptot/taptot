@@ -138,7 +138,11 @@ def _lookup_elbow_plank(
 
     row = (
         db.query(Exercise)
-        .filter(Exercise.name_en.ilike("%Front Plank on Elbows%"))
+        .filter(
+            Exercise.is_active.is_(True),
+            Exercise.owner_user_id.is_(None),
+            Exercise.name_en.ilike("%Front Plank on Elbows%"),
+        )
         .first()
     )
     if row is None or int(row.id) in used_ids:
@@ -254,7 +258,7 @@ def _lookup_general_warmup(
         rows = (
             db.query(Exercise, MuscleGroup)
             .join(MuscleGroup, MuscleGroup.id == Exercise.muscle_group_id)
-            .filter(Exercise.is_active.is_(True))
+            .filter(Exercise.is_active.is_(True), Exercise.owner_user_id.is_(None))
             .filter(
                 or_(
                     Exercise.name_en.ilike("%jumping jack%"),
@@ -422,7 +426,7 @@ def _lookup_canonical_stretches(
     rows = (
         db.query(Exercise, MuscleGroup)
         .join(MuscleGroup, MuscleGroup.id == Exercise.muscle_group_id)
-        .filter(Exercise.is_active.is_(True))
+        .filter(Exercise.is_active.is_(True), Exercise.owner_user_id.is_(None))
         .filter(
             or_(
                 *[
@@ -1414,6 +1418,7 @@ def assemble_day(
         home_session=home_session,
         challenge_session=challenge_session,
         focus_keys=focus_areas,
+        injury=injury,
     )
     ensure_leading_plank(
         day,

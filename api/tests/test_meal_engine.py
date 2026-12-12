@@ -72,6 +72,20 @@ def test_estimate_targets_uses_weekly_loss_rate():
     assert fast.target_calories < slow.target_calories
 
 
+def test_age_zero_is_not_treated_as_25():
+    base = {
+        "gender": "male",
+        "weight_kg": 80,
+        "height_cm": 175,
+        "activity": "moderate",
+        "goal": "maintain",
+    }
+    zero = estimate_targets({**base, "age": 0})
+    adult = estimate_targets({**base, "age": 25})
+    assert zero is not None and adult is not None
+    assert zero.target_calories != adult.target_calories
+
+
 def test_cut_follows_percent_bodyweight_without_calorie_caps():
     targets = estimate_targets(
         {
@@ -296,6 +310,17 @@ def _assert_within_10pct(actual: float, target: int) -> None:
     assert abs(actual - target) / target <= 0.10, f"{actual} vs {target}"
 
 
+def _assert_calories_or_capped(template, target: int) -> None:
+    """A day may sit under target once main-meal starch is capped at 300 g."""
+    assert target > 0
+    got = float(template.totals["calories"])
+    if abs(got - target) / target <= 0.10:
+        return
+    notes = " ".join(template.meal_notes.values())
+    assert got < target
+    assert "tinh bột" in notes or "calo mục tiêu" in notes
+
+
 def test_fit_meals_within_10pct_maintain():
     targets = estimate_targets(
         {
@@ -367,7 +392,7 @@ def test_fit_meals_under_old_factor_would_fail():
     assert base_kcal < 500
     fitted, warning = fit_meals_to_target(items, targets, weight_kg=70)
     assert meal_total_calories(fitted) > base_kcal
-    assert warning is not None and "PORTION_CAP_BLOCKS_KCAL" in warning
+    assert warning is not None and "không đủ calo mục tiêu" in warning
     for item in fitted:
         grams = item.servings * (item.food.serving_grams or 100)
         if item.role == "protein":
@@ -485,7 +510,10 @@ def test_build_day_templates_macros_near_target():
     assert t["protein_g"] >= targets.protein_g * 0.88
     assert t["protein_g"] <= targets.protein_g * 1.15
     assert t["fat_g"] >= targets.fat_g * 0.88
-    assert abs(t["carbs_g"] - targets.carbs_g) / max(targets.carbs_g, 1) <= 0.15
+    notes = " ".join(templates[0].meal_notes.values())
+    carb_gap = (targets.carbs_g - t["carbs_g"]) / max(targets.carbs_g, 1)
+    assert t["carbs_g"] <= targets.carbs_g * 1.15
+    assert carb_gap <= 0.15 or "tinh bột" in notes
 
 
 def test_injects_fat_from_pool_for_lean_chicken_menu():
@@ -524,7 +552,7 @@ def test_injects_fat_from_pool_for_lean_chicken_menu():
     )
     assert peanut_grams <= 45.1
     notes = " ".join(templates[0].meal_notes.values())
-    assert "PORTION_CAP_BLOCKS_FAT" in notes or templates[0].totals["fat_g"] >= targets.fat_g * 0.88
+    assert "không đủ mục tiêu chất béo" in notes or templates[0].totals["fat_g"] >= targets.fat_g * 0.88
 
 
 def test_scale_items_moves_toward_calorie_target():
@@ -564,7 +592,7 @@ def test_scale_items_moves_toward_calorie_target():
     for item in scaled:
         grams = item.servings * (item.food.serving_grams or 100)
         if item.role == "carb":
-            assert grams <= 400
+            assert grams <= 300
 
 
 def test_build_templates_has_main_meals_and_no_duplicate_slot_stack():
@@ -754,7 +782,7 @@ def test_rotation_index_changes_food_ids():
     for rot in (0, 1, 2):
         tmpl = build_day_templates(pool, targets, count=1, rotation_index=rot)[0]
         ids_by_rotation.append(tuple(sorted(m.food_id for m in tmpl.meals)))
-        _assert_within_10pct(tmpl.totals["calories"], targets.target_calories)
+        _assert_calories_or_capped(tmpl, targets.target_calories)
     assert len(set(ids_by_rotation)) >= 2
 
 
@@ -916,8 +944,7 @@ def test_build_day_templates_rotates_dish_not_every_meal():
         assert dish_meals[0].meal_type in {"breakfast", "lunch", "dinner"}
         assert float(dish_meals[0].servings) == 1.0
         slots_by_day.append([m.meal_type for m in dish_meals])
-        gap = abs(tmpl.totals["calories"] - targets.target_calories) / targets.target_calories
-        assert gap <= 0.12
+        _assert_calories_or_capped(tmpl, targets.target_calories)
     assert slots_by_day[0] != slots_by_day[1]
 
 
@@ -1187,3 +1214,105 @@ def test_olive_oil_is_not_attached_to_a_complete_dish_meal():
     assert all(m.meal_type not in dish_slots for m in oil_lines)
     for slot in dish_slots:
         assert [m.food_id for m in meals if m.meal_type == slot] == [pho.id]
+
+
+def test_snap_grams_rounds_egg_up_to_the_next_whole_egg():
+    from app.services.workout_generation.meal_engine import _gram_step, _snap_grams
+
+    assert _snap_grams(70, step=50, lo=80, hi=150) == 100
+    egg = _food(
+        id=16,
+        name_vi="Trứng gà",
+        roles=frozenset({"protein"}),
+        serving_size="1 quả (~50g)",
+        serving_grams=50,
+        calories=71.5,
+        protein_g=6.3,
+        fat_g=4.8,
+    )
+    item = PickedItem(food=egg, meal_type="lunch", servings=1.6, role="protein", notes_vi="")
+    assert _gram_step(item) == 50
+
+
+def test_main_meals_keep_a_single_starch_line():
+    proteins = [
+        _food(id=i, name_vi=f"Đạm {i}", roles=frozenset({"protein"}), calories=120, protein_g=22, fat_g=3)
+        for i in (1, 2, 3)
+    ]
+    starches = [
+        _food(id=10, name_vi="Yến mạch", roles=frozenset({"carb"}), calories=389, protein_g=17, carbs_g=66, fat_g=7, serving_grams=100),
+        _food(id=11, name_vi="Cơm", roles=frozenset({"carb"}), calories=111, protein_g=2.6, carbs_g=23, fat_g=0.9, serving_grams=100),
+        _food(id=12, name_vi="Bún", roles=frozenset({"carb"}), calories=109, protein_g=1.8, carbs_g=25, fat_g=0.2, serving_grams=100),
+        _food(
+            id=13,
+            name_vi="Khoai lang",
+            slug="khoai-lang",
+            roles=frozenset({"carb"}),
+            calories=119,
+            protein_g=0.8,
+            carbs_g=28.5,
+            fat_g=0.2,
+            serving_grams=100,
+            raw=True,
+            prep_state="raw",
+        ),
+    ]
+    veg = [
+        _food(id=i, name_vi=f"Rau {i}", roles=frozenset({"produce"}), calories=25, protein_g=2, carbs_g=4, fat_g=0.2)
+        for i in (21, 22, 23)
+    ]
+    targets = estimate_targets(
+        {
+            "gender": "male",
+            "weight_kg": 70,
+            "height_cm": 172,
+            "age": 30,
+            "activity": "moderate",
+            "goal": "gain_muscle",
+        }
+    )
+    assert targets is not None
+    templates = build_day_templates(proteins + starches + veg, targets, count=1, weight_kg=70)
+    meals = templates[0].meals
+    for slot in ("breakfast", "lunch", "dinner"):
+        carbs = [m for m in meals if m.meal_type == slot and m.food_id in {10, 11, 12, 13}]
+        assert len(carbs) == 1, (slot, [(m.food_id, m.servings) for m in carbs])
+    oats = [m for m in meals if m.food_id == 10 and m.meal_type in {"lunch", "dinner"}]
+    assert oats == []
+    potato = [m for m in meals if m.food_id == 13 and m.meal_type != "snack"]
+    assert potato
+    potato_grams = max(float(m.servings) * 100 for m in potato)
+    assert 120 < potato_grams <= 300
+
+
+def test_wet_starch_cap_stays_300_at_2500_and_opens_at_3300():
+    from app.services.workout_generation.meal_engine import _FIT_KCAL, _gram_band
+
+    rice = _food(
+        id=11,
+        name_vi="Cơm",
+        roles=frozenset({"carb"}),
+        calories=111,
+        protein_g=2.6,
+        carbs_g=23,
+        fat_g=0.9,
+        serving_grams=100,
+    )
+    item = PickedItem(food=rice, meal_type="lunch", servings=1, role="carb", notes_vi="")
+    low = _FIT_KCAL.set(2500)
+    try:
+        assert _gram_band(item) == (80.0, 300.0)
+    finally:
+        _FIT_KCAL.reset(low)
+    high = _FIT_KCAL.set(3300)
+    try:
+        assert _gram_band(item) == (80.0, 400.0)
+    finally:
+        _FIT_KCAL.reset(high)
+    snack = PickedItem(food=rice, meal_type="snack", servings=1, role="carb", notes_vi="")
+    for kcal in (1800, 2500, 3300):
+        token = _FIT_KCAL.set(kcal)
+        try:
+            assert _gram_band(snack) == (80.0, 150.0)
+        finally:
+            _FIT_KCAL.reset(token)

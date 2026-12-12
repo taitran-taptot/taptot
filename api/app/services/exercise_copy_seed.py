@@ -235,3 +235,63 @@ def seed_exercise_copy(conn: Connection, *, is_sqlite: bool) -> int:
             )
         updated += 1
     return updated
+
+
+MISTAKE_OVERRIDE_PATH = Path(__file__).resolve().parents[1] / "data" / "exercise_common_mistakes_vi.json"
+PULLUP_BAR_NAMES = ("Chin Ups", "Hanging Knee Raises", "Pull Ups", "Toes-to-Bar")
+
+
+def load_common_mistake_overrides() -> dict[str, str]:
+    if not MISTAKE_OVERRIDE_PATH.is_file():
+        return {}
+    raw = json.loads(MISTAKE_OVERRIDE_PATH.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        return {}
+    return {str(key): str(value).strip() for key, value in raw.items() if str(value).strip()}
+
+
+def apply_common_mistake_overrides(conn: Connection) -> int:
+    """Replace imported English mistake text. Does not touch names or instructions."""
+    overrides = load_common_mistake_overrides()
+    if not overrides:
+        return 0
+    now = datetime.now(UTC)
+    updated = 0
+    for raw_id, mistakes in overrides.items():
+        try:
+            exercise_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        result = conn.execute(
+            text(
+                """
+                UPDATE exercises
+                SET common_mistakes_vi = :mistakes, updated_at = :updated_at
+                WHERE id = :id
+                  AND COALESCE(common_mistakes_vi, '') <> :mistakes
+                """
+            ),
+            {"id": exercise_id, "mistakes": mistakes, "updated_at": now},
+        )
+        updated += int(result.rowcount or 0)
+    return updated
+
+
+def link_pullup_bar_exercises(conn: Connection) -> int:
+    """Hang-from-a-bar moves need a pull-up bar. Unlinked rows show as no equipment."""
+    result = conn.execute(
+        text(
+            """
+            INSERT INTO exercise_equipment (exercise_id, equipment_id)
+            SELECT e.id, q.id
+            FROM exercises e
+            JOIN equipment q ON q.slug = 'pull-up-bar'
+            WHERE e.name_en IN ('Chin Ups', 'Hanging Knee Raises', 'Pull Ups', 'Toes-to-Bar')
+              AND NOT EXISTS (
+                SELECT 1 FROM exercise_equipment ee
+                WHERE ee.exercise_id = e.id AND ee.equipment_id = q.id
+              )
+            """
+        ),
+    )
+    return int(result.rowcount or 0)

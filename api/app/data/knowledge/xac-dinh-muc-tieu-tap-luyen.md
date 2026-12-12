@@ -6,6 +6,8 @@ Trước khi chọn bài, bạn nên nói rõ mình muốn thay đổi điều g
 
 Nếu tuần này bạn muốn giảm cân, tuần sau lại muốn tăng cơ, rồi tuần kế tiếp đổi sang chạy cho bền, ăn và tập sẽ kéo hai hướng khác nhau. Cơ thể cần vài tuần để kịp thích nghi. Vì vậy người mới chỉ nên chọn **một mục tiêu chính**. Nếu muốn, thêm nhiều nhất một hoặc hai việc phụ, rồi giữ hướng đó khoảng 8 tuần.
 
+**Trước buổi tập đầu tiên**, hãy hỏi bác sĩ nếu bạn có bệnh tim, huyết áp cao chưa được kiểm soát hoặc đang uống thuốc tim hay huyết áp, từng đau ngực kể cả lúc nghỉ, từng chóng mặt đến mất thăng bằng hoặc ngất khi gắng sức, tiểu đường dùng insulin hoặc thuốc hạ đường huyết, đang mang thai hoặc mới sinh, mới phẫu thuật, đau xương khớp nặng lên khi vận động, hoặc đã được bác sĩ dặn chỉ vận động khi có người theo dõi. Nếu bạn dưới 18 tuổi, hãy tập khi có cha mẹ hoặc người giám hộ đồng ý. Nếu không chắc, hãy hỏi trước rồi mới tập.
+
 ## 1. Vì sao một mục tiêu chính lại quan trọng?
 
 Giảm mỡ, tăng cơ và khỏe hơn không dùng cùng một cách ăn và cùng một mức tập.

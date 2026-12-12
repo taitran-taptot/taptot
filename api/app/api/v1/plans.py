@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, require_staff
+from app.core.deps import CurrentUser, require_staff, require_staff_write
 from app.schemas.plans import (
     ClaimPlansOut,
     ClaimPlansRequest,
@@ -40,7 +40,7 @@ def my_plans_quota(
 @router.post("/my-plans/claim", response_model=ClaimPlansOut)
 def claim_guest_plans(
     payload: ClaimPlansRequest,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     """Gắn các lịch guest (chưa có user) vào tài khoản đang đăng nhập."""
@@ -50,7 +50,7 @@ def claim_guest_plans(
 @router.post("/my-plans", response_model=PlanDetailOut, status_code=201)
 def create_my_plan(
     payload: CreatePlanRequest,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     return PlanService(db).create_plan(user.id, payload)
@@ -73,7 +73,7 @@ def get_my_plan(
 @router.post("/my-plans/{plan_id}/restore-ai", response_model=PlanDetailOut)
 def restore_my_plan_ai(
     plan_id: int,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     """Overwrite edited days/meals with the original TAPTOT snapshot."""
@@ -84,7 +84,7 @@ def restore_my_plan_ai(
 def update_my_plan_content(
     plan_id: int,
     payload: UpdatePlanContentRequest,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     """Staff can edit title, days, exercises, meals, and notes."""
@@ -94,7 +94,7 @@ def update_my_plan_content(
 @router.delete("/my-plans/{plan_id}", status_code=204)
 def delete_my_plan(
     plan_id: int,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> None:
     PlanService(db).delete_plan(user.id, plan_id, role=user.role)

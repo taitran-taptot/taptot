@@ -5,6 +5,7 @@ import {
   planDayNavLabel,
   splitRoleLabel,
   splitRoleShortLabel,
+  sessionGroupOverviewText,
   stripGenericWorkingNote,
 } from "./planLabels";
 
@@ -127,6 +128,14 @@ describe("splitRoleLabel", () => {
     expect(splitRoleLabel("test")).toBe("Tốt nghiệp");
     expect(splitRoleLabel("A")).toBe("Đẩy + plank");
     expect(splitRoleLabel("recovery")).toBe("Phục hồi / giãn cơ");
+  });
+});
+
+describe("sessionGroupOverviewText", () => {
+  it("uses the staff label and otherwise joins computed groups", () => {
+    expect(sessionGroupOverviewText("Ngực · Lưng", ["Đẩy", "Kéo"])).toBe("Ngực · Lưng");
+    expect(sessionGroupOverviewText("  ", ["Đẩy", "Kéo"])).toBe("Đẩy · Kéo");
+    expect(sessionGroupOverviewText(null, [])).toBe("");
   });
 });
 

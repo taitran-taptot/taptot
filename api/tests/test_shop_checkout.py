@@ -946,6 +946,23 @@ def test_sepay_matches_memo_without_hyphen():
     assert row.public_code == order["public_code"]
 
 
+def test_cancelling_a_paid_transfer_marks_refund_due():
+    db = _session()
+    order = _bank_order(db)
+    memo = order["bank_transfer"]["transfer_content"]
+    ShopService(db).apply_sepay_transfer(
+        {
+            "id": 9011,
+            "transferType": "in",
+            "transferAmount": _due(order),
+            "content": memo,
+        }
+    )
+    cancelled = ShopService(db).cancel_order(order["id"])
+    assert cancelled["order_status"] == "cancelled"
+    assert cancelled["payment_status"] == "refund_due"
+
+
 def test_sepay_marks_paid_and_ignores_same_id():
     db = _session()
     order = _bank_order(db)

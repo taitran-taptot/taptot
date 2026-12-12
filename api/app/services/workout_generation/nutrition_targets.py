@@ -645,7 +645,8 @@ def estimate_targets(payload: dict[str, Any]) -> NutritionTargets | None:
         gender = "male"
     weight = float(payload.get("weight_kg") or 65)
     height = float(payload.get("height_cm") or 170)
-    age = int(payload.get("age") or 25)
+    raw_age = payload.get("age")
+    age = 25 if raw_age in (None, "") else int(raw_age)
     if gender == "female":
         bmr = 10 * weight + 6.25 * height - 5 * age - 161
     else:

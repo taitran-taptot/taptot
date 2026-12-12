@@ -220,6 +220,7 @@ class PlanInsightOverview(BaseModel):
     summary_vi: str | None = None
     mission_vi: str | None = None
     outcome_vi: str | None = None
+    session_groups_vi: str | None = None
 
 
 class PlanExerciseInsight(BaseModel):
@@ -416,6 +417,7 @@ class UpdatePlanContentRequest(BaseModel):
     description_vi: str | None = None
     share_slug: str | None = Field(default=None, max_length=64)
     overview_summary_vi: str | None = None
+    overview_session_groups_vi: str | None = Field(default=None, max_length=160)
     staff_knowledge: list[PlanStaffKnowledgeRef] | None = None
     client: PlanClientProfile | None = None
     sync_days: bool = False

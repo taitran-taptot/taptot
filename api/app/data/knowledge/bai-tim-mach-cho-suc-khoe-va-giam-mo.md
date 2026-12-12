@@ -63,7 +63,7 @@ Về lâu dài, vận động aerobic phù hợp có liên quan đến việc gi
 
 Ở một số người, chương trình vận động phù hợp còn có thể giúp cải thiện huyết áp và những yếu tố nguy cơ tim mạch.
 
-Tuy nhiên, cardio không thay thế việc khám hoặc điều trị nếu bạn đã có bệnh lý.
+Tuy nhiên, cardio không thay thế việc khám hoặc điều trị nếu bạn đã có bệnh lý. Khi đang tập, nếu bạn thấy đau hoặc tức ngực, chóng mặt, choáng, khó thở bất thường, hoặc tim đập rất nhanh hay loạn nhịp, hãy dừng ngay và ngồi nghỉ. Nếu đau ngực hoặc khó thở không đỡ sau vài phút nghỉ, hãy gọi số cấp cứu tại nơi bạn đang sống và không tự lái xe. Người có bệnh tim, huyết áp cao hoặc tiểu đường nên hỏi bác sĩ trước khi bắt đầu hoặc tăng cường độ cardio.
 
 ### 2.2. Cải thiện sức bền
 

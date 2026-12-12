@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models.base import Base
 from app.models.entities import ShopOrder, ShopOrderItem, ShopProduct
-from app.services.order_sheets import sync_order_row
+from app.services.order_sheets import flush_order_sheet_queue, schedule_order_sync, sync_order_row
 from app.services.shop_service import ShopService
 
 
@@ -99,6 +99,30 @@ def test_sync_swallows_http_errors(mock_post, mock_settings):
     mock_post.return_value = SimpleNamespace(status_code=500, text="no", json=lambda: {})
     sync_order_row(order, items)
     assert mock_post.call_args.kwargs["json"]["status"] == "Đang đóng gói"
+    assert mock_post.call_args.kwargs["timeout"] == 5.0
+
+
+@patch("app.services.order_sheets.get_settings")
+@patch("app.services.order_sheets.httpx.post")
+def test_schedule_does_not_block_on_slow_sheet(mock_post, mock_settings):
+    import time
+
+    mock_settings.return_value = SimpleNamespace(
+        order_sheets_webhook_url="https://script.google.com/macros/s/test/exec",
+        order_sheets_secret="x",
+    )
+
+    def slow(*_args, **_kwargs):
+        time.sleep(1.2)
+        return SimpleNamespace(status_code=200, text="{}", json=lambda: {"ok": True})
+
+    mock_post.side_effect = slow
+    order, items = _order()
+    started = time.perf_counter()
+    schedule_order_sync(order, items)
+    assert time.perf_counter() - started < 0.5
+    assert flush_order_sheet_queue(timeout=3)
+    assert mock_post.call_args.kwargs["timeout"] == 5.0
 
 
 def _shop_db():
@@ -132,7 +156,7 @@ def test_checkout_and_status_change_sync_the_sheet():
         seen.append(order.order_status)
         assert items
 
-    with patch("app.services.order_sheets.sync_order_row", side_effect=capture):
+    with patch("app.services.order_sheets.schedule_order_sync", side_effect=capture):
         created = service.checkout(
             None,
             recipient_name="Nguyen Van A",

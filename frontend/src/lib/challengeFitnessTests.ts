@@ -79,12 +79,12 @@ export type ChallengeTestSpec = ChallengeTestMediaSpec & {
 };
 
 export const BAND_LEVEL_OPTS = [
-  { value: "", label: "Chưa chọn" },
-  { value: "yellow", label: "Vàng · 10 lbs" },
-  { value: "red", label: "Đỏ · 20 lbs" },
-  { value: "blue", label: "Xanh dương · 30 lbs" },
-  { value: "green", label: "Xanh lá · 40 lbs" },
-  { value: "black", label: "Đen · 50 lbs" },
+  { value: "", label: "Chọn cân nặng dây" },
+  { value: "yellow", label: "4,5 kg (10 lbs)" },
+  { value: "red", label: "9 kg (20 lbs)" },
+  { value: "blue", label: "13,6 kg (30 lbs)" },
+  { value: "green", label: "18 kg (40 lbs)" },
+  { value: "black", label: "22,7 kg (50 lbs)" },
 ] as const;
 
 /** One bell: 6×3 kg + 2×1.25 kg, both ends matched, max 18 kg. */
@@ -284,7 +284,7 @@ function bandTests(): ChallengeTestSpec[] {
       id: "band_chest_press",
       titleVi: "Đẩy ngực dây",
       instructionVi:
-        "Làm tối đa đúng form với dây đang dùng — để TAPTOT chỉnh số cái. Có thể ghi mức dây bên dưới.",
+        "Làm tối đa đúng form. Chọn cân nặng dây đã dùng, rồi nhập số lần.",
       catalogNameEn: "Band Chest Press",
       catalogNameVi: "Đẩy ngực với dây kháng lực",
       query: "Band Chest Press",
@@ -303,7 +303,7 @@ function bandTests(): ChallengeTestSpec[] {
       id: "band_seated_pulldown",
       titleVi: "Kéo xô ngồi (dây)",
       instructionVi:
-        "Làm tối đa đúng form với dây đang dùng — để TAPTOT chỉnh số cái. Có thể ghi mức dây bên dưới.",
+        "Làm tối đa đúng form. Chọn cân nặng dây đã dùng, rồi nhập số lần.",
       catalogNameEn: "Band Seated Pulldown",
       catalogNameVi: "Kéo xô ngồi với dây",
       query: "Band Seated Pulldown",
@@ -321,7 +321,7 @@ function bandTests(): ChallengeTestSpec[] {
       slot: "squat",
       id: "band_squat",
       titleVi: "Squat với dây",
-      instructionVi: "Làm tối đa đúng form. Có thể ghi mức dây bên dưới.",
+      instructionVi: "Làm tối đa đúng form. Chọn cân nặng dây đã dùng, rồi nhập số lần.",
       catalogNameEn: "Band Squat",
       catalogNameVi: "Ngồi xổm với dây",
       query: "Band Squat",
@@ -364,8 +364,12 @@ function specSlotComplete(spec: ChallengeTestSpec, values: ChallengeTestDraft): 
     specHasValue(spec, values) || (spec.regression != null && specHasValue(spec.regression, values));
   if (!filled) return false;
   const active = resolveActiveTestSpec(spec, values);
-  if (!specKgRequired(active) || !active.kgField) return true;
-  return Boolean(values[active.kgField]?.trim());
+  if (specKgRequired(active) && active.kgField && !values[active.kgField]?.trim()) return false;
+  if (spec.showBandLevel) {
+    const field = bandLevelFieldForSlot(spec.slot);
+    if (!field || !values[field]?.trim()) return false;
+  }
+  return true;
 }
 
 export function challengeSpecsComplete(
@@ -478,7 +482,7 @@ export function challengeFitnessSummaryLines(
       const field = bandLevelFieldForSlot(spec.slot);
       const raw = field ? values[field]?.trim() : "";
       const label = raw ? BAND_LEVEL_OPTS.find((o) => o.value === raw)?.label : "";
-      if (label && label !== "Chưa chọn") parts.push(`mức dây ${label}`);
+      if (label && raw) parts.push(label);
     } else if (active.valueKind === "reps_kg" && active.kgField) {
       const kg = values[active.kgField]?.trim();
       const kgLabel = kg

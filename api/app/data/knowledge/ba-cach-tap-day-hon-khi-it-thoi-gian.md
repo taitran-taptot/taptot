@@ -1,6 +1,8 @@
 # Ba cách tập dày hơn khi ít thời gian
 
-> Mức: **Cơ bản** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
+> Mức: **Đọc khi đã tập một thời gian** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
+
+Bạn chưa cần tự dùng bài này để chỉnh lịch trong 4 tuần đầu. Cứ làm theo chỉ dẫn trên lịch, và đọc bài khi lịch hoặc câu hỏi của bạn chạm đúng chủ đề.
 
 Bạn muốn tập luyện đều đặn nhưng mỗi ngày chỉ có khoảng 30–45 phút.
 

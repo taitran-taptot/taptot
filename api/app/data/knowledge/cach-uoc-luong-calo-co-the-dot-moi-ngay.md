@@ -180,6 +180,8 @@ Công thức đơn giản:
 
 **TDEE ≈ BMR × Hệ số hoạt động**
 
+Lịch trên app tính khác một chút: lấy hệ số theo sinh hoạt hằng ngày, rồi cộng thêm phần calo ước tính của các buổi tập. Số bạn tự tính bằng công thức trên vì vậy có thể không trùng số trên lịch. Đừng cộng thêm một lần nữa lượng calo mà đồng hồ báo đã đốt.
+
 Bạn có thể tham khảo bảng sau:
 
 | Mức vận động | Đặc điểm tham khảo | Hệ số |

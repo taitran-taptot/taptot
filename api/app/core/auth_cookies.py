@@ -2,7 +2,7 @@
 
 import re
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Response
 from jose import JWTError
@@ -69,10 +69,11 @@ def clear_auth_cookies(response: Response) -> None:
 
 
 def set_admin_cookie(response: Response, user_id: str, role: str) -> None:
+    expire = datetime.now(UTC) + timedelta(minutes=ADMIN_STEP_UP_MINUTES)
     token = create_access_token(
         user_id,
         role,
-        extra={"type": "admin_step", "step": "write"},
+        extra={"type": "admin_step", "step": "write", "exp": expire},
     )
     max_age = int(timedelta(minutes=ADMIN_STEP_UP_MINUTES).total_seconds())
     response.set_cookie(ADMIN_COOKIE, token, **_cookie_base(path="/", max_age=max_age))
@@ -102,9 +103,11 @@ def read_refresh_token(request: Request, body_token: str | None = None) -> str |
 
 
 def uses_cookie_session(request: Request, authorization: str | None) -> bool:
-    has_bearer = bool(authorization and authorization.startswith("Bearer ") and authorization[7:].strip())
-    if has_bearer:
-        return False
+    """Browser cookie sessions require step-up. A Bearer header does not turn them into API clients.
+
+    Bearer-only calls, with no access cookie, stay exempt so tests and scripts keep working.
+    """
+    del authorization
     return bool(request.cookies.get(ACCESS_COOKIE))
 
 

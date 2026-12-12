@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { bodyEmoji, gifUrl, mediaUrl } from "@/lib/labels";
-import { youtubeThumbnailUrl } from "@/lib/sharePlan";
+import { isDirectVideoUrl, youtubeEmbedUrl, youtubeThumbnailUrl } from "@/lib/sharePlan";
 
 function pickThumbSrc(
   gif?: string | null,
@@ -39,6 +39,7 @@ export default function ExerciseThumb({
   emojiSize = "text-5xl",
   alt = "",
   eager = false,
+  playBadge = false,
 }: {
   gif?: string | null;
   image?: string | null;
@@ -48,8 +49,11 @@ export default function ExerciseThumb({
   emojiSize?: string;
   alt?: string;
   eager?: boolean;
+  /** Small play mark on compact covers when the exercise has a watchable video. */
+  playBadge?: boolean;
 }) {
   const src = pickThumbSrc(gif, image, video);
+  const showPlayBadge = playBadge && Boolean(youtubeEmbedUrl(video) || isDirectVideoUrl(video));
   const emoji = bodyEmoji[bodyPart] || "🏋️";
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const loadedSrc = useRef<string | null>(null);
@@ -81,6 +85,16 @@ export default function ExerciseThumb({
       {!showPhoto && (
         <div className={`absolute inset-0 grid place-items-center ${emojiSize}`}>{emoji}</div>
       )}
+      {showPlayBadge ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute bottom-0.5 right-0.5 grid h-4 w-4 place-items-center rounded-full bg-white shadow ring-1 ring-black/10"
+        >
+          <svg viewBox="0 0 12 12" className="ml-px h-2 w-2 fill-brand-600">
+            <path d="M3.5 2.2v7.6L9.8 6 3.5 2.2z" />
+          </svg>
+        </span>
+      ) : null}
     </div>
   );
 }

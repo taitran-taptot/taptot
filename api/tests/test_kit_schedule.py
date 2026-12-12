@@ -23,6 +23,7 @@ from app.services.workout_generation.kit_schedule import (
     kit_kind_list,
     resistance_slot_count,
     rotate_db_accessories_across_days,
+    _cardio_pool,
 )
 from app.services.workout_generation.shortlist import (
     exercise_passes_location_gear,
@@ -34,6 +35,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def _ens(slots):
     return [[name for name, _vi in slot] for slot in slots]
+
+
+def test_cardio_pool_skips_jumping_jack_when_jumps_are_denied():
+    names = [en for en, _vi in _cardio_pool(0, avoid_jump=True)]
+    assert names
+    assert all("jump" not in name.lower() for name in names)
 
 
 def test_seed_potatoes_and_corn_stay_on_the_produce_aisle():
@@ -1841,11 +1848,12 @@ def test_challenge_kind_list_phase0_vs_phase1():
     )
     assert [slot[0][0] for slot in easy_p2] == [
         "Wall Push-up",
-        "Ring Chest Fly",
+        "Incline Push Up",
         "Bodyweight Knee Push Ups",
         "Incline Push Up",
         "Ring Triceps Extension",
     ]
+    assert all("Ring Chest Fly" not in name for slot in easy_p2 for name, _vi in slot)
 
 
 def test_challenge_p2_alternates_abs_and_cardio():
@@ -1977,6 +1985,8 @@ def test_beginner_rings_avoid_skills_they_have_not_earned():
     assert bar_rings_working_reps(squat, {"squats_max": 0}) == (2, 6)
     wall = {"name_en": "Wall Push-up", "name_vi": "Chống đẩy tường", "movement_role": "compound"}
     assert bar_rings_working_reps(wall, {"pushups_max": 0}) == (8, 12)
+    face = {"name_en": "Ring Face Pull", "name_vi": "Kéo mặt với vòng", "movement_role": "isolation"}
+    assert bar_rings_working_reps(face, {"pullups_max": 0}) == (8, 12)
     knee_name = {
         "name_en": "Bodyweight Knee Push Ups",
         "name_vi": "Chống đẩy chống gối",

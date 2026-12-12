@@ -127,6 +127,14 @@ def kit_for_capacity(base: dict[str, Any]) -> str | None:
     return None
 
 
+def _band_level_mult(base: dict[str, Any], *keys: str) -> float:
+    for key in keys:
+        raw = str(base.get(key) or "").strip().lower()
+        if raw in _BAND_LEVEL_MULT:
+            return _BAND_LEVEL_MULT[raw]
+    return 1.0
+
+
 def _score_push(base: dict[str, Any], *, female: bool) -> int | None:
     reps = _as_int(base.get("pushups_max"))
     if reps is None:
@@ -134,6 +142,8 @@ def _score_push(base: dict[str, Any], *, female: bool) -> int | None:
     variant = str(base.get("pushup_variant") or "standard").strip().lower()
     if variant == "knee":
         return _score_cuts(reps, *(_KNEE_CUTS_F if female else _KNEE_CUTS))
+    if variant == "band_press":
+        reps = int(round(reps * _band_level_mult(base, "band_level_push", "band_level")))
     return _score_cuts(reps, *(_PUSHUP_CUTS_F if female else _PUSHUP_CUTS))
 
 
@@ -236,7 +246,10 @@ def capacity_test_scores(
         _add(_score_pulldown(baseline))
     else:
         _add(_score_pull_bar(baseline, female=female))
-    _add(_score_cuts(_as_int(baseline.get("squats_max")), *_SQUAT_CUTS))
+    squat_reps = _as_int(baseline.get("squats_max"))
+    if kit == "band" and squat_reps is not None:
+        squat_reps = int(round(squat_reps * _band_level_mult(baseline, "band_level_squat", "band_level")))
+    _add(_score_cuts(squat_reps, *_SQUAT_CUTS))
     _add(_score_cuts(_as_int(baseline.get("plank_seconds")), *_PLANK_CUTS))
     return scores
 

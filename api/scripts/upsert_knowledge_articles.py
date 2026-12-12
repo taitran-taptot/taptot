@@ -135,7 +135,7 @@ ARTICLES = (
         'title_vi': 'Phục hồi, giấc ngủ và tiến bộ',
         'sort_order': 14,
         'read_time_min': 9,
-        'seo_description': 'Cơ bắp phát triển khi bạn ngủ, không phải khi bạn tập. Tìm hiểu khoa học về giấc ngủ, hormone tăng trưởng GH và phục hồi chủ động.',
+        'seo_description': 'Tập luyện cần ăn uống, giấc ngủ và thời gian nghỉ để phục hồi. Tiến bộ đến từ thử thách vừa sức và nghỉ đủ.',
         'file': 'phuc-hoi-giac-ngu-va-tien-bo.md',
     },
     {
@@ -175,7 +175,7 @@ ARTICLES = (
         'title_vi': 'Đạm, tinh bột và chất béo',
         'sort_order': 19,
         'read_time_min': 10,
-        'seo_description': 'Hiểu đúng vai trò của Protein, Carb và Fat trong thể hình. Cách phân bổ macro theo đĩa ăn người Việt không cần cân tiểu ly phức tạp.',
+        'seo_description': 'Đạm, tinh bột và chất béo cung cấp năng lượng khác nhau. Hiểu macro và vì sao không nên bỏ hẳn một nhóm.',
         'file': 'dam-tinh-bot-va-chat-beo.md',
     },
     {
@@ -263,7 +263,7 @@ ARTICLES = (
         'title_vi': 'Ba cách tập dày hơn khi ít thời gian',
         'sort_order': 30,
         'read_time_min': 9,
-        'seo_description': 'Hạ tạ rồi làm tiếp, nối hai bài, và nghỉ rất ngắn. Dùng ít và ở máy cho an toàn.',
+        'seo_description': 'Superset, circuit và rest-pause giúp buổi tập tại nhà gọn hơn mà vẫn giữ được số lần và kỹ thuật.',
         'file': 'ba-cach-tap-day-hon-khi-it-thoi-gian.md',
     },
     {

@@ -113,6 +113,7 @@ export interface PlanInsightOverview {
   summary_vi?: string | null;
   mission_vi?: string | null;
   outcome_vi?: string | null;
+  session_groups_vi?: string | null;
 }
 
 export interface StaffKnowledgeRef {
@@ -385,6 +386,7 @@ export const plansApi = {
       description_vi?: string | null;
       share_slug?: string | null;
       overview_summary_vi?: string | null;
+      overview_session_groups_vi?: string | null;
       staff_knowledge?: StaffKnowledgeRef[];
       client?: PlanClientProfile | null;
       sync_days?: boolean;

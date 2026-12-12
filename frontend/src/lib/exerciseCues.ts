@@ -1,4 +1,4 @@
-import { formatRest } from "./planLabels";
+import { formatRest, hideBandColor } from "./planLabels";
 
 export type ExerciseTechnique = "drop_set" | "super_set";
 
@@ -51,11 +51,9 @@ function formatSetRepsDose(reps: string | number | null | undefined): string {
 }
 
 function formatLoadSuggestion(note: string | null | undefined): string | null {
-  const s = (note || "").trim();
+  const s = hideBandColor((note || "").trim());
   if (!s) return null;
   const compact = s
-    .replace(/\s*mỗi tay\s*/gi, "")
-    .replace(/\s*tổng\s*/gi, "")
     .replace(/(\d)\s+kg\b/gi, "$1kg")
     .replace(/\s{2,}/g, " ")
     .trim();
@@ -77,7 +75,7 @@ export function formatSetPrescriptionLine(row: SetPrescriptionFields, index: num
   return bits.join(" · ");
 }
 
-/** One compact line: `3 Hiệp · 19-24 lần · nghỉ 1 phút 30 giây · Gợi ý: Dây đen · 30 lbs`. */
+/** One compact line: `3 Hiệp · 19-24 lần · nghỉ 1 phút 30 giây · Gợi ý: Dây 22,7 kg (50 lbs)`. */
 export function formatCollapsedSetPrescriptions(rows: SetPrescriptionFields[] | null | undefined): string | null {
   if (!rows?.length) return null;
   const n = rows.length;

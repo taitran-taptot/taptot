@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, require_staff
+from app.core.deps import CurrentUser, require_staff, require_staff_write
 from app.schemas.plans import (
     PlanClientProfile,
     PlanDetailOut,
@@ -39,7 +39,7 @@ def list_plan_templates(
 def save_plan_as_template(
     plan_id: int,
     payload: SaveAsTemplateRequest | None = None,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     title = payload.title_vi if payload else None
@@ -54,7 +54,7 @@ def save_plan_as_template(
 def copy_plan_template(
     template_id: int,
     payload: CopyPlanTemplateRequest,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     return PlanService(db).copy_template(

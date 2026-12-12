@@ -59,6 +59,9 @@ describe("accountWorkspace", () => {
     expect(parseAccountTab("thong-ke", "nv")).toBe("thong-ke");
     expect(parseAccountTab("tu-van", "nv")).toBe("tu-van");
     expect(parseAccountTab("san-pham", "nv")).toBe("don-hang");
+    for (const tab of ["bai-tap", "thuc-an", "bai-viet", "dung-cu", "kien-thuc", "ke-hoach", "bai-tap-toi", "cong-tac-vien", "nhan-vien"]) {
+      expect(parseAccountTab(tab, "nv")).toBe("don-hang");
+    }
     expect(accountShellPath("nv")).toBe("/tai-khoan");
     expect(accountShellHref("nv", "don-hang")).toBe("/tai-khoan?tab=don-hang");
     expect(accountNavEntries("nv").map((entry) => entry.kind === "tab" && entry.item.tab)).toEqual([

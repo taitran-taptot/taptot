@@ -54,6 +54,7 @@ _PAY_VI = {
     "unpaid": "Chưa thanh toán",
     "awaiting_transfer": "Chờ CK",
     "paid": "Đã nhận CK",
+    "refund_due": "Cần hoàn tiền",
 }
 _GIFT_STATUS_VI = {
     "unused": "Chưa dùng",
@@ -65,6 +66,7 @@ _GIFT_STATUS_VI = {
 PAY_STATUS_AWAITING = "awaiting_transfer"
 PAY_STATUS_PAID = "paid"
 PAY_STATUS_COD = "cod"
+PAY_STATUS_REFUND_DUE = "refund_due"
 
 FULFILLMENT_FLOW = (
     ORDER_AWAITING,
@@ -1265,6 +1267,8 @@ class ShopService:
         if row.order_status not in CANCELLABLE:
             raise BadRequestError("Chỉ hủy được đơn chưa hoàn thành")
         items = self._restore_stock_and_revoke(row)
+        if row.payment_status == PAY_STATUS_PAID:
+            row.payment_status = PAY_STATUS_REFUND_DUE
         row.order_status = ORDER_CANCELLED
         self.db.commit()
         self.db.refresh(row)
@@ -1283,6 +1287,8 @@ class ShopService:
         if row.order_status not in RETURNABLE:
             raise BadRequestError("Chỉ nhận trả hàng khi đơn đang giao hoặc đã hoàn thành")
         items = self._restore_stock_and_revoke(row)
+        if row.payment_status == PAY_STATUS_PAID:
+            row.payment_status = PAY_STATUS_REFUND_DUE
         row.order_status = ORDER_RETURNED
         self.db.commit()
         self.db.refresh(row)
@@ -1315,9 +1321,9 @@ class ShopService:
     def _sync_order_sheet(self, order: ShopOrder, items: list[ShopOrderItem] | None = None) -> None:
         if items is None:
             items = self.db.query(ShopOrderItem).filter(ShopOrderItem.order_id == order.id).all()
-        from app.services.order_sheets import sync_order_row
+        from app.services.order_sheets import schedule_order_sync
 
-        sync_order_row(order, items)
+        schedule_order_sync(order, items)
 
     def apply_sepay_transfer(self, payload: dict) -> dict:
         """Match an incoming SePay credit to a bank-transfer order.
@@ -1335,13 +1341,13 @@ class ShopService:
 
         code = sepay_order_code(payload)
         if not code:
-            logger.info("SePay no order code id=%s", txn_id)
+            logger.warning("SePay no order code id=%s", txn_id)
             return {"success": True, "matched": False, "reason": "no_code"}
 
         try:
             amount_vnd = int(payload.get("transferAmount"))
         except (TypeError, ValueError):
-            logger.info("SePay bad amount id=%s", txn_id)
+            logger.warning("SePay bad amount id=%s", txn_id)
             return {"success": True, "matched": False, "reason": "bad_amount"}
 
         existing = (
@@ -1355,15 +1361,15 @@ class ShopService:
             query = query.with_for_update()
         row = query.first()
         if row is None or row.payment_method != PAYMENT_BANK:
-            logger.info("SePay order not found code=%s id=%s", code, txn_id)
+            logger.warning("SePay order not found code=%s id=%s", code, txn_id)
             return {"success": True, "matched": False, "reason": "not_found"}
         if row.order_status in CLOSED_ORDERS:
-            logger.info("SePay order closed code=%s status=%s id=%s", code, row.order_status, txn_id)
+            logger.warning("SePay order closed code=%s status=%s id=%s", code, row.order_status, txn_id)
             return {"success": True, "matched": False, "reason": "cancelled"}
         items = self.db.query(ShopOrderItem).filter(ShopOrderItem.order_id == row.id).all()
         expected = amount_due_vnd(row, items)
         if expected != amount_vnd:
-            logger.info(
+            logger.warning(
                 "SePay amount mismatch code=%s expected=%s got=%s id=%s",
                 code,
                 expected,

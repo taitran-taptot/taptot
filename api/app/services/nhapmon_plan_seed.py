@@ -298,4 +298,26 @@ def _plan_is_ready(db: Session) -> bool:
         if day_ids
         else 0
     )
-    return trained >= NHAPMON_MIN_TRAIN_DAYS
+    if trained < NHAPMON_MIN_TRAIN_DAYS:
+        return False
+    return not _week_two_uses_knee(db, plan.id)
+
+
+def _week_two_uses_knee(db: Session, plan_id: int) -> bool:
+    """Public Nhập môn weeks 1–2 stay on the wall. A knee push-up means the seed is stale."""
+    rows = (
+        db.query(Exercise.name_en, Exercise.name_vi)
+        .join(UserDailyPlanExercise, UserDailyPlanExercise.exercise_id == Exercise.id)
+        .join(UserDailyPlanDay, UserDailyPlanDay.id == UserDailyPlanExercise.plan_day_id)
+        .filter(
+            UserDailyPlanDay.plan_id == plan_id,
+            UserDailyPlanDay.day_number >= 8,
+            UserDailyPlanDay.day_number <= 14,
+        )
+        .all()
+    )
+    for name_en, name_vi in rows:
+        blob = f"{name_en or ''} {name_vi or ''}".lower()
+        if "knee push" in blob or "quỳ" in blob:
+            return True
+    return False

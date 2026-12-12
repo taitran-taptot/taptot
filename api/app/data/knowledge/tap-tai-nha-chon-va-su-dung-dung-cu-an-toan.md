@@ -124,7 +124,7 @@ Khi thực hiện Band Row với điểm neo phía trước, bạn cần bảo �
 
 Trước khi bắt đầu hiệp chính, hãy thử tạo lực nhẹ để kiểm tra độ ổn định.
 
-Không móc dây vào tay nắm cửa, bản lề, chân bàn hoặc đồ nội thất chỉ vì chúng có vẻ chắc chắn. Chỉ sử dụng những điểm neo được thiết kế và xác nhận phù hợp cho mục đích này.
+Không móc dây vào tay nắm cửa, bản lề, chân bàn hoặc đồ nội thất chỉ vì chúng có vẻ chắc chắn. Chỉ sử dụng những điểm neo được thiết kế và xác nhận phù hợp cho mục đích này. Nếu dùng neo cửa chuyên dụng đi kèm dây, chỉ gắn ở cửa bản lề chắc chắn, tránh cửa kính, cửa lùa hoặc cửa mỏng. Đóng kín và khóa chốt để không ai mở từ phía bên kia. Kéo theo chiều ép cánh cửa vào khung, không kéo về phía mở làm bung chốt.
 
 ### 2.3. Tạ đơn (Dumbbells)
 

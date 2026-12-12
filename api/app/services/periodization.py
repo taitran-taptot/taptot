@@ -222,7 +222,7 @@ def periodization_advice_vi(
         extra = (" Kiến thức theo pha: " + " · ".join(x for x in labels if x) + ".") if labels else ""
         flags = [flags_for_phase(experience_level, m, goal=goal) for m in (1, 2, 3)]
         tech: list[str] = []
-        if any(f.want_rep_ramp for f in flags):
+        if any(f.want_rep_ramp for f in flags) and _goal_allows_rep_ramp(goal):
             tech.append("tăng cái tuần chẵn trong pha overload")
         if any(f.want_set_ramp for f in flags):
             tech.append("thêm hiệp compound khi volume")

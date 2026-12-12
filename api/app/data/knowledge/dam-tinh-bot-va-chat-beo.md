@@ -76,7 +76,7 @@ Tuy nhiên, **ăn nhiều protein không tự động khiến cơ bắp phát tr
 
 ### 2.2. Người tập luyện cần bao nhiêu protein?
 
-Với người trưởng thành khỏe mạnh thường xuyên tập sức mạnh, lượng protein khoảng **1,4–2,0 g/kg cân nặng mỗi ngày** là khoảng tham khảo phổ biến.
+Với người trưởng thành khỏe mạnh thường xuyên tập sức mạnh, lượng protein khoảng **1,4–2,0 g/kg cân nặng mỗi ngày** là khoảng tham khảo phổ biến. Số trên lịch của app thường nằm trong khoảng **1,6–2,0 g/kg cân hiện tại**.
 
 Ví dụ:
 

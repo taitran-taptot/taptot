@@ -72,8 +72,8 @@ const MEAL_NOTES: { title: string; body: string }[] = [
     body: "Nước ngọt, trà sữa, bánh, đồ chiên và sốt ăn kèm làm tăng calo ngoài phần đã tính.",
   },
   {
-    title: "Cân lúc còn sống",
-    body: "Số gram là lượng thực phẩm trước khi nấu. Món ghi 1 suất thì ăn đúng một suất như gợi ý.",
+    title: "Cân đúng trạng thái của món",
+    body: "Thịt, cá, rau tươi và gạo, yến mạch khô cân lúc còn sống. Cơm, bún, phở và món đã luộc hoặc nấu chín cân đúng phần chín ghi trên lịch. Món ghi 1 suất thì ăn đúng một suất như gợi ý.",
   },
   {
     title: "Trao đổi chất mỗi người một khác",

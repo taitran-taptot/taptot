@@ -255,8 +255,8 @@ def ensure_plan_share_token(engine: Engine) -> None:
 # Seed only when specs_vi is empty so later admin edits persist.
 PUBLIC_EQUIPMENT_SPECS_VI: dict[str, str] = {
     "dumbbell": (
-        "Bộ tạ đơn 50 kg: cặp đĩa 1,25 / 2,5 / 5 / 7,5 kg, thanh nắm tháo được; "
-        "tập sàn hoặc ghế phẳng."
+        "12 đĩa 3 kg và 4 đĩa 1,25 kg, thanh nắm tháo được; mỗi quả tới 18 kg. "
+        "Tập sàn hoặc ghế phẳng."
     ),
     "pull-up-bar": (
         "Xà đơn gắn cửa hoặc tường, chịu tải khoảng 100–150 kg, nắm cao hơn đầu."
@@ -287,6 +287,10 @@ def _seed_public_equipment_specs(conn, *, sqlite: bool) -> None:
         return
     if not _has_column(conn, "equipment", "specs_vi", sqlite=sqlite):
         return
+    legacy_dumbbell = (
+        "Bộ tạ đơn 50 kg: cặp đĩa 1,25 / 2,5 / 5 / 7,5 kg, thanh nắm tháo được; "
+        "tập sàn hoặc ghế phẳng."
+    )
     for slug, specs in PUBLIC_EQUIPMENT_SPECS_VI.items():
         conn.execute(
             text(
@@ -294,10 +298,14 @@ def _seed_public_equipment_specs(conn, *, sqlite: bool) -> None:
                 UPDATE equipment
                 SET specs_vi = :specs
                 WHERE slug = :slug
-                  AND (specs_vi IS NULL OR specs_vi = '')
+                  AND (specs_vi IS NULL OR specs_vi = '' OR specs_vi = :legacy)
                 """
             ),
-            {"slug": slug, "specs": specs},
+            {
+                "slug": slug,
+                "specs": specs,
+                "legacy": legacy_dumbbell if slug == "dumbbell" else "",
+            },
         )
 
 
@@ -936,6 +944,20 @@ def ensure_foods_catalog_v2_rows(engine: Engine) -> None:
         db.commit()
 
 
+def _schema_statements(schema_file: Path) -> list[str]:
+    sql = schema_file.read_text(encoding="utf-8")
+    statements: list[str] = []
+    for statement in sql.split(";"):
+        lines = [
+            line.strip()
+            for line in statement.splitlines()
+            if line.strip() and not line.strip().startswith("--")
+        ]
+        if lines:
+            statements.append("\n".join(lines))
+    return statements
+
+
 def ensure_drop_dead_schema(engine: Engine) -> None:
     """Drop unused tables/columns (038). Safe to re-run."""
     dialect = engine.dialect.name
@@ -957,7 +979,15 @@ def ensure_drop_dead_schema(engine: Engine) -> None:
     )
     with engine.begin() as conn:
         if schema_file.is_file():
-            _apply_schema_file(conn, schema_file)
+            for statement in _schema_statements(schema_file):
+                match = re.search(
+                    r"\b(?:ALTER|DROP)\s+TABLE\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)",
+                    statement,
+                    re.IGNORECASE,
+                )
+                if match and not _table_exists(conn, match.group(1), sqlite=is_sqlite):
+                    continue
+                conn.execute(text(statement))
         for table, column in leftover_columns:
             if not _table_exists(conn, table, sqlite=is_sqlite):
                 continue
@@ -1166,7 +1196,15 @@ def ensure_drop_dead_write_only_cols(engine: Engine) -> None:
     )
     with engine.begin() as conn:
         if schema_file.is_file():
-            _apply_schema_file(conn, schema_file)
+            for statement in _schema_statements(schema_file):
+                match = re.search(
+                    r"\b(?:ALTER|DROP)\s+TABLE\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)",
+                    statement,
+                    re.IGNORECASE,
+                )
+                if match and not _table_exists(conn, match.group(1), sqlite=is_sqlite):
+                    continue
+                conn.execute(text(statement))
         for table, column in leftover_columns:
             if not _table_exists(conn, table, sqlite=is_sqlite):
                 continue
@@ -2797,7 +2835,11 @@ def ensure_exercise_copy_vi(engine: Engine) -> None:
     """Overlay beginner-friendly Vietnamese how-to copy onto catalog rows."""
     is_sqlite = engine.dialect.name == "sqlite"
     with engine.begin() as conn:
-        from app.services.exercise_copy_seed import seed_exercise_copy
+        from app.services.exercise_copy_seed import (
+            apply_common_mistake_overrides,
+            link_pullup_bar_exercises,
+            seed_exercise_copy,
+        )
 
         if _table_exists(conn, "exercises", sqlite=is_sqlite):
             conn.execute(
@@ -2807,6 +2849,14 @@ def ensure_exercise_copy_vi(engine: Engine) -> None:
                 )
             )
         seed_exercise_copy(conn, is_sqlite=is_sqlite)
+        if _table_exists(conn, "exercises", sqlite=is_sqlite):
+            apply_common_mistake_overrides(conn)
+        if (
+            _table_exists(conn, "exercises", sqlite=is_sqlite)
+            and _table_exists(conn, "equipment", sqlite=is_sqlite)
+            and _table_exists(conn, "exercise_equipment", sqlite=is_sqlite)
+        ):
+            link_pullup_bar_exercises(conn)
         if _table_exists(conn, "exercises", sqlite=is_sqlite):
             conn.execute(
                 text(
@@ -3478,7 +3528,6 @@ AI_MEAL_LEAN_MEAT_SLUGS = frozenset(
         "gau-gion-bo-gau-pho",
         "thit-vit-co-da",
         "thit-ngan",
-        "thit-ma-heo-nong-heo-jowl",
         "thit-nong-bo-uc-bo-brisket",
         "de-suon-bo-short-ribs",
         "bo-to-cu-chi-thit-be-bo-non-tuoi",
@@ -3587,13 +3636,13 @@ AI_MEAL_SPICE_INELIGIBLE_SLUGS = frozenset(
 
 
 def _ai_meal_ineligible(slug: str, category_slug: str | None) -> bool:
-    from app.services.food_picker_roles import HIDDEN_PICKER_CARB_SLUGS
+    from app.services.food_picker_roles import HIDDEN_PICKER_CARB_SLUGS, HIDDEN_PICKER_FOOD_SLUGS
 
     s = (slug or "").strip().lower()
     cat = (category_slug or "").strip().lower()
     if s in AI_MEAL_LEAN_MEAT_SLUGS:
         return False
-    if s in HIDDEN_PICKER_CARB_SLUGS:
+    if s in HIDDEN_PICKER_CARB_SLUGS or s in HIDDEN_PICKER_FOOD_SLUGS:
         return True
     if s in AI_MEAL_MILK_INELIGIBLE_SLUGS:
         return True
@@ -4278,6 +4327,14 @@ def ensure_food_display_names(engine: Engine) -> None:
             conn.execute(
                 text("UPDATE foods SET name_vi = :name WHERE id = :id"),
                 {"name": cleaned, "id": food_id},
+            )
+        if _has_column(conn, "foods", "slug", sqlite=is_sqlite):
+            conn.execute(
+                text(
+                    "UPDATE foods SET name_vi = :name "
+                    "WHERE slug = 'trung-ga-lekima' AND name_vi <> :name"
+                ),
+                {"name": "Lekima"},
             )
 
 

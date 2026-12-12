@@ -50,6 +50,8 @@ function ExerciseRow({
       >
         <ExerciseThumb
           gif={ex.gif_url || ex.image_url}
+          video={ex.video_url}
+          playBadge
           bodyPart={ex.body_part || ""}
           className="h-11 w-11 shrink-0 rounded-lg"
           emojiSize="text-xl"

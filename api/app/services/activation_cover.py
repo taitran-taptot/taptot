@@ -202,6 +202,7 @@ _PAYMENT_LABELS = {
     "unpaid": "Chưa thanh toán",
     "awaiting_transfer": "Chờ chuyển khoản",
     "paid": "Đã thanh toán",
+    "refund_due": "Cần hoàn tiền",
 }
 
 

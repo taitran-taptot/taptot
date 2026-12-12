@@ -69,8 +69,19 @@ def test_client_ip_ignores_forwarded_headers_when_trust_off():
 
 def test_classify_rate_limit_auth_and_public_plan_create():
     assert classify_rate_limit("/api/v1/auth/login", "POST")[0] == "auth"
+    assert classify_rate_limit("/api/v1/auth/confirm-password", "POST")[0] == "auth"
     assert classify_rate_limit("/api/v1/auth/forgot-password", "POST")[0] == "ip"
     assert classify_rate_limit("/api/v1/my-plans", "POST")[0] == "ip"
+
+
+def test_classify_rate_limit_trainer_contact_is_separate():
+    from app.core.rate_limit import rate_limit_window
+
+    bucket, limit = classify_rate_limit("/api/v1/contact/trainer", "POST")
+    assert bucket == "trainer-contact"
+    assert limit == 5
+    assert rate_limit_window(bucket) == 600
+    assert classify_rate_limit("/api/v1/contact/trainer", "GET")[0] == "ip"
 
 
 def test_verify_url_matches_frontend_route():
@@ -261,5 +272,66 @@ def test_generate_schedule_hides_exception_text(monkeypatch):
     assert detail == "Không tạo được lịch tập. Vui lòng thử lại."
     assert "secret-db" not in detail
     assert "psycopg" not in detail
+
+
+def test_refresh_garbage_token_is_unauthorized():
+    with pytest.raises(UnauthorizedError):
+        AuthService(MagicMock()).refresh("not-a-jwt")
+
+
+def test_rate_limit_http_is_429_not_500(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setattr(get_settings(), "rate_limit_requests", 1)
+    client = TestClient(create_app())
+    first = client.get("/")
+    assert first.status_code == 200
+    denied = client.get("/")
+    assert denied.status_code == 429
+    assert denied.json()["detail"] == "Rate limit exceeded"
+    assert denied.headers["x-content-type-options"] == "nosniff"
+
+
+def test_rate_limit_drops_expired_ip_keys():
+    import time
+    from collections import deque
+
+    from fastapi import FastAPI
+
+    from app.core.rate_limit import RateLimitMiddleware
+
+    limiter = RateLimitMiddleware(FastAPI())
+    old = time.time() - 120
+    limiter._hits["a"] = deque([old])
+    limiter._hits["b"] = deque([old])
+    limiter._prune_expired(time.time(), 60, min_keys=2)
+    assert limiter._hits == {}
+
+
+def test_guest_checkout_without_cookie_sets_cookie_on_409():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    client = TestClient(create_app())
+    res = client.post(
+        "/api/v1/shop/orders",
+        json={
+            "recipient_name": "Nguyen A",
+            "phone": "0901234567",
+            "province_name": "Ha Noi",
+            "ward_name": "Phuong 1",
+            "address_line": "1 Duong A",
+            "payment_method": "cod",
+            "items": [{"product_id": 1, "quantity": 1}],
+        },
+        headers={"Idempotency-Key": "guest-cookie-missing-01"},
+    )
+    assert res.status_code == 409
+    assert res.json()["code"] == "guest_cookie_required"
+    assert "taptot_guest=" in (res.headers.get("set-cookie") or "")
 
 

@@ -397,7 +397,7 @@ export default function PlanAiBuilder({
   const [step, setStep] = useState(1);
   const [goal, setGoal] = useState<WeightGoal>("maintain");
   const [gender, setGender] = useState<Gender | null>(null);
-  const [age, setAge] = useState("25");
+  const [age, setAge] = useState("");
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   const [activity, setActivity] = useState<Activity>("moderate");
@@ -1428,7 +1428,7 @@ export default function PlanAiBuilder({
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
-                    placeholder="0–65"
+                    placeholder="25"
                     value={age}
                     onChange={(e) => setAge(sanitizeIntegerInput(e.target.value, 3))}
                   />
@@ -1828,7 +1828,7 @@ export default function PlanAiBuilder({
                 28 ngày · 3 buổi mỗi tuần
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                Mỗi buổi khoảng 30-45 phút. Các ngày còn lại là ngày nghỉ phục hồi và được
+                Mỗi buổi khoảng 25–40 phút. Các ngày còn lại là ngày nghỉ phục hồi và được
                 ghi rõ trong lịch.
               </p>
             </div>

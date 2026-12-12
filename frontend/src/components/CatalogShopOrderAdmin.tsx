@@ -25,6 +25,7 @@ const PAY: Record<string, string> = {
   unpaid: "Chưa thanh toán",
   awaiting_transfer: "Chờ CK",
   paid: "Đã nhận CK",
+  refund_due: "Cần hoàn tiền",
 };
 
 const CODE_STATUS: Record<string, string> = {

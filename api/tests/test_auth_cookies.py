@@ -212,6 +212,35 @@ def test_admin_cookie_write_requires_step_up_then_succeeds():
     assert created.json()["name_vi"] == "Bánh test cookie"
 
 
+def test_admin_cookie_with_fake_bearer_still_requires_step_up():
+    client, Session = _app_client()
+    db = Session()
+    db.add(
+        User(
+            id=str(uuid4()),
+            email="cookie-bearer-admin@example.com",
+            password_hash=hash_password("Secret12"),
+            display_name="Cookie Bearer",
+            role=Role.ADMIN.value,
+            created_at=datetime.now(UTC),
+        )
+    )
+    db.commit()
+    db.close()
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "cookie-bearer-admin@example.com", "password": "Secret12"},
+    )
+    assert login.status_code == 200, login.text
+    denied = client.post(
+        "/api/v1/admin/foods",
+        json=_FOOD_BODY,
+        headers={"Authorization": "Bearer x"},
+    )
+    assert denied.status_code == 403
+    assert denied.json().get("code") == "admin_step_up"
+
+
 def test_admin_bearer_skips_step_up():
     client, Session = _app_client()
     admin_id = str(uuid4())

@@ -144,10 +144,11 @@ function TestInputs({
           className="block text-sm font-semibold text-slate-600"
           htmlFor={`kit-test-${spec.id}-band-level`}
         >
-          Mức dây đã sử dụng
+          Cân nặng dây
           <select
             id={`kit-test-${spec.id}-band-level`}
             className="field mt-1 bg-white"
+            required
             value={values[bandLevelFieldForSlot(slot) || "bandLevelPush"]}
             onChange={(event) => {
               const field = bandLevelFieldForSlot(slot);

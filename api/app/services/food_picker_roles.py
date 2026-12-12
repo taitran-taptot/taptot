@@ -31,6 +31,30 @@ HIDDEN_PICKER_CARB_SLUGS = frozenset(
         "banh-trang",
     }
 )
+# Off the meal picker. Catalog search outside the picker still sees them.
+# Seasonings and sour fruit, starchy roots the owner removed, jowl, two
+# dishes that are not full plates, and the duplicate fish rows.
+HIDDEN_PICKER_FOOD_SLUGS = frozenset(
+    {
+        "chanh-ta",
+        "quat-tac",
+        "sau-xanh",
+        "khe-chua",
+        "me-chin",
+        "me-chua",
+        "cu-kieu",
+        "cu-mai-hoai-son",
+        "cu-dong-rieng",
+        "cu-nang-ma-thay",
+        "cu-tu",
+        "cu-sen",
+        "thit-ma-heo-nong-heo-jowl",
+        "ca-basa-tra-kho-to",
+        "com-lam-dak-lak",
+        "ca-loc-qua-chuoi",
+        "ca-trach-dong",
+    }
+)
 PICKER_CATEGORY_SLUGS = (
     PROTEIN_CATEGORY_SLUGS | CARB_CATEGORY_SLUGS | PRODUCE_CATEGORY_SLUGS | DISH_CATEGORY_SLUGS
 )

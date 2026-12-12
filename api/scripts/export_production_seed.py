@@ -3,7 +3,7 @@
 The file truncates every public table, then loads only the rows that should
 replace production: active exercises (except the E2E fixture), active foods,
 published cooking and knowledge, the three shop products, their unused redeem
-codes, site media, and the two staff accounts.
+codes, site media, and one account for each login role (admin, ctv, nv).
 """
 
 from __future__ import annotations
@@ -20,7 +20,11 @@ OUT_PATHS = [
     Path.home() / "taptot-production-seed.sql",
 ]
 
-STAFF_EMAILS = ("AdminTAPTOT@taptot.vn", "HLVTAPTOT@taptot.vn")
+STAFF_EMAILS = (
+    "AdminTAPTOT@taptot.vn",
+    "HLVTAPTOT@taptot.vn",
+    "NVTAPTOT@taptot.vn",
+)
 SHOP_SLUGS = ("ta-don", "day-khang-luc", "xa-don-va-vong-treo")
 E2E_EXERCISE_ID = 935
 
@@ -72,11 +76,79 @@ def write_copy(out, cur, table: str, select_sql: str, params: tuple = ()) -> int
     return row_count
 
 
+def select_null_unknown_users(
+    cur,
+    table: str,
+    where_sql: str,
+    null_cols: tuple[str, ...],
+    staff_sql: str,
+    extra_params: tuple = (),
+) -> tuple[str, tuple]:
+    """Keep a user id only when that account is included in this seed."""
+    parts: list[str] = []
+    params: list = []
+    for col in columns(cur, table):
+        if col in null_cols:
+            parts.append(
+                "CASE WHEN EXISTS (SELECT 1 FROM users s "
+                f"WHERE s.id = {qident(table)}.{qident(col)} AND s.email IN ({staff_sql})) "
+                f"THEN {qident(table)}.{qident(col)} ELSE NULL END"
+            )
+            params.extend(STAFF_EMAILS)
+        else:
+            parts.append(f"{qident(table)}.{qident(col)}")
+    sql = f"SELECT {', '.join(parts)} FROM {qident(table)} {where_sql}"
+    return sql, tuple(params) + extra_params
+
+
 def main() -> None:
     conn = psycopg.connect(load_database_url())
     cur = conn.cursor()
     staff_sql = ", ".join("%s" for _ in STAFF_EMAILS)
     shop_sql = ", ".join("%s" for _ in SHOP_SLUGS)
+
+    exercise_sql, exercise_params = select_null_unknown_users(
+        cur,
+        "exercises",
+        "WHERE is_active AND id <> %s ORDER BY id",
+        ("created_by", "owner_user_id"),
+        staff_sql,
+        (E2E_EXERCISE_ID,),
+    )
+    food_sql, food_params = select_null_unknown_users(
+        cur,
+        "foods",
+        "WHERE status = 'active' ORDER BY id",
+        ("created_by", "owner_user_id"),
+        staff_sql,
+    )
+    cooking_sql, cooking_params = select_null_unknown_users(
+        cur,
+        "cooking_posts",
+        "WHERE is_published ORDER BY id",
+        ("author_user_id",),
+        staff_sql,
+    )
+    code_cols = []
+    code_params: list = []
+    for col in columns(cur, "product_redeem_codes"):
+        if col == "redeemed_user_id":
+            code_cols.append(
+                "CASE WHEN EXISTS (SELECT 1 FROM users s "
+                f"WHERE s.id = c.{qident(col)} AND s.email IN ({staff_sql})) "
+                f"THEN c.{qident(col)} ELSE NULL END"
+            )
+            code_params.extend(STAFF_EMAILS)
+        else:
+            code_cols.append(f"c.{qident(col)}")
+    code_sql = (
+        f"SELECT {', '.join(code_cols)} FROM product_redeem_codes c "
+        "JOIN product_redeem_batches b ON b.id = c.batch_id "
+        "LEFT JOIN shop_products p ON p.id = b.product_id "
+        "WHERE c.status = 'unused' AND (b.product_id IS NULL OR p.slug IN ("
+        + shop_sql
+        + ")) ORDER BY c.id"
+    )
 
     copies: list[tuple[str, str, tuple]] = [
         (
@@ -90,13 +162,15 @@ def main() -> None:
             "WHERE u.email IN (" + staff_sql + ") ORDER BY p.id",
             STAFF_EMAILS,
         ),
+        (
+            "collaborator_promos",
+            "SELECT {cols} FROM collaborator_promos WHERE user_id IN ("
+            "SELECT id FROM users WHERE email IN (" + staff_sql + ")) ORDER BY user_id",
+            STAFF_EMAILS,
+        ),
         ("muscle_groups", "SELECT {cols} FROM muscle_groups ORDER BY id", ()),
         ("equipment", "SELECT {cols} FROM equipment WHERE is_active ORDER BY id", ()),
-        (
-            "exercises",
-            "SELECT {cols} FROM exercises WHERE is_active AND id <> %s ORDER BY id",
-            (E2E_EXERCISE_ID,),
-        ),
+        ("exercises", exercise_sql, exercise_params),
         (
             "exercise_equipment",
             "SELECT ee.* FROM exercise_equipment ee "
@@ -117,28 +191,14 @@ def main() -> None:
             (),
         ),
         ("food_categories", "SELECT {cols} FROM food_categories ORDER BY id", ()),
-        (
-            "foods",
-            "SELECT {cols} FROM foods WHERE status = 'active' ORDER BY id",
-            (),
-        ),
+        ("foods", food_sql, food_params),
         (
             "food_portions",
             "SELECT p.* FROM food_portions p JOIN foods f ON f.id = p.food_id "
             "WHERE f.status = 'active' ORDER BY p.id",
             (),
         ),
-        (
-            "food_aliases",
-            "SELECT a.* FROM food_aliases a JOIN foods f ON f.id = a.food_id "
-            "WHERE f.status = 'active' ORDER BY a.id",
-            (),
-        ),
-        (
-            "cooking_posts",
-            "SELECT {cols} FROM cooking_posts WHERE is_published ORDER BY id",
-            (),
-        ),
+        ("cooking_posts", cooking_sql, cooking_params),
         (
             "knowledge_articles",
             "SELECT {cols} FROM knowledge_articles WHERE is_published ORDER BY id",
@@ -163,17 +223,10 @@ def main() -> None:
             + ")) ORDER BY b.id",
             STAFF_EMAILS + SHOP_SLUGS,
         ),
-        (
-            "product_redeem_codes",
-            "SELECT c.* FROM product_redeem_codes c "
-            "JOIN product_redeem_batches b ON b.id = c.batch_id "
-            "LEFT JOIN shop_products p ON p.id = b.product_id "
-            "WHERE c.status = 'unused' AND (b.product_id IS NULL OR p.slug IN ("
-            + shop_sql
-            + ")) ORDER BY c.id",
-            SHOP_SLUGS,
-        ),
+        ("product_redeem_codes", code_sql, tuple(code_params) + SHOP_SLUGS),
         ("site_page_media", "SELECT {cols} FROM site_page_media ORDER BY id", ()),
+        ("site_legal_documents", "SELECT {cols} FROM site_legal_documents ORDER BY slug", ()),
+        ("site_faqs", "SELECT {cols} FROM site_faqs ORDER BY sort_order, id", ()),
     ]
 
     for path in OUT_PATHS:

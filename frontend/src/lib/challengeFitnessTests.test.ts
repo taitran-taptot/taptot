@@ -197,10 +197,10 @@ describe("challengeFitnessSummaryLines", () => {
         1,
       ),
     ).toEqual([
-      "Đẩy ngực dây: 4 cái · mức dây Đỏ · 20 lbs",
-      "Kéo xô ngồi (dây): 5 cái · mức dây Đỏ · 20 lbs",
+      "Đẩy ngực dây: 4 cái · 9 kg (20 lbs)",
+      "Kéo xô ngồi (dây): 5 cái · 9 kg (20 lbs)",
       "Plank: 21 giây",
-      "Squat với dây: 22 cái · mức dây Xanh lá · 40 lbs",
+      "Squat với dây: 22 cái · 18 kg (40 lbs)",
     ]);
   });
 
@@ -403,5 +403,33 @@ describe("challengeTestsComplete", () => {
         values: draft({ ...filled, gobletKg: "20" }),
       }),
     ).toBe(true);
+  });
+
+  it("requires a band color and weight on push, pull, and squat", () => {
+    const reps = draft({
+      pushups: "12",
+      pullups: "10",
+      plankSeconds: "40",
+      squats: "15",
+    });
+    expect(
+      challengeTestsComplete({ kit: "band", level: 1, gender: "male", values: reps }),
+    ).toBe(false);
+    expect(
+      challengeTestsComplete({
+        kit: "band",
+        level: 1,
+        gender: "male",
+        values: draft({
+          ...reps,
+          bandLevelPush: "yellow",
+          bandLevelPull: "red",
+          bandLevelSquat: "blue",
+        }),
+      }),
+    ).toBe(true);
+    expect(BAND_LEVEL_OPTS.find((o) => o.value === "yellow")?.label).toBe(
+      "4,5 kg (10 lbs)",
+    );
   });
 });

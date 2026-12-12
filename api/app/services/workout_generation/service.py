@@ -6,6 +6,7 @@ from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
+import logging
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -104,13 +105,14 @@ from app.services.schedule_spec_master import lookup_week_split, experience_to_m
 
 
 
-def generate_workout(
+def _generate_workout_impl(
     db: Session,
     user_id: str | None,
     payload: dict[str, Any],
     *,
     persist: bool = True,
     commit: bool = True,
+    include_detail: bool = True,
 ) -> dict[str, Any]:
     generation_mode = str(payload.get("generation_mode") or "").strip().lower()
     if generation_mode == "familiarization":
@@ -119,7 +121,12 @@ def generate_workout(
         )
 
         return generate_familiarization_workout(
-            db, user_id, payload, persist=persist, commit=commit
+            db,
+            user_id,
+            payload,
+            persist=persist,
+            commit=commit,
+            include_detail=include_detail,
         )
 
     level = clamp_experience_level(payload.get("experience_level"))
@@ -370,6 +377,7 @@ def generate_workout(
         "equipment_list": equipment_list,
         "fitness_baseline": baseline,
         "challenge_session": curriculum,
+        "injury": injury,
     }
     from app.services.workout_generation.home_gear_priority import home_gear_active
 
@@ -594,9 +602,9 @@ def generate_workout(
                     thirty_minute_problems(phase["b"], meta_by_id, template_week=True)
                 )
             if problems:
-                raise BadRequestError(
-                    "Buổi 30 phút không đạt khung thời gian: " + "; ".join(problems[:8]),
-                    code="SESSION_30_INVALID",
+                logging.getLogger(__name__).warning(
+                    "Buổi 30 phút lệch khung, vẫn giữ lịch: %s",
+                    "; ".join(problems[:8]),
                 )
 
         plan_days = [d.model_copy(deep=True) for d in phase_ab[0]["a"]]
@@ -933,6 +941,7 @@ def generate_workout(
         create,
         insights_json=insights,
         commit=commit,
+        include_detail=include_detail,
     )
     token = detail.get("share_token")
     return {
@@ -942,3 +951,28 @@ def generate_workout(
         "share_url_path": f"/lich/{token}" if token else None,
         "usage": usage,
     }
+
+
+def generate_workout(
+    db: Session,
+    user_id: str | None,
+    payload: dict[str, Any],
+    *,
+    persist: bool = True,
+    commit: bool = True,
+    include_detail: bool = True,
+) -> dict[str, Any]:
+    from app.services.workout_generation.request_cache import begin_request_cache, end_request_cache
+
+    token = begin_request_cache()
+    try:
+        return _generate_workout_impl(
+            db,
+            user_id,
+            payload,
+            persist=persist,
+            commit=commit,
+            include_detail=include_detail,
+        )
+    finally:
+        end_request_cache(token)

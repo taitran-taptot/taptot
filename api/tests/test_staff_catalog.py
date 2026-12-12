@@ -243,14 +243,70 @@ def test_hlv_cannot_hide_seed_exercise():
     )
     assert res.status_code == 403, res.text
 
-    ok = client.patch(
+    renamed = client.patch(
         f"/api/v1/admin/exercises/{ex_id}",
         json={"name_vi": "Seed push sửa"},
         headers=_bearer(hlv_id, Role.CTV.value),
     )
-    assert ok.status_code == 200, ok.text
-    assert ok.json()["name_vi"] == "Seed push sửa"
-    assert ok.json()["is_active"] is True
+    assert renamed.status_code == 403, renamed.text
+    gear = client.put(
+        f"/api/v1/admin/exercises/{ex_id}/equipment",
+        json={"equipment_ids": []},
+        headers=_bearer(hlv_id, Role.CTV.value),
+    )
+    assert gear.status_code == 403, gear.text
+
+
+def test_hlv_edits_only_exercises_they_created():
+    client, Session = _app_client()
+    owner = _add_user(Session, email="owner@example.com", role=Role.CTV.value)
+    other = _add_user(Session, email="other@example.com", role=Role.CTV.value)
+    mg_id = _seed_muscle(Session)
+    now = datetime.now(UTC)
+    db = Session()
+    own = Exercise(
+        name_vi="Bài của tôi",
+        muscle_group_id=mg_id,
+        is_active=True,
+        created_by=owner,
+        created_at=now,
+        updated_at=now,
+    )
+    private = Exercise(
+        name_vi="Bài riêng của người khác",
+        muscle_group_id=mg_id,
+        is_active=True,
+        owner_user_id=other,
+        created_by=other,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add_all([own, private])
+    db.commit()
+    own_id = own.id
+    private_id = private.id
+    db.close()
+
+    owner_h = _bearer(owner, Role.CTV.value)
+    renamed = client.patch(
+        f"/api/v1/admin/exercises/{own_id}",
+        json={"name_vi": "Bài của tôi đã sửa"},
+        headers=owner_h,
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["name_vi"] == "Bài của tôi đã sửa"
+
+    stolen = client.patch(
+        f"/api/v1/admin/exercises/{private_id}",
+        json={"notes_vi": "sua boi A"},
+        headers=owner_h,
+    )
+    assert stolen.status_code == 404, stolen.text
+    equipment = client.get(
+        f"/api/v1/admin/exercises/{private_id}/equipment",
+        headers=owner_h,
+    )
+    assert equipment.status_code == 404, equipment.text
 
 
 def test_mine_list_only_own():

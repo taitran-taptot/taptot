@@ -226,7 +226,7 @@ def test_selected_plate_stays_inside_gram_caps_and_reports_shortfall():
             assert grams <= 400
         if item.food.id == 4:
             assert grams <= 20.1
-    assert warning is not None and "PORTION_CAP_BLOCKS_KCAL" in warning
+    assert warning is not None and "không đủ calo mục tiêu" in warning and "PORTION_CAP_BLOCKS_KCAL" not in warning
     assert _totals(fitted)["calories"] > 0
     codes = _plate_reason_codes(fitted, _totals(fitted), targets, [chicken, rice, veg, oil])
     assert "PORTION_CAP_BLOCKS_KCAL" in codes
@@ -274,7 +274,7 @@ def test_lean_pool_reports_missing_fat():
         PickedItem(veg, "lunch", 1, "produce", ""),
     ]
     _fitted, warning = fit_meals_to_target(items, targets, pool=[chicken, rice, veg], weight_kg=70)
-    assert warning is not None and "POOL_MISSING_FAT" in warning
+    assert warning is not None and "không có nguồn chất béo" in warning and "POOL_MISSING_FAT" not in warning
 
 
 def test_oil_can_land_on_ten_grams():
@@ -482,9 +482,11 @@ def test_pool_gaps_report_the_missing_group():
     _, only_protein = _plate([protein], targets, 70)
     _, only_starch = _plate([starch], targets, 70)
     _, only_fat = _plate([fat], targets, 70)
-    assert only_protein is not None and "POOL_MISSING_CARB" in only_protein and "POOL_MISSING_FAT" in only_protein
-    assert only_starch is not None and "POOL_MISSING_PROTEIN" in only_starch and "POOL_MISSING_FAT" in only_starch
-    assert only_fat is not None and "POOL_MISSING_PROTEIN" in only_fat and "POOL_MISSING_CARB" in only_fat
+    assert only_protein is not None and "không có nguồn tinh bột" in only_protein and "không có nguồn chất béo" in only_protein
+    assert only_starch is not None and "không có nguồn đạm" in only_starch and "không có nguồn chất béo" in only_starch
+    assert "POOL_MISSING_" not in (only_protein or "") and "POOL_MISSING_" not in (only_starch or "")
+    assert only_fat is not None and "không có nguồn đạm" in only_fat and "không có nguồn tinh bột" in only_fat
+    assert "POOL_MISSING_" not in only_fat
 
 
 def test_cooked_rice_and_dry_oats_use_different_caps():
@@ -648,7 +650,7 @@ def test_complete_dish_stays_one_serving():
         weight_kg=80,
     )
     assert abs(fitted[0].servings - 1) < 0.01
-    assert warning is not None and "COMPLETE_DISH_FIXED" in warning
+    assert warning is not None and "giữ đúng một suất" in warning and "COMPLETE_DISH_FIXED" not in warning
     assert abs(_totals(fitted)["calories"] - dish.calories) < 1
 
 

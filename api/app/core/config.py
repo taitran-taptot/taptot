@@ -107,6 +107,9 @@ class Settings(BaseSettings):
 
     shop_checkout_rate_limit: int = 10
     shop_track_rate_limit: int = 20
+    # Public trainer contact form. Separate from the generic 100/minute IP bucket.
+    trainer_contact_rate_limit: int = 5
+    trainer_contact_rate_window_seconds: int = 600
 
     # Media
     upload_dir: str = str(UPLOAD_DIR)

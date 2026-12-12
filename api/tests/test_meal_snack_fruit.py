@@ -132,5 +132,5 @@ def test_main_meal_is_veg_and_one_or_two_protein_carb_or_one_dish():
     built = build_day_templates(tiny, wide, count=1)
     breakfast = [m.food_id for m in built[0].meals if m.meal_type == "breakfast"]
     assert sum(breakfast.count(fid) for fid in (101, 102, 106, 107)) == 2
-    assert sum(breakfast.count(fid) for fid in (103, 104, 108, 109)) == 2
+    assert sum(breakfast.count(fid) for fid in (103, 104, 108, 109)) == 1
     assert 105 in breakfast

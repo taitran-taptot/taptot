@@ -1,6 +1,8 @@
 # Chia lịch thành từng giai đoạn
 
-> Mức: **Cơ bản** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
+> Mức: **Đọc khi đã tập một thời gian** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
+
+Bạn chưa cần tự dùng bài này để chỉnh lịch trong 4 tuần đầu. Cứ làm theo chỉ dẫn trên lịch, và đọc bài khi lịch hoặc câu hỏi của bạn chạm đúng chủ đề.
 
 Khi bắt đầu tập luyện, bạn có thể nhận được một lịch gồm ba buổi mỗi tuần với những bài như Squat, Push-Up và Dumbbell Row.
 

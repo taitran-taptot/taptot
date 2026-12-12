@@ -682,7 +682,7 @@ def bar_rings_slots(
         if allow_dip:
             chest_slots = [push_first, list(_RING_DIP), list(_RING_FLY)]
         elif easy_push:
-            chest_slots = [push_first, list(_RING_FLY), list(_INCLINE_PUSH)]
+            chest_slots = [push_first, list(_INCLINE_PUSH)]
         else:
             chest_slots = [push_first, list(_RING_FLY), list(_RING_TRI[1:])]
         shoulder_slots = [other_push] if easy_push else [_PIKE]
@@ -741,17 +741,31 @@ def _lookup_named(
     candidates: list[tuple[str, str]],
     used_ids: set[int] | None = None,
 ) -> Exercise | None:
+    from app.services.workout_generation.request_cache import request_cache
+
     taken = used_ids or set()
+    box = request_cache()
+    cache = None if box is None else box.setdefault("exercise_names", {})
     for name_en, name_vi in candidates:
         for column, value in ((Exercise.name_en, name_en), (Exercise.name_vi, name_vi)):
             text = str(value or "").strip()
             if not text:
                 continue
-            row = (
-                db.query(Exercise)
-                .filter(Exercise.is_active.is_(True), func.lower(column) == text.lower())
-                .first()
-            )
+            key = (column.key, text.lower())
+            if cache is not None and key in cache:
+                row = cache[key]
+            else:
+                row = (
+                    db.query(Exercise)
+                    .filter(
+                        Exercise.is_active.is_(True),
+                        Exercise.owner_user_id.is_(None),
+                        func.lower(column) == text.lower(),
+                    )
+                    .first()
+                )
+                if cache is not None:
+                    cache[key] = row
             if row is not None and int(row.id) not in taken:
                 return row
     return None
@@ -928,6 +942,7 @@ def apply_kit_mains(
     focus_keys: list[str] | None = None,
     phase_index: int | None = None,
     week_day_index: int | None = None,
+    injury: Any = None,
 ) -> None:
     """Overwrite the mains that must follow the kit. Other sections stay put."""
     if not home_session:
@@ -1136,9 +1151,10 @@ def apply_kit_mains(
         _strip_cardio(day)
     if (challenge_db or challenge_rings or challenge_band) and want_cardio:
         _strip_cardio(day)
+        denied = set(getattr(injury, "denied_name_tokens", ()) or ())
         cardio = _lookup_named(
             db,
-            _cardio_pool(cardio_month),
+            _cardio_pool(cardio_month, avoid_jump="jump" in denied),
             occupied | {int(item.id) for _k, item in pairs},
         )
         if cardio is not None:
@@ -1362,9 +1378,15 @@ def _rings_rep_label(
     return f"{lo}-{hi}" if lo != hi else str(lo)
 
 
-def _cardio_pool(month: int) -> list[tuple[str, str]]:
+def _cardio_pool(month: int, *, avoid_jump: bool = False) -> list[tuple[str, str]]:
     options = [*_CARDIO_INTERVAL, *_CARDIO_RUN]
-    return _cycle(options, month)
+    if avoid_jump:
+        options = [
+            pair
+            for pair in options
+            if "jump" not in pair[0].lower() and "nhảy" not in pair[1].lower() and "nhay" not in pair[1].lower()
+        ]
+    return _cycle(options, month) if options else []
 
 
 def _is_extra_abs_name(row: Exercise) -> bool:

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import require_staff
+from app.core.deps import require_staff, require_staff_write
 from app.core.pagination import PaginatedResponse, PaginationParams
 from app.services.custom_exercise_service import CustomExerciseService
 
@@ -60,7 +60,7 @@ def list_my_exercises(
 @router.post("/my-exercises", status_code=201)
 def create_my_exercise(
     payload: MyExerciseIn,
-    user=Depends(require_staff),
+    user=Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     return CustomExerciseService(db).create(
@@ -80,7 +80,7 @@ def create_my_exercise(
 def update_my_exercise(
     exercise_id: int,
     payload: MyExercisePatch,
-    user=Depends(require_staff),
+    user=Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> dict:
     return CustomExerciseService(db).update(
@@ -91,7 +91,7 @@ def update_my_exercise(
 @router.delete("/my-exercises/{exercise_id}", status_code=204)
 def delete_my_exercise(
     exercise_id: int,
-    user=Depends(require_staff),
+    user=Depends(require_staff_write),
     db: Session = Depends(get_db),
 ) -> None:
     CustomExerciseService(db).delete(user.id, exercise_id)

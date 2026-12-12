@@ -43,7 +43,7 @@ export const FOUNDATION_WIZARD_INTRO: Record<FamiliarizationPath, FoundationWiza
       {
         label: "Thời lượng",
         body:
-          "3 buổi mỗi tuần, khoảng 30-45 phút mỗi buổi trong 28 ngày.",
+          "3 buổi mỗi tuần, khoảng 25–40 phút mỗi buổi trong 28 ngày.",
       },
       {
         label: "Đầu ra",

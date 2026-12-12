@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import CurrentUser, can_hide_catalog_item
 from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
+from app.core.security import Role
 from app.models.entities import Exercise, MuscleGroup
 from app.schemas.dynamic import model_to_dict
 from app.services.exercise_catalog_validate import validate_exercise_catalog_fields
@@ -34,10 +35,18 @@ class AdminExerciseService:
         self.db = db
 
     def _get(self, exercise_id: int) -> Exercise:
+        """Public catalog only. Private HLV exercises stay on /my-exercises."""
         row = self.db.get(Exercise, exercise_id)
-        if not row:
+        if not row or row.owner_user_id is not None:
             raise NotFoundError("Exercise", exercise_id)
         return row
+
+    def assert_catalog_write(self, row: Exercise, actor: CurrentUser) -> None:
+        if actor.role == Role.ADMIN:
+            return
+        created_by = str(row.created_by) if row.created_by else None
+        if created_by != str(actor.id):
+            raise ForbiddenError("Chỉ được sửa bài do bạn tạo.")
 
     def _muscle(self, muscle_group_id: int) -> MuscleGroup:
         mg = self.db.get(MuscleGroup, muscle_group_id)
@@ -76,6 +85,7 @@ class AdminExerciseService:
 
     def update(self, exercise_id: int, data: dict[str, Any], *, actor: CurrentUser) -> dict:
         row = self._get(exercise_id)
+        self.assert_catalog_write(row, actor)
         payload = validate_exercise_catalog_fields(dict(data))
         if "name_vi" in payload and payload["name_vi"] is not None:
             name = str(payload["name_vi"]).strip()

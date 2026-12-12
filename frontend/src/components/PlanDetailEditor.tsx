@@ -20,7 +20,8 @@ import {
   type UpdatePlanDayPayload,
 } from "@/lib/plansApi";
 import { bumpReps, parseReps } from "@/lib/reps";
-import { estimatePlanDayMinutes, estimatePlanExerciseMinutes, parseSessionsPerWeek } from "@/lib/planLabels";
+import { estimatePlanDayMinutes, estimatePlanExerciseMinutes, parseSessionsPerWeek, computedSessionGroupLabels, sessionGroupOverviewText } from "@/lib/planLabels";
+import { isFamiliarizationPlan } from "@/lib/isFamiliarizationPlan";
 import { groupPlanDaysByWeek, weekGroupForDay } from "@/lib/planWeeks";
 import ExerciseAlternativesModal from "./ExerciseAlternativesModal";
 import PlanExercisePickerModal from "./PlanExercisePickerModal";
@@ -491,6 +492,9 @@ export default function PlanDetailEditor({
   const [shareSlug, setShareSlug] = useState(detail.share_token || "");
   const [descriptionVi, setDescriptionVi] = useState(detail.description_vi || "");
   const [overviewSummary, setOverviewSummary] = useState(detail.insights?.overview?.summary_vi || "");
+  const [sessionGroupsVi, setSessionGroupsVi] = useState(
+    detail.insights?.overview?.session_groups_vi || "",
+  );
   const [client, setClient] = useState<PlanClientProfile>(() => detail.insights?.client || {});
   const [knowledge, setKnowledge] = useState<StaffKnowledgeRef[]>(
     () => detail.insights?.staff_knowledge || [],
@@ -540,6 +544,7 @@ export default function PlanDetailEditor({
     setShareSlug(detail.share_token || "");
     setDescriptionVi(detail.description_vi || "");
     setOverviewSummary(detail.insights?.overview?.summary_vi || "");
+    setSessionGroupsVi(detail.insights?.overview?.session_groups_vi || "");
     setClient(detail.insights?.client || {});
     setKnowledge(detail.insights?.staff_knowledge || []);
     setErr("");
@@ -809,6 +814,7 @@ export default function PlanDetailEditor({
         description_vi: descriptionVi.trim() || null,
         share_slug: shareSlug.trim(),
         overview_summary_vi: overviewSummary,
+        overview_session_groups_vi: sessionGroupsVi.trim(),
         staff_knowledge: knowledge,
         client: {
           height_cm: client.height_cm ?? null,
@@ -1648,6 +1654,16 @@ export default function PlanDetailEditor({
               onSummary={setOverviewSummary}
               descriptionVi={descriptionVi}
               onDescription={setDescriptionVi}
+              sessionGroupsVi={sessionGroupsVi}
+              onSessionGroups={setSessionGroupsVi}
+              sessionGroupsPlaceholder={
+                sessionGroupOverviewText(
+                  "",
+                  computedSessionGroupLabels(detail.days, {
+                    familiarization: isFamiliarizationPlan(detail),
+                  }),
+                ) || "Đẩy · Kéo · Chân"
+              }
               client={client}
               onClient={setClient}
               knowledge={knowledge}

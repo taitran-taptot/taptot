@@ -225,7 +225,7 @@ export default function CatalogEquipmentAdmin() {
             <textarea
               rows={6}
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2"
-              placeholder="Ví dụ: bộ tạ đơn 50 kg, cặp đĩa 1,25–7,5 kg…"
+              placeholder="Ví dụ: 12 đĩa 3 kg và 4 đĩa 1,25 kg, mỗi quả tới 18 kg…"
               value={form.specs_vi || ""}
               onChange={(e) => setForm({ ...form, specs_vi: e.target.value })}
             />

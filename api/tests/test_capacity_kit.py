@@ -150,6 +150,47 @@ def test_bw_only_without_test_kit_keeps_legacy_keys():
     assert cap.strength_tier == "strong"
 
 
+def test_band_press_and_squat_use_band_level():
+    light = capacity_test_scores(
+        {
+            "test_kit": "band",
+            "pushup_variant": "band_press",
+            "pushups_max": 6,
+            "band_level_push": "yellow",
+            "pull_test_variant": "band_pulldown",
+            "pullups_max": 12,
+            "band_level_pull": "blue",
+            "squats_max": 12,
+            "band_level_squat": "yellow",
+            "plank_seconds": 30,
+        },
+        kit="band",
+        gender="male",
+    )
+    heavy = capacity_test_scores(
+        {
+            "test_kit": "band",
+            "pushup_variant": "band_press",
+            "pushups_max": 6,
+            "band_level_push": "black",
+            "pull_test_variant": "band_pulldown",
+            "pullups_max": 12,
+            "band_level_pull": "blue",
+            "squats_max": 12,
+            "band_level_squat": "black",
+            "plank_seconds": 30,
+        },
+        kit="band",
+        gender="male",
+    )
+    # 6 × 0.70 = 4 sits under the floor-push cut of 5. 6 × 1.20 = 7 clears it.
+    assert light[0] == 0
+    assert heavy[0] == 1
+    # 12 × 0.70 = 8 sits under the squat cut of 10. 12 × 1.20 = 14 clears it.
+    assert light[2] == 0
+    assert heavy[2] == 1
+
+
 def test_female_pullup_cuts_softer_than_male():
     female = capacity_test_scores(
         {

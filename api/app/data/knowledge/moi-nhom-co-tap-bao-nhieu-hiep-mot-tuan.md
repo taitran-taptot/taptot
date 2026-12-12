@@ -1,6 +1,8 @@
 # Mỗi nhóm cơ tập bao nhiêu hiệp một tuần?
 
-> Mức: **Cơ bản** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
+> Mức: **Đọc khi đã tập một thời gian** · Đọc khoảng 9–11 phút · TAPTOT Knowledge Base
+
+Bạn chưa cần tự dùng bài này để chỉnh lịch trong 4 tuần đầu. Cứ làm theo chỉ dẫn trên lịch, và đọc bài khi lịch hoặc câu hỏi của bạn chạm đúng chủ đề.
 
 Khi bắt đầu tập luyện, bạn có thể thường xuyên gặp những lời khuyên như “mỗi nhóm cơ phải tập ít nhất 10 hiệp mỗi tuần” hoặc “muốn tăng cơ nhanh thì nên tập 20 hiệp”.
 
@@ -536,23 +538,6 @@ Hãy theo dõi:
 Nếu đang tiến bộ tốt, có thể giữ nguyên số hiệp.
 
 Nếu không tiến bộ trong nhiều tuần, hãy đánh giá kỹ thuật, độ gắng sức, dinh dưỡng và khả năng phục hồi trước khi quyết định tăng lượng tập.
-
-### Một nguyên tắc dành cho hệ thống tự tạo lịch
-
-Khi TAPTOT tạo giáo án, không nên chỉ lấy một con số như 10 hiệp và áp dụng giống nhau cho mọi nhóm cơ.
-
-Thay vào đó, hệ thống cần xem xét:
-
-- Mục tiêu tập luyện.
-- Trình độ.
-- Số buổi mỗi tuần.
-- Thời lượng mỗi buổi.
-- Nhóm cơ ưu tiên.
-- Bài compound và isolation.
-- Tổng số hiệp trực tiếp và kích thích gián tiếp.
-- Khả năng thực hiện và phục hồi.
-
-Như vậy, số hiệp sẽ phản ánh toàn bộ giáo án thay vì chỉ là một chỉ tiêu riêng lẻ.
 
 ## Kết luận
 

@@ -46,7 +46,25 @@ def test_ensure_adds_specs_and_seeds_public_slugs(tmp_path):
         ).scalar()
     assert dumbbell == PUBLIC_EQUIPMENT_SPECS_VI["dumbbell"]
     assert bar == PUBLIC_EQUIPMENT_SPECS_VI["pull-up-bar"]
-    assert "50" in dumbbell
+    assert "18 kg" in dumbbell
+    assert "50 kg" not in dumbbell
+
+    legacy = (
+        "Bộ tạ đơn 50 kg: cặp đĩa 1,25 / 2,5 / 5 / 7,5 kg, thanh nắm tháo được; "
+        "tập sàn hoặc ghế phẳng."
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE equipment SET specs_vi = :specs WHERE slug = 'dumbbell'"),
+            {"specs": legacy},
+        )
+    ensure_equipment_image_columns(engine)
+    with engine.begin() as conn:
+        replaced = conn.execute(
+            text("SELECT specs_vi FROM equipment WHERE slug = 'dumbbell'")
+        ).scalar()
+    assert replaced == PUBLIC_EQUIPMENT_SPECS_VI["dumbbell"]
+    assert "50 kg" not in replaced
 
     with engine.begin() as conn:
         conn.execute(

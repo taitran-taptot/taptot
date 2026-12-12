@@ -42,9 +42,10 @@ def home_gear_active(
     equipment_slugs: Iterable[str] | None,
 ) -> bool:
     """True only for home + at least one selected implement."""
-    _ = no_equipment
+    if no_equipment:
+        return False
     loc = (location or "home").strip().lower()
-    if loc not in {"home", "gym"}:
+    if loc != "home":
         return False
     return any(str(s or "").strip() for s in (equipment_slugs or ()))
 

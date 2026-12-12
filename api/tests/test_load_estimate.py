@@ -214,14 +214,14 @@ def test_band_level_in_pulldown_hint():
         easy=True,
     )
     pull = next(h for h in loaded["_load_hints"] if h["pattern"] == "v_pull")
-    assert "dây" in pull["note_vi"]
-    assert "vàng" in pull["note_vi"].lower()
+    assert "dây" in pull["note_vi"].lower()
+    assert "4,5 kg" in pull["note_vi"]
     press = next(h for h in loaded["_load_hints"] if h["pattern"] == "h_press")
     assert "đẩy ngực dây" in press["note_vi"].lower() or "band chest press" in press["note_vi"].lower()
     assert "chống đẩy" not in press["note_vi"].lower()
     assert not any(h["pattern"] == "h_press_floor" for h in loaded["_load_hints"])
     assert any("đẩy ngực dây" in t for t in loaded["_tests_vi"])
-    assert pull.get("load_note_vi") == "Dây vàng · 10 lbs"
+    assert pull.get("load_note_vi") == "Dây 4,5 kg (10 lbs)"
     assert pull.get("band_level") == "yellow"
 
 
@@ -237,7 +237,7 @@ def test_suggest_band_level_shifts():
     assert suggest_band_level("blue", role="isolation") == "red"
     assert suggest_band_level("blue", section="warmup") == "yellow"
     assert suggest_band_level("yellow", role="isolation") == "yellow"
-    assert band_level_label_vi("green") == "Dây xanh lá · 40 lbs"
+    assert band_level_label_vi("green") == "Dây 18 kg (40 lbs)"
 
 
 def test_attach_band_set_prescriptions_per_role():
@@ -316,9 +316,9 @@ def test_attach_band_set_prescriptions_per_role():
         day, meta_by_id=meta, fitness_baseline={"band_level": "blue"}
     )
     assert len(day.exercises[0].set_prescriptions) == 3
-    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: Dây xanh dương · 30 lbs"
-    assert day.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: Dây vàng · 10 lbs"
-    assert day.exercises[2].set_prescriptions[0].load_note_vi == "Gợi ý: Dây vàng · 10 lbs"
+    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: Dây 13,6 kg (30 lbs)"
+    assert day.exercises[1].set_prescriptions[0].load_note_vi == "Gợi ý: Dây 4,5 kg (10 lbs)"
+    assert day.exercises[2].set_prescriptions[0].load_note_vi == "Gợi ý: Dây 4,5 kg (10 lbs)"
     assert day.exercises[3].set_prescriptions is None
 
     blank = SimpleNamespace(
@@ -339,7 +339,7 @@ def test_attach_band_set_prescriptions_per_role():
         blank, meta_by_id={1: band_meta}, fitness_baseline={"band_level": None}
     )
     assert blank.exercises[0].set_prescriptions[0].load_note_vi == (
-        "Gợi ý: Dây xanh dương · 30 lbs"
+        "Gợi ý: Dây 13,6 kg (30 lbs)"
     )
 
     kept = day.exercises[0].set_prescriptions[0].load_note_vi
@@ -398,7 +398,7 @@ def test_progress_band_bumps_and_stacks():
         "black",
         None,
     )
-    assert "xanh lá" in (band_load_note_vi("black", "green") or "")
+    assert band_load_note_vi("black", "green") == "Dây 22,7 kg (50 lbs) + 18 kg (40 lbs)"
 
     from types import SimpleNamespace
 
@@ -450,9 +450,9 @@ def test_progress_band_bumps_and_stacks():
             "pullups_max": 22,
         },
     )
-    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: Dây đỏ · 20 lbs"
+    assert day.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: Dây 9 kg (20 lbs)"
     assert day.exercises[1].set_prescriptions[0].load_note_vi == (
-        "Gợi ý: Dây đen · 50 lbs + vàng · 10 lbs"
+        "Gợi ý: Dây 22,7 kg (50 lbs) + 4,5 kg (10 lbs)"
     )
 
 
@@ -1445,7 +1445,7 @@ def test_attach_fallback_gender_level_does_not_override_test():
     )
     assert len(missing.exercises[0].set_prescriptions) == 3
     assert missing.exercises[0].set_prescriptions[0].load_note_vi == (
-        "Gợi ý: Dây vàng · 10 lbs"
+        "Gợi ý: Dây 4,5 kg (10 lbs)"
     )
 
     tested = _day()
@@ -1459,7 +1459,7 @@ def test_attach_fallback_gender_level_does_not_override_test():
         },
     )
     assert tested.exercises[0].set_prescriptions[0].load_note_vi == (
-        "Gợi ý: Dây vàng · 10 lbs"
+        "Gợi ý: Dây 4,5 kg (10 lbs)"
     )
     slotted = _day()
     attach_band_set_prescriptions(
@@ -1474,7 +1474,7 @@ def test_attach_fallback_gender_level_does_not_override_test():
         },
     )
     assert slotted.exercises[0].set_prescriptions[0].load_note_vi == (
-        "Gợi ý: Dây đỏ · 20 lbs"
+        "Gợi ý: Dây 9 kg (20 lbs)"
     )
 
     db_missing = _day()
@@ -1634,7 +1634,7 @@ def test_attach_after_kit_wipe_matches_set_count():
     )
     assert len(day.exercises[0].set_prescriptions) == 4
     assert day.exercises[0].set_prescriptions[0].load_note_vi == (
-        "Gợi ý: Dây xanh lá · 40 lbs"
+        "Gợi ý: Dây 18 kg (40 lbs)"
     )
 
 
@@ -1743,6 +1743,22 @@ def test_rep_windows_are_2_4_or_6_even():
     assert fallback.exercises[0].reps == "8-12"
     assert "Gợi ý:" in (fallback.exercises[0].set_prescriptions[0].load_note_vi or "")
 
+    chosen = SimpleNamespace(exercises=[_ex()])
+    omitted = SimpleNamespace(exercises=[_ex()])
+    female_new = {"gender": "female", "experience_level": 1, "pushups_max": 4}
+    attach_band_set_prescriptions(
+        chosen,
+        meta_by_id={1: band_meta},
+        fitness_baseline={**female_new, "band_level_push": "yellow"},
+    )
+    attach_band_set_prescriptions(
+        omitted,
+        meta_by_id={1: band_meta},
+        fitness_baseline=female_new,
+    )
+    assert omitted.exercises[0].reps == chosen.exercises[0].reps
+    assert omitted.exercises[0].reps != "8-12"
+
     timed = SimpleNamespace(
         exercises=[_ex(reps="30 giây", section="main")]
     )
@@ -1799,10 +1815,10 @@ def test_accessory_load_follows_pattern_anchor_not_a_shared_color():
         meta_by_id={1: press, 2: lateral, 3: pushdown},
         fitness_baseline={"band_level_push": "blue", "pushups_max": 16},
     )
-    assert blue.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: Dây xanh dương · 30 lbs"
+    assert blue.exercises[0].set_prescriptions[0].load_note_vi == "Gợi ý: Dây 13,6 kg (30 lbs)"
     assert blue.exercises[0].reps == "8-12"
     for ex in blue.exercises[1:]:
-        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây vàng · 10 lbs"
+        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây 4,5 kg (10 lbs)"
         assert ex.reps == "10-16"
         assert not ex.notes_vi
 
@@ -1817,7 +1833,7 @@ def test_accessory_load_follows_pattern_anchor_not_a_shared_color():
         },
     )
     for ex in yellow.exercises:
-        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây vàng · 10 lbs"
+        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây 4,5 kg (10 lbs)"
         assert ex.reps == "4-8"
     for ex in yellow.exercises[1:]:
         assert FLOOR_BAND_NOTE_VI in (ex.notes_vi or "")
@@ -1839,7 +1855,7 @@ def test_accessory_load_follows_pattern_anchor_not_a_shared_color():
         },
     )
     for ex in pull.exercises:
-        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây xanh dương · 30 lbs"
+        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây 13,6 kg (30 lbs)"
 
     leg_curl = _band(1, "Band Leg Curl", "Cuốn đùi sau với dây")
     calf = _band(2, "Standing Calf Raise", "Nhón bắp chân đứng")
@@ -1856,7 +1872,7 @@ def test_accessory_load_follows_pattern_anchor_not_a_shared_color():
         },
     )
     for ex in legs.exercises:
-        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây đỏ · 20 lbs"
+        assert ex.set_prescriptions[0].load_note_vi == "Gợi ý: Dây 9 kg (20 lbs)"
 
     def _db(eid, en, vi, role="isolation", pattern="other"):
         return {

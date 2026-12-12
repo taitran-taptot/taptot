@@ -1,6 +1,8 @@
 # Khi nào nên tập nhẹ một tuần?
 
-> Mức: **Cơ bản** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
+> Mức: **Đọc khi đã tập một thời gian** · Đọc khoảng 8–10 phút · TAPTOT Knowledge Base
+
+Bạn chưa cần tự dùng bài này để chỉnh lịch trong 4 tuần đầu. Cứ làm theo chỉ dẫn trên lịch, và đọc bài khi lịch hoặc câu hỏi của bạn chạm đúng chủ đề.
 
 Bài này giúp bạn quyết định khi nào chỉ cần nghỉ hoặc giảm một buổi, và khi nào nên tập nhẹ cả tuần.
 
@@ -463,7 +465,7 @@ Nếu tình trạng không cải thiện, hãy xem lại nguyên nhân thay vì 
 
 ### Nguyên tắc dành cho người mới
 
-TAPTOT không nên yêu cầu bạn tập nhẹ chỉ vì đã hoàn thành một số tuần cố định.
+Trong giai đoạn nhập môn, lịch có thể xếp sẵn buổi hoặc tuần nhẹ hơn, ghi “Giảm tải” hoặc “Deload”, thường ở tuần 4 và, với lộ trình 8 tuần, cả tuần 8. Buổi hoặc tuần đó giảm số hiệp để củng cố kỹ thuật và hồi phục nhẹ, đôi khi kèm bài kiểm tra khi đã hồi phục. Bạn không cần tự xếp thêm một tuần xả tải chỉ vì đã đủ số tuần. Hãy dựa vào các dấu hiệu ở trên.
 
 Đồng thời, bạn cũng không nên xem việc giảm tải là dấu hiệu thất bại.
 

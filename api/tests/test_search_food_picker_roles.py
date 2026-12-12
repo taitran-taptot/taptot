@@ -280,6 +280,14 @@ def test_lean_meat_stays_eligible_and_offal_does_not():
     assert _ai_meal_ineligible("suon-lon-song", "thit-gia-cam-noi-tang") is False
     assert _ai_meal_ineligible("gau-mem-bo", "thit-gia-cam-noi-tang") is False
     assert _ai_meal_ineligible("bo-to-cu-chi-thit-be-bo-non-tuoi", "thit-gia-cam-noi-tang") is False
+    assert _ai_meal_ineligible("thit-ma-heo-nong-heo-jowl", "thit-gia-cam-noi-tang") is True
+    assert _ai_meal_ineligible("chanh-ta", "rau-cu-qua") is True
+    assert _ai_meal_ineligible("cu-sen", "rau-cu-qua") is True
+    assert _ai_meal_ineligible("ca-basa-tra-kho-to", "mon-an") is True
+    assert _ai_meal_ineligible("ca-loc-qua-chuoi", "ca-thuy-hai-san") is True
+    assert _ai_meal_ineligible("ca-trach-dong", "ca-thuy-hai-san") is True
+    assert _ai_meal_ineligible("ca-loc-ca-qua-song", "ca-thuy-hai-san") is False
+    assert _ai_meal_ineligible("chach-dong", "ca-thuy-hai-san") is False
 
 
 def test_potato_and_corn_are_starch_chips_not_vegetables():
@@ -305,3 +313,50 @@ def test_potato_and_corn_are_starch_chips_not_vegetables():
     assert "Khoai lang" not in veg_names
     assert "Bắp ngọt" not in veg_names
     assert veg_names == {"Cải bắp", "Rau muống"}
+
+
+def test_picker_hides_owner_removed_foods_and_duplicate_fish():
+    db = _session()
+    produce = _cat(db, "rau-cu-qua", "Rau củ")
+    meat = _cat(db, "thit-gia-cam-noi-tang", "Thịt")
+    fish = _cat(db, "ca-thuy-hai-san", "Cá")
+    dish = _cat(db, "mon-an", "Món ăn")
+    _food(db, slug="rau-muong", name="Rau muống", category=produce, tags=["rau"])
+    _food(db, slug="chanh-ta", name="Chanh ta", category=produce, tags=["trai-cay"])
+    _food(db, slug="cu-sen", name="Củ sen", category=produce, tags=["rau"])
+    _food(db, slug="uc-ga-khong-da", name="Ức gà không da", category=meat, protein_g=23)
+    _food(db, slug="thit-ma-heo-nong-heo-jowl", name="Thịt má heo", category=meat, protein_g=6, fat_g=70)
+    _food(db, slug="ca-loc-ca-qua-song", name="Cá lóc", category=fish, protein_g=18)
+    _food(db, slug="ca-loc-qua-chuoi", name="Cá lóc trùng", category=fish, protein_g=18)
+    _food(db, slug="chach-dong", name="Chạch đồng", category=fish, protein_g=20)
+    _food(db, slug="ca-trach-dong", name="Cá trạch đồng", category=fish, protein_g=20)
+    _food(
+        db,
+        slug="ca-basa-tra-kho-to",
+        name="Cá basa kho tộ",
+        category=dish,
+        food_kind="dish",
+        is_complete_meal=True,
+    )
+    _food(
+        db,
+        slug="pho-bo",
+        name="Phở bò",
+        category=dish,
+        food_kind="dish",
+        is_complete_meal=True,
+    )
+
+    svc = SearchService(db)
+    fruit = _names(svc.search_foods(PaginationParams(), macro_role="fruit")[0])
+    veg = _names(svc.search_foods(PaginationParams(), macro_role="produce")[0])
+    protein = _names(svc.search_foods(PaginationParams(), macro_role="protein")[0])
+    dishes = _names(svc.search_foods(PaginationParams(), macro_role="dish")[0])
+    catalog = _names(svc.search_foods(PaginationParams())[0])
+
+    assert "Chanh ta" not in fruit
+    assert veg == {"Rau muống"}
+    assert "Củ sen" not in veg
+    assert protein == {"Ức gà không da", "Cá lóc", "Chạch đồng"}
+    assert dishes == {"Phở bò"}
+    assert {"Chanh ta", "Thịt má heo", "Cá lóc trùng", "Cá basa kho tộ"} <= catalog

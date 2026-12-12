@@ -114,6 +114,11 @@ def pullups_max_of(fitness_baseline: dict[str, Any] | None) -> int | None:
 def load_bar_rings_menu_catalog(db: Any) -> list[dict[str, Any]]:
     """Pull-up family at difficulty 2–3 — L1 SQL bands omit these from shortlists."""
     from app.models.entities import Exercise, MuscleGroup
+    from app.services.workout_generation.request_cache import request_cache
+
+    box = request_cache()
+    if box is not None and "bar_rings_menu" in box:
+        return box["bar_rings_menu"]
 
     rows = (
         db.query(Exercise, MuscleGroup)
@@ -146,6 +151,8 @@ def load_bar_rings_menu_catalog(db: Any) -> list[dict[str, Any]]:
             or is_ring_dip_item(meta)
         ):
             out.append(meta)
+    if box is not None:
+        box["bar_rings_menu"] = out
     return out
 
 

@@ -132,6 +132,7 @@ def _finish_generated_week(
     challenge_session: bool = False,
     focus_areas: list[str] | None = None,
     phase_index: int | None = None,
+    injury: Any = None,
 ) -> tuple[list[PlanDayIn], str | None, dict[int, str], dict[int, dict[str, Any]]]:
     name_map, meta_by_id = _merge_exercise_meta(db, plan_days, name_map, meta_by_id)
     _drop_home_denied_mains(
@@ -358,6 +359,7 @@ def _finish_generated_week(
             variety_index=variety_index,
             focus_keys=focus_areas,
             phase_index=phase_index,
+            injury=injury,
         )
         ensure_leading_plank(
             day,

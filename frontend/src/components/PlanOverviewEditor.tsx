@@ -16,6 +16,9 @@ export default function PlanOverviewEditor({
   onSummary,
   descriptionVi,
   onDescription,
+  sessionGroupsVi,
+  onSessionGroups,
+  sessionGroupsPlaceholder,
   client,
   onClient,
   knowledge,
@@ -25,6 +28,9 @@ export default function PlanOverviewEditor({
   onSummary: (v: string) => void;
   descriptionVi: string;
   onDescription: (v: string) => void;
+  sessionGroupsVi: string;
+  onSessionGroups: (v: string) => void;
+  sessionGroupsPlaceholder: string;
   client: PlanClientProfile;
   onClient: (next: PlanClientProfile) => void;
   knowledge: StaffKnowledgeRef[];
@@ -65,6 +71,23 @@ export default function PlanOverviewEditor({
 
   return (
     <div className="space-y-4">
+      <div className="rounded-2xl bg-white p-4 shadow-soft">
+        <p className="text-sm font-bold text-slate-700">Lịch tập</p>
+        <label className="mt-3 block text-sm font-semibold text-slate-600">
+          Nhóm buổi
+          <input
+            value={sessionGroupsVi}
+            onChange={(e) => onSessionGroups(e.target.value.slice(0, 160))}
+            className="field mt-1"
+            placeholder={sessionGroupsPlaceholder || "Đẩy · Kéo · Chân"}
+            aria-label="Nhóm buổi"
+          />
+        </label>
+        <p className="mt-1.5 text-xs text-slate-400">
+          Khách thấy dòng này trên tổng quan. Để trống thì giữ nhóm buổi tự tính từ các ngày tập.
+        </p>
+      </div>
+
       <div className="rounded-2xl bg-white p-4 shadow-soft">
         <p className="text-sm font-bold text-slate-700">Hồ sơ khách</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">

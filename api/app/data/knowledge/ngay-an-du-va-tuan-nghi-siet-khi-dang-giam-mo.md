@@ -1,6 +1,8 @@
 # Ngày ăn đủ và tuần nghỉ siết khi đang giảm mỡ
 
-> Mức: **Cơ bản** · Đọc khoảng 10–12 phút · TAPTOT Knowledge Base
+> Mức: **Đọc khi đã tập một thời gian** · Đọc khoảng 10–12 phút · TAPTOT Knowledge Base
+
+Bạn chưa cần tự dùng bài này để chỉnh lịch trong 4 tuần đầu. Cứ làm theo chỉ dẫn trên lịch, và đọc bài khi lịch hoặc câu hỏi của bạn chạm đúng chủ đề.
 
 Khi bắt đầu giảm mỡ, bạn thường được hướng dẫn ăn ít năng lượng hơn mức cơ thể tiêu hao.
 

@@ -472,10 +472,10 @@ def _drop_duplicate_lifts(
             stem = lift_stem(name, name_en)
             easy_kind = _easy_push_regression(name, name_en)
             drop = False
-            if easy_kind and easy_kind not in easy_kept:
-                drop = False
-            elif is_pushup_name(name) and pushup_kept >= pu_cap:
+            if is_pushup_name(name) and pushup_kept >= pu_cap:
                 drop = True
+            elif easy_kind and easy_kind not in easy_kept:
+                drop = False
             elif seen.get(sig, 0) >= _sig_cap(sig):
                 drop = True
             elif stem and stem in seen_stems and str(meta.get("movement_role") or "").lower() == "compound":

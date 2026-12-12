@@ -15,6 +15,7 @@ from app.services.food_picker_roles import (
     CARB_CATEGORY_SLUGS,
     DISH_CATEGORY_SLUGS,
     HIDDEN_PICKER_CARB_SLUGS,
+    HIDDEN_PICKER_FOOD_SLUGS,
     HIDDEN_PICKER_CATEGORY_SLUGS,
     PICKER_CATEGORY_SLUGS,
     PICKER_MACRO_ROLES,
@@ -506,6 +507,8 @@ class SearchService:
             return None
         ex, mg = row
         owner = str(ex.owner_user_id) if getattr(ex, "owner_user_id", None) else None
+        if not ex.is_active and not viewer_is_admin and str(viewer_user_id or "") != (owner or ""):
+            return None
         if owner and not viewer_is_admin and str(viewer_user_id or "") != owner:
             return None
         return self._serialize_exercise(ex, mg, detail=True)
@@ -753,7 +756,9 @@ class SearchService:
             joined_category = True
         if role in PICKER_MACRO_ROLES:
             query = query.filter(Food.ai_eligible.is_(True))
-            query = query.filter(~Food.slug.in_(tuple(HIDDEN_PICKER_CARB_SLUGS)))
+            query = query.filter(
+                ~Food.slug.in_(tuple(HIDDEN_PICKER_CARB_SLUGS | HIDDEN_PICKER_FOOD_SLUGS))
+            )
             fruit_tag = or_(
                 cast(Food.tags, String).ilike('%"trai-cay"%'),
                 cast(Food.tags, String).ilike("%nhom:trai-cay%"),

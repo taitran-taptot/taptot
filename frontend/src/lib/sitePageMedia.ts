@@ -368,9 +368,9 @@ export function defaultSuccessStories(): SuccessStory[] {
 export const SITE_PAGE_MEDIA_DEFAULTS: SitePageMedia = {
   home_challenge_youtube_id: DEFAULT_YOUTUBE_ID,
   shop_guide_youtube_id: DEFAULT_YOUTUBE_ID,
-  service_lo_trinh_image_url: "/home-lo-trinh.png",
+  service_lo_trinh_image_url: "/home-lo-trinh.jpg",
   service_dung_cu_image_url: "/home-dung-cu.jpg",
-  service_hlv_image_url: "/home-hlv.png",
+  service_hlv_image_url: "/home-hlv.jpg",
   about_hero_image_url: "/hero-gym.jpg",
   about_founder_image_url: "/tran-tai.jpg",
   about_trainer_image_url: "",

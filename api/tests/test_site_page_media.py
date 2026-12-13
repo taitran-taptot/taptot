@@ -105,7 +105,7 @@ def test_get_page_media_defaults():
     body = res.json()
     assert body["home_challenge_youtube_id"] == DEFAULT_YOUTUBE_ID
     assert body["shop_guide_youtube_id"] == DEFAULT_YOUTUBE_ID
-    assert body["service_lo_trinh_image_url"] == "/home-lo-trinh.png"
+    assert body["service_lo_trinh_image_url"] == "/home-lo-trinh.jpg"
     assert body["about_hero_image_url"] == "/hero-gym.jpg"
     assert body["about_founder_image_url"] == "/tran-tai.jpg"
     assert body["contact_trainer_image_url"] == "/hlv-nguyen-van-tien.jpg"
@@ -275,7 +275,7 @@ def test_trade_notice_url_saves_https_and_rejects_other_hosts():
     assert rejected.status_code == 400, rejected.text
     public = client.get("/api/v1/site/page-media").json()
     assert public["home_challenge_youtube_id"] == "dQw4w9WgXcQ"
-    assert public["service_hlv_image_url"] == "/home-hlv.png"
+    assert public["service_hlv_image_url"] == "/home-hlv.jpg"
     assert public["bo_cong_thuong_url"] == "https://online.gov.vn/Home/WebDetails/99"
     cleared = client.patch(
         "/api/v1/admin/site/page-media",

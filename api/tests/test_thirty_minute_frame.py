@@ -220,3 +220,108 @@ def test_30_minute_expand_keeps_sets_and_rest_through_week_12():
     assert main_of(frozen, 12)["rest_seconds"] == 120
     assert main_of(frozen, 4)["sets"] == 2
     assert main_of(open_ramp, 12)["sets"] > 3
+
+
+def _challenge_day() -> dict:
+    return {
+        "day_number": 1,
+        "title_vi": "Ngày 1",
+        "main": [
+            {"sets": 3, "reps": "8-12", "rest_seconds": 120},
+            {"sets": 3, "reps": "4-8", "rest_seconds": 90},
+            {"sets": 3, "reps": "3-5", "rest_seconds": 120},
+            {"sets": 3, "reps": "20 giây", "rest_seconds": 60},
+        ],
+        "warmup": [{"sets": 1, "reps": "6", "rest_seconds": 30}],
+    }
+
+
+def _expand(minutes: int, goal: str) -> list:
+    return expand_plan_days_for_weeks(
+        [_challenge_day()],
+        14,
+        is_dict=True,
+        experience_level=1,
+        curriculum=True,
+        goal=goal,
+        session_minutes=minutes,
+    )
+
+
+def _rep(expanded: list, week: int, index: int) -> str:
+    return expanded[week - 1]["main"][index]["reps"]
+
+
+def test_30_minute_challenge_steps_reps_for_every_goal_and_keeps_the_clock():
+    lost = _expand(30, "lose_weight")
+    # 8-12 climbs, then the phase-2 window 10-14. The ceiling is held in weeks 10-13.
+    assert [_rep(lost, week, 0) for week in (1, 2, 3, 4)] == ["8", "9", "10", "8"]
+    assert [_rep(lost, week, 0) for week in (5, 6, 7, 8)] == ["10", "11", "12", "8"]
+    assert _rep(lost, 9, 0) == "10"
+    assert [_rep(lost, week, 0) for week in (10, 11, 12, 13, 14)] == [
+        "14",
+        "14",
+        "14",
+        "14",
+        "8",
+    ]
+    # 4-8 and 3-5 only step the floor up by 1. The written top stays, so 3-5 never becomes 6.
+    assert [_rep(lost, week, 1) for week in (1, 5, 7, 12)] == ["4", "5", "7", "8"]
+    assert [_rep(lost, week, 2) for week in (1, 5, 7, 12)] == ["3", "4", "5", "5"]
+    assert _rep(lost, 6, 3) == "20 giây"
+    assert lost[5]["warmup"][0]["reps"] == "6"
+
+    working = lost[5]["main"]
+    assert [item["sets"] for item in working] == [3, 3, 3, 3]
+    assert [item["rest_seconds"] for item in working] == [120, 90, 120, 60]
+    assert lost[3]["main"][0]["sets"] == 2
+    assert "tăng 1 nấc tải" in lost[11]["main"][0]["notes_vi"]
+    assert "tăng 1 nấc tải" in lost[11]["main"][1]["notes_vi"]
+    assert lost[11]["main"][3].get("notes_vi") in (None, "")
+    assert "tăng 1 nấc tải" not in (lost[5]["main"][0].get("notes_vi") or "")
+    assert "tăng 1 nấc tải" not in (lost[3]["main"][0].get("notes_vi") or "")
+
+    # Same rule on a gain goal. 45 and 60 minutes do not take this path.
+    gained = _expand(30, "gain_muscle")
+    assert _rep(gained, 6, 0) == "11"
+    longer = _expand(60, "lose_weight")
+    assert _rep(longer, 6, 0) == "8-12"
+    assert _rep(longer, 12, 2) == "3-5"
+    open_gain = _expand(60, "gain_muscle")
+    assert _rep(open_gain, 6, 0) == "12"
+
+
+def test_band_stamp_keeps_a_thirty_minute_rep_target():
+    from types import SimpleNamespace
+
+    from app.services.workout_generation.load_estimate import attach_band_set_prescriptions
+
+    day = SimpleNamespace(
+        exercises=[
+            SimpleNamespace(
+                exercise_id=1,
+                sets=3,
+                reps="11",
+                rest_seconds=120,
+                rpe=None,
+                section="main",
+                notes_vi="Đủ số cái trần cả 3 hiệp với form đẹp thì tăng 1 nấc tải.",
+                set_prescriptions=None,
+            )
+        ]
+    )
+    attach_band_set_prescriptions(
+        day,
+        meta_by_id={
+            1: {
+                "name_en": "Band Row",
+                "name_vi": "Kéo dây",
+                "movement_role": "compound",
+                "equipment_slugs": ["resistance-band-2"],
+            }
+        },
+        fitness_baseline={"band_level": "blue"},
+    )
+    assert day.exercises[0].reps == "11"
+    assert day.exercises[0].set_prescriptions[0].reps == "11"
+    assert day.exercises[0].set_prescriptions[0].load_note_vi

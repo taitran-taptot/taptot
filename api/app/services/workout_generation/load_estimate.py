@@ -972,6 +972,23 @@ def attach_band_set_prescriptions(
             label = suggest_load_note_vi(band_load_note_vi(color, extra))
             if not label:
                 continue
+            # A single count is already the week's target (30-minute challenge).
+            # Keep it, and only attach the band color. Ranges still get a label.
+            if str(getattr(ex, "reps", "") or "").strip().isdigit():
+                n = max(1, int(getattr(ex, "sets", None) or 1))
+                kept = str(getattr(ex, "reps")).strip()
+                rest = int(getattr(ex, "rest_seconds", None) or 90)
+                rpe = prescription_rpe(getattr(ex, "rpe", None))
+                ex.set_prescriptions = [
+                    PlanSetPrescription(
+                        reps=kept,
+                        rest_seconds=rest,
+                        rpe=rpe,
+                        load_note_vi=label,
+                    )
+                    for _ in range(n)
+                ]
+                continue
             _lv, cal = calibrate_band_level(assumed, test_reps if has_test else None)
             lighter = (
                 anchor_color is not None

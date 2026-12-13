@@ -71,6 +71,12 @@ EXPERIENCED = OverloadProfile(
     sections_to_bump=frozenset({"main"}),
 )
 
+# Shown on 30-minute challenge weeks 10–13, when the rep target sits on the phase-2 ceiling.
+THIRTY_MINUTE_LOAD_NOTE_VI = (
+    "Đủ số cái trần cả 3 hiệp với form đẹp thì tăng 1 nấc tải "
+    "(tạ / dây nặng hơn / hạ góc vòng) rồi quay về đáy dải ban đầu."
+)
+
 DELOAD_NOTE_LOADED_VI = (
     "Tuần này tập nhẹ. Làm ít hiệp hơn, nghỉ thoải hơn. Cố gắng giữ tạ như tuần trước."
 )
@@ -448,6 +454,13 @@ def expand_plan_days_for_weeks(
                         ramp_reps=ramp_reps,
                     )
                     e.notes_vi = _sync_rep_cues(getattr(e, "notes_vi", None), old_reps, e.reps)
+                    if curriculum and freeze_sets and not is_deload:
+                        e.notes_vi = _with_thirty_load_note(
+                            e.notes_vi,
+                            old_reps,
+                            global_week=week,
+                            section=section,
+                        )
                     e.set_prescriptions = _sync_set_prescriptions(
                         e.set_prescriptions,
                         sets=e.sets,
@@ -513,6 +526,15 @@ def _bump_exercises_dict(
             item["rest_seconds"] = nrest
             if "notes_vi" in item or item.get("notes_vi"):
                 item["notes_vi"] = _sync_rep_cues(item.get("notes_vi"), reps, nr)
+            if curriculum and freeze_sets and not is_deload:
+                noted = _with_thirty_load_note(
+                    item.get("notes_vi"),
+                    reps,
+                    global_week=int(global_week or week),
+                    section=effective_section,
+                )
+                if noted != item.get("notes_vi"):
+                    item["notes_vi"] = noted
             if item.get("set_prescriptions"):
                 item["set_prescriptions"] = _sync_set_prescriptions(
                     item.get("set_prescriptions"),
@@ -643,8 +665,15 @@ def _adjust_load(
     if section not in profile.sections_to_bump:
         return s, reps, snap_rest_seconds(rest)
 
-    # 100-day curriculum: +1 each working week only when gaining weight/muscle.
-    if curriculum and ramp_reps:
+    # 30-minute challenge: rep steps for every goal. Longer sessions keep the
+    # gain-only ramp below, so a 45- or 60-minute plan does not move with this.
+    if curriculum and freeze_sets:
+        reps = _thirty_minute_challenge_reps(
+            reps,
+            global_week=int(global_week or week),
+            is_deload=is_deload,
+        )
+    elif curriculum and ramp_reps:
         reps = _curriculum_working_reps(
             reps,
             global_week=int(global_week or week),
@@ -739,6 +768,87 @@ def _parse_rep_band(reps: Any) -> tuple[int, int] | None:
 
 def _non_deload_weeks_before(global_week: int, deload_weeks: set[int]) -> int:
     return sum(1 for w in range(1, max(1, int(global_week))) if w not in deload_weeks)
+
+
+def _thirty_phase2_band(lo: int, hi: int) -> tuple[int, int]:
+    """Phase-2 window for a 30-minute challenge.
+
+    Floors of 6 and above shift up by 2, with a ceiling of 20. A top that is
+    already 20 or more stays put and only the floor rises. Fewer than 6 reps
+    moves the floor up by 1 and keeps the written top, so a tested pull-up max
+    is not prescribed past itself. A single number still steps up by 1.
+    """
+    if lo >= 6:
+        new_lo = lo + 2
+        new_hi = hi if hi >= 20 else min(20, hi + 2)
+        if new_lo > new_hi:
+            new_lo = new_hi
+        return new_lo, new_hi
+    if lo == hi:
+        stepped = lo + 1
+        return stepped, stepped
+    return min(lo + 1, hi), hi
+
+
+def _reps_as_target(reps: Any, target: int) -> Any:
+    if isinstance(reps, str):
+        return str(target)
+    return target
+
+
+def _thirty_minute_challenge_reps(
+    reps: Any,
+    *,
+    global_week: int,
+    is_deload: bool,
+) -> Any:
+    """One rep target per week inside the locked 30-minute challenge.
+
+    Weeks 1–3 climb from the floor. Weeks 5–7 climb inside the phase-2 window.
+    Week 9 restarts at that window's floor. Weeks 10–13 hold its ceiling.
+    Deload weeks 4, 8 and 14 return to the original floor. Timed holds stay put.
+    """
+    band = _parse_rep_band(reps)
+    if band is None:
+        return reps
+    lo, hi = band
+    week = max(1, int(global_week))
+    if is_deload:
+        return _reps_as_target(reps, lo)
+    if week <= 3:
+        return _reps_as_target(reps, min(hi, lo + week - 1))
+    if 5 <= week <= 7:
+        plo, phi = _thirty_phase2_band(lo, hi)
+        return _reps_as_target(reps, min(phi, plo + week - 5))
+    if week == 9:
+        plo, _phi = _thirty_phase2_band(lo, hi)
+        return _reps_as_target(reps, plo)
+    if 10 <= week <= 13:
+        _plo, phi = _thirty_phase2_band(lo, hi)
+        return _reps_as_target(reps, phi)
+    return reps
+
+
+def _with_thirty_load_note(
+    notes: str | None,
+    old_reps: Any,
+    *,
+    global_week: int,
+    section: str,
+) -> str | None:
+    """Coach line for the weeks that hold the phase-2 ceiling."""
+    if section not in MAIN_SECTIONS:
+        return notes
+    if int(global_week) not in {10, 11, 12, 13}:
+        return notes
+    if _parse_rep_band(old_reps) is None:
+        return notes
+    current = (notes or "").strip()
+    if THIRTY_MINUTE_LOAD_NOTE_VI in current:
+        return notes or THIRTY_MINUTE_LOAD_NOTE_VI
+    if not current:
+        return THIRTY_MINUTE_LOAD_NOTE_VI
+    return f"{current} {THIRTY_MINUTE_LOAD_NOTE_VI}"
 
 
 def _curriculum_working_reps(
